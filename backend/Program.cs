@@ -57,7 +57,7 @@ builder.Services.AddHttpClient<IBolognaClient, BolognaClient>(client =>
         AutomaticDecompression = System.Net.DecompressionMethods.All,
         AllowAutoRedirect = true
     });
-// TODO(Task 8): register IBolognaImportService once it exists.
+builder.Services.AddScoped<IBolognaImportService, BolognaImportService>();
 builder.Services.AddScoped<IOutcomeSetService, OutcomeSetService>();
 builder.Services.AddScoped<IMatchingService, MatchingService>();
 builder.Services.AddScoped<IScoringService, ScoringService>();

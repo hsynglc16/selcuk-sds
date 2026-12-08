@@ -1,7 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Users, KeyRound, Library, CalendarPlus, Plus, Pencil, Sparkles, UserPlus } from 'lucide-react';
+import {
+  Users,
+  KeyRound,
+  Library,
+  CalendarPlus,
+  Plus,
+  Pencil,
+  UserPlus,
+  ChevronDown,
+  ChevronUp,
+  RefreshCw,
+} from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
 import { TemporaryPasswordModal, type TemporaryPasswordInfo } from '../components/TemporaryPasswordModal';
 import {
@@ -20,15 +31,20 @@ import {
   type PanelTab,
 } from '../components/PanelShell';
 import {
+  bolognaImportsApi,
   catalogCoursesApi,
   departmentsApi,
   extractErrorMessage,
+  getConflictBatchId,
+  getErrorCode,
   offeringsApi,
   passwordResetsApi,
   termsApi,
   usersApi,
 } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { OutcomeSetHistory } from '../components/bologna/OutcomeSetHistory';
+import { COURSE_TYPE_LABELS, outcomeVersionLabel } from '../lib/bologna';
 import { TERM_STATUS_LABELS, pickDefaultTerm } from '../lib/access';
 import type {
   CatalogCourseDto,
@@ -574,18 +590,46 @@ const PasswordResetsSection: React.FC<SectionProps & { onTemporaryPassword: (inf
 
 // ==================== KATALOG DERSLER ====================
 
-const CatalogSection: React.FC<SectionProps & { departments: DepartmentRefDto[] }> = ({ departments, departmentId }) => {
+export const CatalogSection: React.FC<SectionProps & { departments: DepartmentRefDto[] }> = ({
+  departments,
+  departmentId,
+}) => {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<CatalogCourseDto | 'new' | null>(null);
-  const [outcomes, setOutcomes] = useState<string[] | null>(null);
+  const [expanded, setExpanded] = useState<number | null>(null);
   const [form, setForm] = useState<SaveCatalogCourseRequest>({ departmentId: 0, courseCode: '', courseName: '' });
+  const scopeIds = new Set(departments.map((d) => d.id));
+  const selectedDept = departmentId === 'ALL' ? null : departmentId;
 
   const { data: courses = [], isLoading } = useQuery({
     queryKey: ['catalog-courses', departmentId],
     queryFn: () => catalogCoursesApi.list(departmentId === 'ALL' ? undefined : { departmentId }),
   });
-  const scopeIds = new Set(departments.map((d) => d.id));
+
+  // GET /departments is open to every signed-in user, so a head can read the program id too.
+  const { data: allDepartments = [] } = useQuery({ queryKey: ['departments'], queryFn: () => departmentsApi.list() });
+  const deptInfo = allDepartments.find((d) => d.id === selectedDept);
+
+  const { data: currentImport } = useQuery({
+    queryKey: ['bologna-import-current', selectedDept],
+    queryFn: () => bolognaImportsApi.current(selectedDept!),
+    enabled: selectedDept !== null && scopeIds.has(selectedDept),
+  });
+
+  const startImportMutation = useMutation({
+    mutationFn: () => bolognaImportsApi.start(selectedDept!),
+    onSuccess: (s) => {
+      queryClient.invalidateQueries({ queryKey: ['bologna-import-current'] });
+      navigate(`/department/bologna-imports/${s.id}`);
+    },
+    onError: (err) => {
+      const existing = getErrorCode(err) === 'IMPORT_IN_PROGRESS' ? getConflictBatchId(err) : undefined;
+      if (existing) navigate(`/department/bologna-imports/${existing}`);
+      else setError(extractErrorMessage(err, "Bologna'dan liste alınamadı."));
+    },
+  });
 
   const saveMutation = useMutation({
     mutationFn: () =>
@@ -598,19 +642,20 @@ const CatalogSection: React.FC<SectionProps & { departments: DepartmentRefDto[] 
     onError: (err) => setError(extractErrorMessage(err, 'Ders kaydedilemedi.')),
   });
 
-  const bolognaMutation = useMutation({
-    mutationFn: () => catalogCoursesApi.lookupBolognaOutcomes(form.courseCode.trim(), form.courseName.trim()),
-    onSuccess: (res) => {
-      setError(null);
-      setOutcomes(res.outcomes);
-      if (!form.courseName.trim() && res.courseName) setForm((f) => ({ ...f, courseName: res.courseName }));
-    },
-    onError: (err) => setError(extractErrorMessage(err, 'Bologna bilgileri alınamadı.')),
-  });
+  // Shown as the start button's title so a disabled button explains itself.
+  const startDisabledReason =
+    selectedDept === null
+      ? 'Önce bir bölüm seçin.'
+      : !deptInfo?.bolognaProgramId
+        ? 'Bu bölüm için Bologna program kimliği tanımlı değil.'
+        : currentImport
+          ? 'Bu bölüm için devam eden bir aktarım var.'
+          : startImportMutation.isPending
+            ? 'Bologna listesi alınıyor.'
+            : undefined;
 
   const openEditor = (c: CatalogCourseDto | 'new') => {
     setError(null);
-    setOutcomes(null);
     setForm(
       c === 'new'
         ? { departmentId: departmentId === 'ALL' ? departments[0]?.id ?? 0 : departmentId, courseCode: '', courseName: '' }
@@ -634,52 +679,128 @@ const CatalogSection: React.FC<SectionProps & { departments: DepartmentRefDto[] 
         title="Katalog Dersler"
         description="Bölümün ders kataloğu. Dönemlik açılışlar Ders Açılışları sekmesinden yapılır."
         actions={
-          <button type="button" onClick={() => openEditor('new')} className={primaryButtonClass}>
-            <Plus className="w-4 h-4" />
-            Yeni Ders
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={secondaryButtonClass}
+              disabled={startDisabledReason !== undefined}
+              title={startDisabledReason}
+              onClick={() => startImportMutation.mutate()}
+            >
+              <RefreshCw className="w-4 h-4" />
+              {startImportMutation.isPending ? 'Liste alınıyor...' : "Bologna'dan güncelle"}
+            </button>
+            <button type="button" onClick={() => openEditor('new')} className={primaryButtonClass}>
+              <Plus className="w-4 h-4" />
+              Yeni Ders
+            </button>
+          </div>
         }
       />
       {!editing && <Alert kind="error" message={error} onClose={() => setError(null)} />}
+      {deptInfo && !deptInfo.bolognaProgramId && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          Bu bölüm için Bologna program kimliği tanımlı değil, Dekanlığa başvurun.
+        </div>
+      )}
+      {deptInfo?.bolognaSyncedAt && (
+        <p className="mb-3 text-[11px] text-gray-500">
+          Son Bologna eşitlemesi: {new Date(deptInfo.bolognaSyncedAt).toLocaleString('tr-TR')}
+        </p>
+      )}
+      {currentImport && (
+        <div className="mb-4 flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
+          <span>
+            Devam eden aktarım var ({currentImport.startedByFullName},{' '}
+            {new Date(currentImport.startedAt).toLocaleString('tr-TR')}).
+          </span>
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            onClick={() => navigate(`/department/bologna-imports/${currentImport.id}`)}
+          >
+            Aktarımı aç
+          </button>
+        </div>
+      )}
 
       <Card className="overflow-x-auto">
         <table className="w-full">
           <thead className="bg-gray-50/80 border-b border-gray-100">
             <tr>
+              <th className={thClass}>
+                <span className="sr-only">Ayrıntılar</span>
+              </th>
               <th className={thClass}>Kod</th>
               <th className={thClass}>Ders</th>
               <th className={thClass}>Bölüm</th>
-              <th className={thClass}>Yarıyıl / Kredi / AKTS</th>
+              <th className={thClass}>Yarıyıl</th>
+              <th className={thClass}>Kredi / AKTS</th>
+              <th className={thClass}>Z/S</th>
+              <th className={thClass}>Çıktı sürümü</th>
               <th className={thClass}>Açılış</th>
-              <th className={thClass} />
+              <th className={thClass}>
+                <span className="sr-only">İşlemler</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {isLoading && (
               <tr>
-                <td className={tdClass} colSpan={6}>
+                <td className={tdClass} colSpan={10}>
                   Yükleniyor...
                 </td>
               </tr>
             )}
             {courses.map((c) => (
-              <tr key={c.id}>
-                <td className={`${tdClass} font-semibold`}>{c.courseCode}</td>
-                <td className={tdClass}>{c.courseName}</td>
-                <td className={tdClass}>{c.departmentName}</td>
-                <td className={tdClass}>
-                  {c.semester ?? '—'} / {c.credit ?? '—'} / {c.ects ?? '—'}
-                </td>
-                <td className={tdClass}>{c.offeringCount}</td>
-                <td className={tdClass}>
-                  {scopeIds.has(c.departmentId) && (
-                    <button type="button" onClick={() => openEditor(c)} className={secondaryButtonClass}>
-                      <Pencil className="w-3.5 h-3.5" />
-                      Düzenle
+              <React.Fragment key={c.id}>
+                <tr className={c.isActiveInCatalog === false ? 'opacity-60' : undefined}>
+                  <td className={tdClass}>
+                    <button
+                      type="button"
+                      aria-label={`${c.courseCode} ayrıntıları`}
+                      aria-expanded={expanded === c.id}
+                      aria-controls={`course-details-${c.id}`}
+                      className="rounded-md p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C518]"
+                      onClick={() => setExpanded(expanded === c.id ? null : c.id)}
+                    >
+                      {expanded === c.id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                     </button>
-                  )}
-                </td>
-              </tr>
+                  </td>
+                  <td className={`${tdClass} font-semibold`}>{c.courseCode}</td>
+                  <td className={tdClass}>
+                    {c.courseName}
+                    {c.isActiveInCatalog === false && (
+                      <span className="ml-2 rounded-md bg-gray-200 px-1.5 py-0.5 text-[10px] font-semibold text-gray-700">
+                        Katalogda yok
+                      </span>
+                    )}
+                  </td>
+                  <td className={tdClass}>{c.departmentName}</td>
+                  <td className={tdClass}>{c.semester ?? '—'}</td>
+                  <td className={tdClass}>
+                    {c.credit ?? '—'} / {c.ects ?? '—'}
+                  </td>
+                  <td className={tdClass}>{c.courseType ? COURSE_TYPE_LABELS[c.courseType] : '—'}</td>
+                  <td className={tdClass}>{outcomeVersionLabel(c.latestOutcomeVersionNo, c.latestOutcomeSource)}</td>
+                  <td className={tdClass}>{c.offeringCount}</td>
+                  <td className={tdClass}>
+                    {scopeIds.has(c.departmentId) && (
+                      <button type="button" onClick={() => openEditor(c)} className={secondaryButtonClass}>
+                        <Pencil className="w-3.5 h-3.5" />
+                        Düzenle
+                      </button>
+                    )}
+                  </td>
+                </tr>
+                {expanded === c.id && (
+                  <tr id={`course-details-${c.id}`}>
+                    <td className={`${tdClass} bg-gray-50/60`} colSpan={10}>
+                      <OutcomeSetHistory courseId={c.id} canEdit={scopeIds.has(c.departmentId)} />
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
             ))}
           </tbody>
         </table>
@@ -712,39 +833,15 @@ const CatalogSection: React.FC<SectionProps & { departments: DepartmentRefDto[] 
               </select>
             </Field>
             <Field label="Ders Kodu" htmlFor="course-code">
-              <div className="flex gap-2">
-                <input
-                  id="course-code"
-                  required
-                  placeholder="Örn: BIL301 veya 3301354"
-                  value={form.courseCode}
-                  onChange={(e) => {
-                    setForm({ ...form, courseCode: e.target.value.toUpperCase() });
-                    setOutcomes(null);
-                  }}
-                  className={inputClass}
-                />
-                <button
-                  type="button"
-                  disabled={!form.courseCode.trim() || bolognaMutation.isPending}
-                  onClick={() => bolognaMutation.mutate()}
-                  className={secondaryButtonClass}
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                  {bolognaMutation.isPending ? 'Sorgulanıyor...' : "Bologna'dan getir"}
-                </button>
-              </div>
+              <input
+                id="course-code"
+                required
+                placeholder="Örn: BIL301 veya 3301354"
+                value={form.courseCode}
+                onChange={(e) => setForm({ ...form, courseCode: e.target.value.toUpperCase() })}
+                className={inputClass}
+              />
             </Field>
-            {outcomes && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 text-xs">
-                <div className="font-bold text-emerald-900 mb-1">Bologna ders çıktıları ({outcomes.length})</div>
-                <ul className="list-disc pl-4 space-y-1 text-[11px] text-emerald-800 max-h-28 overflow-y-auto">
-                  {outcomes.map((o, i) => (
-                    <li key={i}>{o}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
             <Field label="Ders Adı" htmlFor="course-name">
               <input
                 id="course-name"

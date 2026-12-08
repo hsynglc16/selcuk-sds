@@ -50,6 +50,8 @@ export interface OfferingCapabilities {
   canManageResponsibles: boolean;
   /** Visible only through an institutional role (Dekanlık / Bölüm Başkanı). */
   isReadOnly: boolean;
+  /** Move an Active-term offering to the newest outcome version (Responsible, head, Dekanlık). */
+  canUpgradeOutcomeSet: boolean;
 }
 
 const WRITABLE_TERM: TermStatus[] = ['Draft', 'Active'];
@@ -79,7 +81,19 @@ export function getOfferingCapabilities(
     canManageAssistants: staffRole === 'Responsible' && termWritable,
     canManageResponsibles: (isFacultyManagement(profile) || headOfTarget) && termWritable,
     isReadOnly: staffRole === null,
+    canUpgradeOutcomeSet:
+      (isFacultyManagement(profile) || headOfTarget || staffRole === 'Responsible') && status === 'Active',
   };
+}
+
+/** Version change offered by the banner, or null when the offering already uses the newest set. */
+export function outcomeSetUpgrade(
+  offering: { outcomeSetVersionNo?: number | null; latestOutcomeSetVersionNo?: number | null } | null | undefined
+): { from: number | null; to: number } | null {
+  const latest = offering?.latestOutcomeSetVersionNo;
+  if (!latest) return null;
+  const current = offering?.outcomeSetVersionNo ?? null;
+  return current === null || latest > current ? { from: current, to: latest } : null;
 }
 
 export const TERM_STATUS_LABELS: Record<TermStatus, string> = {

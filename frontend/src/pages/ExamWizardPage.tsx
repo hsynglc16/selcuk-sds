@@ -17,7 +17,6 @@ import {
   RefreshCw,
   Search,
   Sparkles,
-  Trash2,
   TrendingUp,
   Upload,
   UserCheck,
@@ -34,6 +33,8 @@ import {
   offeringsApi,
 } from '../api/client';
 import type { EvaluationType, ExamType, MatchType } from '../types';
+import { OutcomeMappingStep } from '../components/OutcomeMappingStep';
+import { buildMappingPayload, clampMappings, mergeMappingState, type MappingState } from '../lib/outcomeMapping';
 
 const EXAM_TYPE_LABELS: Record<ExamType, string> = {
   Midterm: 'Vize',
@@ -97,21 +98,8 @@ export const ExamWizardPage: React.FC = () => {
   const [bonusAmount, setBonusAmount] = useState<string>('5');
   const [manualAdjustments, setManualAdjustments] = useState<Record<number, number>>({});
 
-  // Step 5 states
-  const [outcomes, setOutcomes] = useState<
-    { description: string; mappedQuestionNumbers: number[] }[]
-  >([
-    {
-      description: 'Temel veri yapılarını (Yığın, Kuyruk, Bağlı Liste) analiz eder ve uygular.',
-      mappedQuestionNumbers: [1, 2, 3, 4, 5],
-    },
-  ]);
-  const [bolognaSourceInfo, setBolognaSourceInfo] = useState<{
-    courseCode: string;
-    courseName: string;
-    sourceUrl: string;
-    count: number;
-  } | null>(null);
+  // Step 5 state: outcome id → question numbers (texts are read-only, from the offering's version)
+  const [mappings, setMappings] = useState<MappingState>({});
 
   const { data: exam, isLoading: examLoading } = useQuery({
     queryKey: ['exam', numericExamId],
@@ -299,14 +287,7 @@ export const ExamWizardPage: React.FC = () => {
   }, [answerKeyData]);
 
   useEffect(() => {
-    if (savedOutcomes && savedOutcomes.length > 0) {
-      setOutcomes(
-        savedOutcomes.map((o) => ({
-          description: o.description,
-          mappedQuestionNumbers: o.mappedQuestionNumbers,
-        }))
-      );
-    }
+    if (savedOutcomes) setMappings((prev) => mergeMappingState(prev, savedOutcomes));
   }, [savedOutcomes]);
 
   useEffect(() => {
@@ -483,45 +464,8 @@ export const ExamWizardPage: React.FC = () => {
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
 
-  const fetchBolognaOutcomesMutation = useMutation({
-    mutationFn: () => examsApi.getBolognaOutcomes(numericExamId),
-    onSuccess: (bolognaData) => {
-      setErrorMsg(null);
-      const count = bolognaData.outcomes.length;
-      if (count > 0) {
-        const chunkSize = Math.max(1, Math.floor(questionCount / count));
-        const mappedList = bolognaData.outcomes.map((desc, idx) => {
-          const startQ = idx * chunkSize + 1;
-          const endQ =
-            idx === count - 1
-              ? questionCount
-              : Math.min(questionCount, (idx + 1) * chunkSize);
-          const questions: number[] = [];
-          for (let q = startQ; q <= endQ; q++) {
-            questions.push(q);
-          }
-          return {
-            description: desc,
-            mappedQuestionNumbers: questions.length > 0 ? questions : [1],
-          };
-        });
-        setOutcomes(mappedList);
-        setBolognaSourceInfo({
-          courseCode: bolognaData.courseCode,
-          courseName: bolognaData.courseName,
-          sourceUrl: bolognaData.sourceUrl,
-          count,
-        });
-        setSuccessMsg(
-          `bologna.selcuk.edu.tr üzerinden ${bolognaData.courseCode} (${bolognaData.courseName}) dersine ait ${count} öğrenme çıktısı otomatik olarak eklendi.`
-        );
-      }
-    },
-    onError: (err) => setErrorMsg(extractErrorMessage(err)),
-  });
-
   const completeExamMutation = useMutation({
-    mutationFn: () => examsApi.completeExam(numericExamId, outcomes, questionCount),
+    mutationFn: () => examsApi.completeExam(numericExamId, buildMappingPayload(savedOutcomes ?? [], mappings, questionCount), questionCount),
     onSuccess: async (completedExam) => {
       queryClient.setQueryData(['exam', numericExamId], completedExam);
       queryClient.setQueryData<typeof completedExam[]>(
@@ -1954,17 +1898,7 @@ export const ExamWizardPage: React.FC = () => {
                             Math.min(200, Number(e.target.value) || 1)
                           );
                           setQuestionCount(nextCount);
-                          setOutcomes((prev) =>
-                            prev.map((o) => {
-                              const valid = o.mappedQuestionNumbers.filter(
-                                (q) => q >= 1 && q <= nextCount
-                              );
-                              return {
-                                ...o,
-                                mappedQuestionNumbers: valid.length > 0 ? valid : [1],
-                              };
-                            })
-                          );
+                          setMappings((prev) => clampMappings(prev, nextCount));
                         }}
                         className="w-20 px-3 py-1.5 rounded-xl border border-gray-300 bg-white text-sm font-bold text-gray-900 text-center"
                       />
@@ -1980,17 +1914,7 @@ export const ExamWizardPage: React.FC = () => {
                         type="button"
                         onClick={() => {
                           setQuestionCount(cnt);
-                          setOutcomes((prev) =>
-                            prev.map((o) => {
-                              const valid = o.mappedQuestionNumbers.filter(
-                                (q) => q >= 1 && q <= cnt
-                              );
-                              return {
-                                ...o,
-                                mappedQuestionNumbers: valid.length > 0 ? valid : [1],
-                              };
-                            })
-                          );
+                          setMappings((prev) => clampMappings(prev, cnt));
                         }}
                         className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                           questionCount === cnt
@@ -2005,125 +1929,20 @@ export const ExamWizardPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-lg font-bold text-gray-900">Öğrenme Çıktıları</h2>
-                  <p className="text-xs text-gray-500 mt-1">
-                    Ders koduna ({exam?.courseCode || 'Ders'}) tanımlı öğrenme çıktılarını{' '}
-                    <strong>bologna.selcuk.edu.tr</strong> üzerinden otomatik getirin veya manuel düzenleyin.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={fetchBolognaOutcomesMutation.isPending}
-                    onClick={() => fetchBolognaOutcomesMutation.mutate()}
-                    className="px-4 py-2 rounded-xl bg-[#F5C518] hover:bg-[#E0B10F] disabled:opacity-50 text-xs font-bold text-gray-900 flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {fetchBolognaOutcomesMutation.isPending
-                      ? 'Bologna’dan Getiriliyor...'
-                      : 'Öğrenme Çıktılarını Getir'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOutcomes((prev) => [
-                        ...prev,
-                        { description: '', mappedQuestionNumbers: [1] },
-                      ])
-                    }
-                    className="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-semibold text-gray-800 flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Çıktı Ekle
-                  </button>
-                </div>
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">Öğrenme Çıktıları</h2>
+                <p className="text-xs text-gray-500 mt-1">
+                  Çıktılar ders açılışının bağlı olduğu sürümden gelir ve burada değiştirilemez. Her çıktıyı ölçen soruları
+                  işaretleyin.
+                </p>
               </div>
 
-              {bolognaSourceInfo && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900">
-                  <div>
-                    <strong>{bolognaSourceInfo.courseCode}</strong> — {bolognaSourceInfo.courseName} dersi için{' '}
-                    <strong>{bolognaSourceInfo.count} adet</strong> Bologna ders öğrenme çıktısı alt alta yüklendi.
-                  </div>
-                  <a
-                    href={bolognaSourceInfo.sourceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold underline hover:text-amber-700 shrink-0"
-                  >
-                    bologna.selcuk.edu.tr Kaynağını Görüntüle
-                  </a>
-                </div>
-              )}
-
-              <div className="space-y-4">
-                {outcomes.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="border border-gray-200 rounded-xl p-4 space-y-3 bg-gray-50/40"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-gray-700">
-                        Öğrenme Çıktısı #{idx + 1}
-                      </span>
-                      {outcomes.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOutcomes((prev) => prev.filter((_, i) => i !== idx))
-                          }
-                          className="text-red-500 hover:text-red-700"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                    <input
-                      type="text"
-                      value={item.description}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setOutcomes((prev) =>
-                          prev.map((o, i) => (i === idx ? { ...o, description: val } : o))
-                        );
-                      }}
-                      placeholder="Örn: Ağaç ve graf veri yapılarını kullanarak algoritmik problemleri çözer."
-                      className="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-xs bg-white"
-                    />
-                    <div className="flex flex-wrap gap-1.5">
-                      {Array.from({ length: questionCount }, (_, qIdx) => qIdx + 1).map((qNo) => {
-                        const mapped = item.mappedQuestionNumbers.includes(qNo);
-                        return (
-                          <button
-                            key={qNo}
-                            type="button"
-                            onClick={() => {
-                              setOutcomes((prev) =>
-                                prev.map((o, i) => {
-                                  if (i !== idx) return o;
-                                  const next = mapped
-                                    ? o.mappedQuestionNumbers.filter((x) => x !== qNo)
-                                    : [...o.mappedQuestionNumbers, qNo].sort((a, b) => a - b);
-                                  return { ...o, mappedQuestionNumbers: next };
-                                })
-                              );
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold ${
-                              mapped
-                                ? 'bg-[#F5C518] text-gray-900'
-                                : 'bg-white border border-gray-200 text-gray-500'
-                            }`}
-                          >
-                            S{qNo}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <OutcomeMappingStep
+                outcomes={savedOutcomes ?? []}
+                mappings={mappings}
+                questionCount={questionCount}
+                onChange={setMappings}
+              />
 
               <div className="flex justify-between pt-2">
                 <button

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using SelcukSDS.Api.Data;
 using SelcukSDS.Api.Domain;
 using SelcukSDS.Api.Domain.Entities;
@@ -11,7 +12,7 @@ namespace SelcukSDS.Tests.TestSupport;
 /// </summary>
 internal sealed class OrgFixture
 {
-    public AppDbContext Db { get; } = TestDb.Create();
+    public AppDbContext Db { get; private init; } = null!;
     public int FacultyId { get; private set; }
     public int BmId { get; private set; }
     public int EemId { get; private set; }
@@ -31,9 +32,9 @@ internal sealed class OrgFixture
     public int EemExamId { get; private set; }
     public int ActiveTermId { get; private set; }
 
-    public static async Task<OrgFixture> CreateAsync()
+    public static async Task<OrgFixture> CreateAsync(params IInterceptor[] interceptors)
     {
-        var f = new OrgFixture();
+        var f = new OrgFixture { Db = TestDb.Create(interceptors) };
         var db = f.Db;
 
         var faculty = new Faculty { Code = "TEKNOLOJI", Name = "Teknoloji Fakültesi" };

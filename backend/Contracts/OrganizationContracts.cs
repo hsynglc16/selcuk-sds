@@ -4,7 +4,8 @@ using SelcukSDS.Api.Domain;
 namespace SelcukSDS.Api.Contracts;
 
 // ---------- Bölümler ----------
-public sealed record DepartmentDto(int Id, string Code, string Name, bool IsActive, int? HeadUserId, string? HeadFullName);
+public sealed record DepartmentDto(int Id, string Code, string Name, bool IsActive, int? HeadUserId, string? HeadFullName,
+    string? BolognaProgramId, DateTime? BolognaSyncedAt);
 
 public sealed record DepartmentRefDto(int Id, string Code, string Name);
 
@@ -20,6 +21,10 @@ public sealed class SaveDepartmentRequest
     public string Name { get; set; } = string.Empty;
 
     public bool IsActive { get; set; } = true;
+
+    [MaxLength(200)]
+    [RegularExpression(@"^[a-z0-9_\-]+\z", ErrorMessage = "Bologna program kimliği yalnızca küçük harf, rakam, '_' ve '-' içerebilir.")]
+    public string? BolognaProgramId { get; set; }
 }
 
 // ---------- Dönemler ----------
@@ -58,7 +63,9 @@ public sealed class AssignRoleRequest
 // ---------- Katalog dersleri ----------
 public sealed record CatalogCourseDto(
     int Id, int DepartmentId, string DepartmentName, string CourseCode, string CourseName,
-    int? Semester, int? Credit, decimal? Ects, int OfferingCount);
+    int? Semester, int? Credit, decimal? Ects, int OfferingCount,
+    CourseType? CourseType, int? TheoryHours, int? PracticeHours, bool IsActiveInCatalog,
+    int? LatestOutcomeVersionNo, OutcomeSetSource? LatestOutcomeSource);
 
 public sealed class SaveCatalogCourseRequest
 {
@@ -89,7 +96,8 @@ public sealed record StaffMemberDto(int Id, int UserId, string FullName, string?
 public sealed record OfferingDto(
     int Id, int CourseId, string CourseCode, string CourseName, int DepartmentId, string DepartmentName,
     int TermId, string AcademicYear, TermSeason Season, TermStatus TermStatus,
-    IReadOnlyList<StaffMemberDto> Staff, int ExamCount);
+    IReadOnlyList<StaffMemberDto> Staff, int ExamCount,
+    int? OutcomeSetId, int? OutcomeSetVersionNo, int? LatestOutcomeSetVersionNo);
 
 public sealed class CreateOfferingRequest
 {

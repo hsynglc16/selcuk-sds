@@ -7,6 +7,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { OfferingDetailPage } from './pages/OfferingDetailPage';
 import { FacultyPanelPage } from './pages/FacultyPanelPage';
 import { DepartmentPanelPage } from './pages/DepartmentPanelPage';
+import { BolognaImportPage } from './pages/BolognaImportPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 import { ExamWizardPage } from './pages/ExamWizardPage';
 import { ExamAnalysisPage } from './pages/ExamAnalysisPage';
@@ -135,6 +136,14 @@ export default function App() {
           element={
             <ProtectedRoute require="management">
               <DepartmentPanelPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/department/bologna-imports/:batchId"
+          element={
+            <ProtectedRoute require="management">
+              <BolognaImportPage />
             </ProtectedRoute>
           }
         />

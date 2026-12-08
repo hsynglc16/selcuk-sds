@@ -88,4 +88,24 @@ public class ScopeAuthorizationFilterTests
         Assert.Equal(403, FilterHarness.StatusOf(write));
         Assert.Equal("FORBIDDEN_SCOPE", FilterHarness.CodeOf(write));
     }
+
+    [Fact]
+    public async Task Upgrade_outcome_set_uses_its_own_permission_not_EditExam()
+    {
+        var upgrade = Find("OfferingsController", "UpgradeOutcomeSet");
+
+        // Department head without a staff role: EditExam would deny, UpgradeOfferingOutcomeSet allows.
+        var headOnly = new AccessProfile(1, false, new HashSet<int> { Dept }, new Dictionary<int, StaffRole>());
+        Assert.Null(await FilterHarness.RunAsync(new StubAccess(headOnly, new OfferingContext(Off, Dept, TermStatus.Active)), upgrade, 1));
+
+        var assistant = new AccessProfile(1, false, new HashSet<int>(), new Dictionary<int, StaffRole> { [Off] = StaffRole.Assistant });
+        var denied = await FilterHarness.RunAsync(new StubAccess(assistant, new OfferingContext(Off, Dept, TermStatus.Active)), upgrade, 1);
+        Assert.Equal(403, FilterHarness.StatusOf(denied));
+        Assert.Equal("FORBIDDEN_SCOPE", FilterHarness.CodeOf(denied));
+
+        var responsible = new AccessProfile(1, false, new HashSet<int>(), new Dictionary<int, StaffRole> { [Off] = StaffRole.Responsible });
+        var closed = await FilterHarness.RunAsync(new StubAccess(responsible, new OfferingContext(Off, Dept, TermStatus.Closed)), upgrade, 1);
+        Assert.Equal(409, FilterHarness.StatusOf(closed));
+        Assert.Equal("TERM_LOCKED", FilterHarness.CodeOf(closed));
+    }
 }

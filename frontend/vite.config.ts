@@ -11,12 +11,6 @@ export default defineConfig({
         target: 'http://localhost:5000',
         changeOrigin: true,
       },
-      '/bologna-proxy': {
-        target: 'https://bologna.selcuk.edu.tr',
-        changeOrigin: true,
-        secure: false,
-        rewrite: (path) => path.replace(/^\/bologna-proxy/, ''),
-      },
     },
   },
   test: {

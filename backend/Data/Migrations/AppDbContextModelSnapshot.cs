@@ -116,13 +116,76 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.ToTable("AuditLogs", (string)null);
                 });
 
-            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.Course", b =>
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.BolognaImportBatch", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AppliedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("AppliedById")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProgramId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("StartedById")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppliedById");
+
+                    b.HasIndex("DepartmentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_BolognaImportBatches_OpenPerDepartment")
+                        .HasFilter("\"Status\" IN ('Fetching', 'Ready')");
+
+                    b.HasIndex("StartedById");
+
+                    b.ToTable("BolognaImportBatches", (string)null);
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.BolognaImportItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BatchId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("BolognaCourseId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ChangeKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("CourseCode")
                         .IsRequired()
@@ -134,6 +197,89 @@ namespace SelcukSDS.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("CourseType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("DetailStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal?>("Ects")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsBlocked")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("MatchedCourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("OutcomesChanged")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("OutcomesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int?>("PracticeHours")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Semester")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TheoryHours")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Warning")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchId");
+
+                    b.HasIndex("MatchedCourseId");
+
+                    b.ToTable("BolognaImportItems", (string)null);
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.Course", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BolognaCourseId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("CourseCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("CourseName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("CourseType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<int?>("Credit")
                         .HasColumnType("integer");
 
@@ -144,7 +290,18 @@ namespace SelcukSDS.Api.Data.Migrations
                         .HasPrecision(4, 1)
                         .HasColumnType("numeric(4,1)");
 
+                    b.Property<bool>("IsActiveInCatalog")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<int?>("PracticeHours")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("Semester")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TheoryHours")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
@@ -166,10 +323,15 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Property<int>("CourseId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("LearningOutcomeSetId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("TermId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("LearningOutcomeSetId");
 
                     b.HasIndex("TermId");
 
@@ -186,6 +348,13 @@ namespace SelcukSDS.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BolognaProgramId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("BolognaSyncedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Code")
                         .IsRequired()
@@ -269,6 +438,34 @@ namespace SelcukSDS.Api.Data.Migrations
 
                             t.HasCheckConstraint("CK_Exams_QuestionCount", "\"QuestionCount\" > 0");
                         });
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ExamOutcomeMapping", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ExamId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LearningOutcomeId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MappedQuestionNumbersJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LearningOutcomeId");
+
+                    b.HasIndex("ExamId", "LearningOutcomeId")
+                        .IsUnique();
+
+                    b.ToTable("ExamOutcomeMappings", (string)null);
                 });
 
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ExamQuestion", b =>
@@ -431,23 +628,72 @@ namespace SelcukSDS.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("CourseId")
-                        .HasColumnType("integer");
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
-                    b.Property<string>("MappedQuestionNumbersJson")
-                        .IsRequired()
-                        .HasColumnType("jsonb");
+                    b.Property<int>("LearningOutcomeSetId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OrderNo")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CourseId");
+                    b.HasIndex("LearningOutcomeSetId", "OrderNo")
+                        .IsUnique();
 
                     b.ToTable("LearningOutcomes", (string)null);
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.LearningOutcomeSet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ImportBatchId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("VersionNo")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("ImportBatchId");
+
+                    b.HasIndex("CourseId", "VersionNo")
+                        .IsUnique();
+
+                    b.ToTable("LearningOutcomeSets", (string)null);
                 });
 
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.OfferingStaff", b =>
@@ -757,6 +1003,44 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Navigation("Faculty");
                 });
 
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.BolognaImportBatch", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("AppliedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("StartedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.BolognaImportItem", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.BolognaImportBatch", "Batch")
+                        .WithMany("Items")
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.Course", null)
+                        .WithMany()
+                        .HasForeignKey("MatchedCourseId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Batch");
+                });
+
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.Course", b =>
                 {
                     b.HasOne("SelcukSDS.Api.Domain.Entities.Department", "Department")
@@ -776,6 +1060,11 @@ namespace SelcukSDS.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.LearningOutcomeSet", "LearningOutcomeSet")
+                        .WithMany()
+                        .HasForeignKey("LearningOutcomeSetId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SelcukSDS.Api.Domain.Entities.AcademicTerm", "Term")
                         .WithMany()
                         .HasForeignKey("TermId")
@@ -783,6 +1072,8 @@ namespace SelcukSDS.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Course");
+
+                    b.Navigation("LearningOutcomeSet");
 
                     b.Navigation("Term");
                 });
@@ -809,6 +1100,25 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Navigation("Offering");
                 });
 
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ExamOutcomeMapping", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.Exam", "Exam")
+                        .WithMany()
+                        .HasForeignKey("ExamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.LearningOutcome", "LearningOutcome")
+                        .WithMany()
+                        .HasForeignKey("LearningOutcomeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Exam");
+
+                    b.Navigation("LearningOutcome");
+                });
+
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ExamQuestion", b =>
                 {
                     b.HasOne("SelcukSDS.Api.Domain.Entities.Exam", "Exam")
@@ -833,11 +1143,32 @@ namespace SelcukSDS.Api.Data.Migrations
 
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.LearningOutcome", b =>
                 {
-                    b.HasOne("SelcukSDS.Api.Domain.Entities.Course", "Course")
-                        .WithMany("LearningOutcomes")
-                        .HasForeignKey("CourseId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.LearningOutcomeSet", "Set")
+                        .WithMany("Outcomes")
+                        .HasForeignKey("LearningOutcomeSetId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Set");
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.LearningOutcomeSet", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.Course", "Course")
+                        .WithMany("OutcomeSets")
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.BolognaImportBatch", null)
+                        .WithMany()
+                        .HasForeignKey("ImportBatchId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Course");
                 });
@@ -930,11 +1261,16 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.BolognaImportBatch", b =>
+                {
+                    b.Navigation("Items");
+                });
+
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.Course", b =>
                 {
-                    b.Navigation("LearningOutcomes");
-
                     b.Navigation("Offerings");
+
+                    b.Navigation("OutcomeSets");
                 });
 
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.CourseOffering", b =>
@@ -966,6 +1302,11 @@ namespace SelcukSDS.Api.Data.Migrations
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.Faculty", b =>
                 {
                     b.Navigation("Departments");
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.LearningOutcomeSet", b =>
+                {
+                    b.Navigation("Outcomes");
                 });
 
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.User", b =>

@@ -11,6 +11,7 @@ using SelcukSDS.Api.Domain;
 using SelcukSDS.Api.Services;
 using SelcukSDS.Api.Services.Access;
 using SelcukSDS.Api.Services.Audit;
+using SelcukSDS.Api.Services.Bologna;
 using SelcukSDS.Tests.TestSupport;
 
 namespace SelcukSDS.Tests;
@@ -26,6 +27,7 @@ public class AcceptanceCriteriaTests
     private static OfferingsController Offerings(OrgFixture f, int userId) => new(
         f.Db, AccessFor(f, userId), new FakeCurrentUser(userId), new AuditLogger(f.Db, new FakeCurrentUser(userId)),
         new ScoringService(f.Db, new FileParsingService(), NullLogger<ScoringService>.Instance),
+        new OutcomeSetService(f.Db, new AuditLogger(f.Db, new FakeCurrentUser(userId)), new FakeCurrentUser(userId)),
         NullLogger<OfferingsController>.Instance);
 
     [Fact]

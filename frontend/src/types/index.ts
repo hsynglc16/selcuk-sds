@@ -136,17 +136,10 @@ export interface ScoresOverviewResponse {
 
 export interface LearningOutcomeDto {
   id: number;
-  courseId: number;
+  code: string;
+  orderNo: number;
   description: string;
   mappedQuestionNumbers: number[];
-}
-
-export interface BolognaCourseOutcomesResponse {
-  courseCode: string;
-  courseName: string;
-  sourceUrl: string;
-  fetchedFromLivePortal: boolean;
-  outcomes: string[];
 }
 
 export interface HistogramBucketDto {
@@ -347,6 +340,8 @@ export interface DepartmentDto {
   isActive: boolean;
   headUserId?: number | null;
   headFullName?: string | null;
+  bolognaProgramId?: string | null;
+  bolognaSyncedAt?: string | null;
 }
 
 export interface DepartmentRefDto {
@@ -359,6 +354,7 @@ export interface SaveDepartmentRequest {
   code: string;
   name: string;
   isActive: boolean;
+  bolognaProgramId?: string | null;
 }
 
 export interface TermDto {
@@ -405,6 +401,12 @@ export interface CatalogCourseDto {
   credit?: number | null;
   ects?: number | null;
   offeringCount: number;
+  courseType?: CourseType | null;
+  theoryHours?: number | null;
+  practiceHours?: number | null;
+  isActiveInCatalog?: boolean;
+  latestOutcomeVersionNo?: number | null;
+  latestOutcomeSource?: OutcomeSetSource | null;
 }
 
 export interface SaveCatalogCourseRequest {
@@ -439,6 +441,9 @@ export interface OfferingDto {
   termStatus: TermStatus;
   staff: StaffMemberDto[];
   examCount: number;
+  outcomeSetId?: number | null;
+  outcomeSetVersionNo?: number | null;
+  latestOutcomeSetVersionNo?: number | null;
 }
 
 export interface MyOfferingDto {
@@ -532,4 +537,113 @@ export interface OpticalFormSettingsDto {
 export interface BreadcrumbItem {
   label: string;
   to?: string;
+}
+
+// ---------- Bologna aktarımı (alt proje 2) ----------
+
+export type CourseType = 'Compulsory' | 'Elective';
+
+export type OutcomeSetSource = 'Bologna' | 'Manual';
+
+export type ImportBatchStatus = 'Fetching' | 'Ready' | 'Applied' | 'Discarded';
+
+export type ImportChangeKind = 'New' | 'Changed' | 'Unchanged' | 'Removed';
+
+export type ImportDetailStatus = 'Pending' | 'Fetched' | 'Failed' | 'NotApplicable';
+
+export type ImportDecision = 'Pending' | 'Approved' | 'Rejected';
+
+export interface BolognaImportSummaryDto {
+  id: number;
+  departmentId: number;
+  status: ImportBatchStatus;
+  startedAt: string;
+  startedByFullName: string;
+  totalItems: number;
+  pendingDetails: number;
+  failedDetails: number;
+}
+
+export interface FetchDetailsResultDto {
+  fetched: number;
+  failed: number;
+  remaining: number;
+  status: ImportBatchStatus;
+}
+
+export interface CourseFieldsDto {
+  courseCode: string;
+  courseName: string;
+  semester?: number | null;
+  ects?: number | null;
+  courseType?: CourseType | null;
+  theoryHours?: number | null;
+  practiceHours?: number | null;
+  isActiveInCatalog: boolean;
+}
+
+export interface BolognaImportItemDto {
+  id: number;
+  changeKind: ImportChangeKind;
+  detailStatus: ImportDetailStatus;
+  decision: ImportDecision;
+  isBlocked: boolean;
+  outcomesChanged: boolean;
+  error?: string | null;
+  warning?: string | null;
+  matchedCourseId?: number | null;
+  current?: CourseFieldsDto | null;
+  incoming: CourseFieldsDto;
+  currentOutcomes: string[];
+  incomingOutcomes: string[];
+  currentOutcomeVersionNo?: number | null;
+}
+
+export interface BolognaImportDetailDto {
+  summary: BolognaImportSummaryDto;
+  items: BolognaImportItemDto[];
+}
+
+export interface ItemDecisionRequest {
+  itemId: number;
+  decision: ImportDecision;
+}
+
+export interface ApplyImportResultDto {
+  created: number;
+  updated: number;
+  deactivated: number;
+  rejected: number;
+  outcomeSetsCreated: number;
+  draftOfferingsMoved: number;
+}
+
+export interface LearningOutcomeItemDto {
+  id: number;
+  code: string;
+  orderNo: number;
+  description: string;
+}
+
+export interface LearningOutcomeSetDto {
+  id: number;
+  courseId: number;
+  versionNo: number;
+  source: OutcomeSetSource;
+  note?: string | null;
+  createdAt: string;
+  createdByFullName?: string | null;
+  outcomes: LearningOutcomeItemDto[];
+}
+
+export interface CreateOutcomeSetRequest {
+  outcomes: { code?: string | null; description: string }[];
+  note: string;
+}
+
+export interface OfferingOutcomeSetDto {
+  offeringId: number;
+  outcomeSetId?: number | null;
+  versionNo?: number | null;
+  latestVersionNo?: number | null;
 }

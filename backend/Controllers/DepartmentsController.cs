@@ -28,13 +28,17 @@ public sealed class DepartmentsController(AppDbContext db, IAuditLogger audit) :
         }
 
         var facultyId = await db.Faculties.Select(f => f.Id).FirstAsync(ct);
-        var department = new Department { FacultyId = facultyId, Code = code, Name = request.Name.Trim(), IsActive = request.IsActive };
+        var department = new Department
+        {
+            FacultyId = facultyId, Code = code, Name = request.Name.Trim(), IsActive = request.IsActive,
+            BolognaProgramId = NormalizeProgramId(request.BolognaProgramId)
+        };
 
         await using var tx = await db.BeginTransactionIfRelationalAsync(ct);
         db.Departments.Add(department);
         await db.SaveChangesAsync(ct);
         audit.Record(AuditActions.DepartmentCreated, nameof(Department), department.Id,
-            newValues: new { department.Code, department.Name, department.IsActive }, departmentId: department.Id);
+            newValues: new { department.Code, department.Name, department.IsActive, department.BolognaProgramId }, departmentId: department.Id);
         await db.SaveChangesAsync(ct);
         if (tx is not null) await tx.CommitAsync(ct);
 
@@ -57,16 +61,22 @@ public sealed class DepartmentsController(AppDbContext db, IAuditLogger audit) :
             return Failure(ServiceErrorType.Conflict, $"{code} kodlu bölüm zaten tanımlı.");
         }
 
-        var old = new { department.Code, department.Name, department.IsActive };
+        var old = new { department.Code, department.Name, department.IsActive, department.BolognaProgramId };
         department.Code = code;
         department.Name = request.Name.Trim();
         department.IsActive = request.IsActive;
+        department.BolognaProgramId = NormalizeProgramId(request.BolognaProgramId);
         audit.Record(AuditActions.DepartmentUpdated, nameof(Department), department.Id,
-            oldValues: old, newValues: new { department.Code, department.Name, department.IsActive }, departmentId: department.Id);
+            oldValues: old, newValues: new { department.Code, department.Name, department.IsActive, department.BolognaProgramId },
+            departmentId: department.Id);
         await db.SaveChangesAsync(ct);
 
         return Ok(await Project(db.Departments.AsNoTracking().Where(d => d.Id == id)).FirstAsync(ct));
     }
+
+    /// <summary>The request regex already rejects whitespace; an empty value clears the program id.</summary>
+    private static string? NormalizeProgramId(string? programId) =>
+        string.IsNullOrEmpty(programId) ? null : programId;
 
     private IQueryable<DepartmentDto> Project(IQueryable<Department> query) =>
         query.Select(d => new DepartmentDto(
@@ -81,5 +91,7 @@ public sealed class DepartmentsController(AppDbContext db, IAuditLogger audit) :
             db.UserRoleAssignments
                 .Where(a => a.DepartmentId == d.Id && a.Role == OrgRole.DepartmentHead && a.RevokedAt == null)
                 .Select(a => a.User.FullName)
-                .FirstOrDefault()));
+                .FirstOrDefault(),
+            d.BolognaProgramId,
+            d.BolognaSyncedAt));
 }

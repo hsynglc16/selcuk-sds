@@ -1,10 +1,13 @@
 import axios from 'axios';
 import type {
   AnswerKeyResponse,
+  ApplyImportResultDto,
   AssignRoleRequest,
   AuditLogDto,
-  BolognaCourseOutcomesResponse,
+  BolognaImportDetailDto,
+  BolognaImportSummaryDto,
   CatalogCourseDto,
+  CreateOutcomeSetRequest,
   CreateTermRequest,
   CreateUserResponse,
   DepartmentDto,
@@ -13,13 +16,17 @@ import type {
   ExamStudentDto,
   ExamSummaryDto,
   ExamType,
+  FetchDetailsResultDto,
   GradingRuleDto,
+  ItemDecisionRequest,
   LearningOutcomeDto,
+  LearningOutcomeSetDto,
   LetterGradeRangeDto,
   LoginResponse,
   MatchingSummaryResponse,
   MeProfileDto,
   OfferingDto,
+  OfferingOutcomeSetDto,
   OpticalFormSettingsDto,
   OpticalFormTemplateDto,
   OpticalPreviewItemDto,
@@ -395,14 +402,13 @@ export const catalogCoursesApi = {
     const { data } = await apiClient.put<CatalogCourseDto>(`/catalog-courses/${id}`, payload);
     return data;
   },
-  lookupBolognaOutcomes: async (
-    courseCode: string,
-    courseName?: string
-  ): Promise<BolognaCourseOutcomesResponse> => {
-    const { data } = await apiClient.get<BolognaCourseOutcomesResponse>('/catalog-courses/bologna-outcomes', {
-      params: { courseCode, courseName },
-    });
-    return enhanceWithLiveBolognaIfNeeded(data, courseCode, courseName);
+  listOutcomeSets: async (courseId: number): Promise<LearningOutcomeSetDto[]> => {
+    const { data } = await apiClient.get<LearningOutcomeSetDto[]>(`/catalog-courses/${courseId}/outcome-sets`);
+    return data;
+  },
+  createOutcomeSet: async (courseId: number, payload: CreateOutcomeSetRequest): Promise<LearningOutcomeSetDto> => {
+    const { data } = await apiClient.post<LearningOutcomeSetDto>(`/catalog-courses/${courseId}/outcome-sets`, payload);
+    return data;
   },
 };
 
@@ -449,6 +455,10 @@ export const offeringsApi = {
     });
     return data;
   },
+  upgradeOutcomeSet: async (offeringId: number): Promise<OfferingOutcomeSetDto> => {
+    const { data } = await apiClient.post<OfferingOutcomeSetDto>(`/offerings/${offeringId}/outcome-set/upgrade`);
+    return data;
+  },
 };
 
 export const auditLogsApi = {
@@ -465,148 +475,52 @@ export const auditLogsApi = {
   },
 };
 
-// ==================== BOLOGNA LIVE PROXY PARSER ====================
+// ==================== BOLOGNA IMPORT API ====================
 
-let cachedBolognaCourseListHtml: string | null = null;
-
-function normalizeTurkishText(value: string): string {
-  return value
-    .replace(/İ/g, 'i')
-    .replace(/I/g, 'ı')
-    .replace(/Ğ/g, 'ğ')
-    .replace(/Ü/g, 'ü')
-    .replace(/Ş/g, 'ş')
-    .replace(/Ö/g, 'ö')
-    .replace(/Ç/g, 'ç')
-    .toLowerCase()
-    .replace(/\s*\(\s*n[öo]\s*\+\s*i[öo]\s*\)/gi, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function buildCandidateCourseCodes(rawCode: string): string[] {
-  const digits = (rawCode || '').replace(/\D/g, '');
-  if (!digits) return [];
-  const candidates = new Set<string>([digits]);
-  if (digits.length === 7 && digits.startsWith('3311')) {
-    candidates.add('3301' + digits.slice(4));
-  } else if (digits.length === 7 && digits.startsWith('3301')) {
-    candidates.add('3311' + digits.slice(4));
-  }
-  return Array.from(candidates);
-}
-
-const BOLOGNA_PROGRAM_ID = 'teknoloji-bilgisayar_muhendisligi-bilgisayar_muhendisligi-lisans';
-
-/**
- * Selçuk Bologna canlı akışı (Vite /bologna-proxy üzerinden):
- * 1) /tr/Dersler/{programId} listesinde ders satırı: <b>3301653</b> ... <a onclick="sDgetir('38233')">
- * 2) Ders içeriği: /Home/IDersAyrinti?id=38233&lang=tr&programId={programId}
- * 3) "DERS ÖĞRENİM ÇIKTILARI" tablosundaki D.Ö.Ç.1..N satırlarının "ÖĞRENİM ÇIKTI" sütunu okunur.
- */
-async function fetchLiveBolognaOutcomesViaProxy(
-  courseCode: string,
-  courseName?: string
-): Promise<BolognaCourseOutcomesResponse | null> {
-  if (typeof window === 'undefined' || typeof DOMParser === 'undefined') {
-    return null;
-  }
-
-  const candidateCodes = buildCandidateCourseCodes(courseCode);
-  const normalizedName = courseName ? normalizeTurkishText(courseName) : '';
-
-  try {
-    if (!cachedBolognaCourseListHtml) {
-      const listResp = await fetch(`/bologna-proxy/tr/Dersler/${BOLOGNA_PROGRAM_ID}`);
-      if (listResp.ok) {
-        cachedBolognaCourseListHtml = await listResp.text();
-      }
-    }
-    if (!cachedBolognaCourseListHtml) return null;
-
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(cachedBolognaCourseListHtml, 'text/html');
-
-    const listed = Array.from(doc.querySelectorAll('tr'))
-      .map((tr) => {
-        const code = (tr.querySelector('td b')?.textContent || '').replace(/\s+/g, '');
-        const anchor = tr.querySelector('a[onclick*="sDgetir"]');
-        const idMatch = anchor?.getAttribute('onclick')?.match(/sDgetir\(\s*['"]?(\d+)/);
-        const name = (anchor?.textContent || '').replace(/\s+/g, ' ').trim();
-        return idMatch ? { code, id: idMatch[1], name } : null;
-      })
-      .filter((x): x is { code: string; id: string; name: string } => x !== null);
-
-    let match = candidateCodes
-      .map((code) => listed.find((c) => c.code === code))
-      .find((c) => c !== undefined);
-
-    if (!match && normalizedName.length >= 4) {
-      match =
-        listed.find((c) => normalizeTurkishText(c.name) === normalizedName) ??
-        listed.find((c) => {
-          const n = normalizeTurkishText(c.name);
-          return n.length >= 4 && (n.includes(normalizedName) || normalizedName.includes(n));
-        });
-    }
-    if (!match) return null;
-
-    const detailPath = `/Home/IDersAyrinti?id=${encodeURIComponent(match.id)}&lang=tr&programId=${BOLOGNA_PROGRAM_ID}`;
-    const detailResp = await fetch(`/bologna-proxy${detailPath}`);
-    if (!detailResp.ok) return null;
-
-    const detailDoc = parser.parseFromString(await detailResp.text(), 'text/html');
-
-    // Yalnızca "DERS ÖĞRENİM ÇIKTILARI" tablosu (Program Çıktıları ilişki matrisi hariç)
-    const outcomeTable = Array.from(detailDoc.querySelectorAll('table')).find((table) => {
-      const head = normalizeTurkishText(table.querySelector('thead')?.textContent || '');
-      return head.includes('ders öğrenim çıktıları') && !head.includes('program');
+export const bolognaImportsApi = {
+  start: async (departmentId: number): Promise<BolognaImportSummaryDto> => {
+    const { data } = await apiClient.post<BolognaImportSummaryDto>(`/departments/${departmentId}/bologna-imports`);
+    return data;
+  },
+  current: async (departmentId: number): Promise<BolognaImportSummaryDto | null> => {
+    const { data } = await apiClient.get<BolognaImportSummaryDto | null>(
+      `/departments/${departmentId}/bologna-imports/current`
+    );
+    return data || null;
+  },
+  fetchDetails: async (batchId: number, take = 10): Promise<FetchDetailsResultDto> => {
+    const { data } = await apiClient.post<FetchDetailsResultDto>(`/bologna-imports/${batchId}/fetch-details`, null, {
+      params: { take },
     });
-    const scopeRows = Array.from((outcomeTable ?? detailDoc).querySelectorAll('tr'));
+    return data;
+  },
+  get: async (batchId: number): Promise<BolognaImportDetailDto> => {
+    const { data } = await apiClient.get<BolognaImportDetailDto>(`/bologna-imports/${batchId}`);
+    return data;
+  },
+  decide: async (batchId: number, decisions: ItemDecisionRequest[]): Promise<number> => {
+    const { data } = await apiClient.patch<number>(`/bologna-imports/${batchId}/items`, decisions);
+    return data;
+  },
+  apply: async (batchId: number): Promise<ApplyImportResultDto> => {
+    const { data } = await apiClient.post<ApplyImportResultDto>(`/bologna-imports/${batchId}/apply`);
+    return data;
+  },
+  discard: async (batchId: number): Promise<number> => {
+    const { data } = await apiClient.post<number>(`/bologna-imports/${batchId}/discard`);
+    return data;
+  },
+  skipFailed: async (batchId: number): Promise<number> => {
+    const { data } = await apiClient.post<number>(`/bologna-imports/${batchId}/skip-failed`);
+    return data;
+  },
+};
 
-    const docLabelRegex = /^(?:D\.?\s*[ÖO]\.?\s*[ÇC]\.?|[ÖO]\.?\s*[ÇC]\.?)\s*\d+\.?$/i;
-    const outcomes: string[] = [];
-    for (const tr of scopeRows) {
-      const cells = Array.from(tr.querySelectorAll('td'));
-      if (cells.length < 2) continue;
-      const label = (cells[0].textContent || '').replace(/\s+/g, ' ').trim();
-      const text = (cells[1].textContent || '').replace(/\s+/g, ' ').trim();
-      if (docLabelRegex.test(label) && text.length >= 8 && !outcomes.includes(text)) {
-        outcomes.push(text);
-      }
-    }
-    if (outcomes.length === 0) return null;
-
-    return {
-      courseCode: courseCode || match.code,
-      courseName: courseName || match.name,
-      sourceUrl: `https://bologna.selcuk.edu.tr${detailPath}`,
-      fetchedFromLivePortal: true,
-      outcomes,
-    };
-  } catch {
-    return null;
-  }
-}
-
-async function enhanceWithLiveBolognaIfNeeded(
-  backendData: BolognaCourseOutcomesResponse,
-  fallbackCode?: string,
-  fallbackName?: string
-): Promise<BolognaCourseOutcomesResponse> {
-  // Backend zaten canlı Bologna'dan çektiyse doğrudan kullan
-  if (backendData.fetchedFromLivePortal) {
-    return backendData;
-  }
-
-  const code = backendData.courseCode || fallbackCode || '';
-  const name = backendData.courseName || fallbackName || '';
-  const liveData = await fetchLiveBolognaOutcomesViaProxy(code, name);
-  if (liveData && liveData.outcomes.length > 0) {
-    return { ...backendData, sourceUrl: liveData.sourceUrl, fetchedFromLivePortal: true, outcomes: liveData.outcomes };
-  }
-
-  return backendData;
+/** `batchId` that the backend adds to a 409 IMPORT_IN_PROGRESS response. */
+export function getConflictBatchId(err: unknown): number | undefined {
+  if (!axios.isAxiosError(err)) return undefined;
+  const id = (err.response?.data as { batchId?: unknown } | undefined)?.batchId;
+  return typeof id === 'number' ? id : undefined;
 }
 
 export const examsApi = {
@@ -811,21 +725,14 @@ export const examsApi = {
     return data;
   },
 
-  getBolognaOutcomes: async (examId: number): Promise<BolognaCourseOutcomesResponse> => {
-    const { data } = await apiClient.get<BolognaCourseOutcomesResponse>(
-      `/exams/${examId}/bologna-outcomes`
-    );
-    return enhanceWithLiveBolognaIfNeeded(data);
-  },
-
   completeExam: async (
     examId: number,
-    learningOutcomes?: { description: string; mappedQuestionNumbers: number[] }[],
+    outcomeMappings: { learningOutcomeId: number; mappedQuestionNumbers: number[] }[],
     questionCount?: number
   ): Promise<ExamSummaryDto> => {
     const { data } = await apiClient.post<ExamSummaryDto>(`/exams/${examId}/complete`, {
       questionCount,
-      learningOutcomes,
+      outcomeMappings,
     });
     return data;
   },

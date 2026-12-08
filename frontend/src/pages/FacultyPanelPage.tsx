@@ -244,11 +244,21 @@ const TermsSection: React.FC = () => {
 
 // ==================== BÖLÜMLER ====================
 
-const DepartmentsSection: React.FC = () => {
+/** Validation messages the backend returned for one field of a 400 ProblemDetails (case-insensitive key). */
+function fieldErrors(err: unknown, field: string): string | null {
+  const errors = (err as { response?: { data?: { errors?: Record<string, string[]> } } } | null)?.response?.data
+    ?.errors;
+  if (!errors) return null;
+  const key = Object.keys(errors).find((k) => k.toLowerCase() === field.toLowerCase());
+  return key && errors[key]?.length ? errors[key].join(' ') : null;
+}
+
+export const DepartmentsSection: React.FC = () => {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  const [bolognaError, setBolognaError] = useState<string | null>(null);
   const [editing, setEditing] = useState<DepartmentDto | 'new' | null>(null);
-  const [form, setForm] = useState({ code: '', name: '', isActive: true });
+  const [form, setForm] = useState({ code: '', name: '', isActive: true, bolognaProgramId: '' });
 
   const { data: departments = [], isLoading } = useQuery({
     queryKey: ['departments'],
@@ -256,19 +266,34 @@ const DepartmentsSection: React.FC = () => {
   });
 
   const saveMutation = useMutation({
-    mutationFn: () =>
-      editing && editing !== 'new' ? departmentsApi.update(editing.id, form) : departmentsApi.create(form),
+    mutationFn: () => {
+      const payload = { ...form, bolognaProgramId: form.bolognaProgramId.trim() || null };
+      return editing && editing !== 'new'
+        ? departmentsApi.update(editing.id, payload)
+        : departmentsApi.create(payload);
+    },
     onSuccess: () => {
       setError(null);
+      setBolognaError(null);
       setEditing(null);
       queryClient.invalidateQueries({ queryKey: ['departments'] });
     },
-    onError: (err) => setError(extractErrorMessage(err, 'Bölüm kaydedilemedi.')),
+    onError: (err) => {
+      const bolognaMessage = fieldErrors(err, 'bolognaProgramId');
+      // Shown under the field instead of duplicating it in the top alert.
+      setError(bolognaMessage ? null : extractErrorMessage(err, 'Bölüm kaydedilemedi.'));
+      setBolognaError(bolognaMessage);
+    },
   });
 
   const openEditor = (dept: DepartmentDto | 'new') => {
     setError(null);
-    setForm(dept === 'new' ? { code: '', name: '', isActive: true } : { code: dept.code, name: dept.name, isActive: dept.isActive });
+    setBolognaError(null);
+    setForm(
+      dept === 'new'
+        ? { code: '', name: '', isActive: true, bolognaProgramId: '' }
+        : { code: dept.code, name: dept.name, isActive: dept.isActive, bolognaProgramId: dept.bolognaProgramId ?? '' }
+    );
     setEditing(dept);
   };
 
@@ -294,13 +319,14 @@ const DepartmentsSection: React.FC = () => {
               <th className={thClass}>Bölüm</th>
               <th className={thClass}>Başkan</th>
               <th className={thClass}>Durum</th>
+              <th className={thClass}>Bologna</th>
               <th className={thClass} />
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {isLoading && (
               <tr>
-                <td className={tdClass} colSpan={5}>
+                <td className={tdClass} colSpan={6}>
                   Yükleniyor...
                 </td>
               </tr>
@@ -311,6 +337,20 @@ const DepartmentsSection: React.FC = () => {
                 <td className={tdClass}>{d.name}</td>
                 <td className={tdClass}>{d.headFullName ?? <span className="text-gray-400">Atanmamış</span>}</td>
                 <td className={tdClass}>{d.isActive ? 'Aktif' : 'Pasif'}</td>
+                <td className={tdClass}>
+                  {d.bolognaProgramId ? (
+                    <span title={d.bolognaProgramId}>
+                      Tanımlı
+                      {d.bolognaSyncedAt && (
+                        <span className="block text-[11px] text-gray-500">
+                          Son eşitleme: {new Date(d.bolognaSyncedAt).toLocaleDateString('tr-TR')}
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="text-gray-400">Tanımsız</span>
+                  )}
+                </td>
                 <td className={tdClass}>
                   <button type="button" onClick={() => openEditor(d)} className={secondaryButtonClass}>
                     <Pencil className="w-3.5 h-3.5" />
@@ -353,6 +393,32 @@ const DepartmentsSection: React.FC = () => {
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 className={inputClass}
               />
+            </Field>
+            <Field label="Bologna program kimliği" htmlFor="dept-bologna">
+              <input
+                id="dept-bologna"
+                maxLength={200}
+                pattern="[a-z0-9_\-]+"
+                placeholder="teknoloji-bilgisayar_muhendisligi-bilgisayar_muhendisligi-lisans"
+                value={form.bolognaProgramId}
+                onChange={(e) => {
+                  setBolognaError(null);
+                  setForm({ ...form, bolognaProgramId: e.target.value.toLowerCase() });
+                }}
+                onBlur={() => setForm((f) => ({ ...f, bolognaProgramId: f.bolognaProgramId.trim() }))}
+                title="Yalnızca küçük harf (a-z), rakam, alt çizgi (_) ve tire (-)"
+                aria-invalid={bolognaError ? true : undefined}
+                aria-describedby={bolognaError ? 'dept-bologna-help dept-bologna-error' : 'dept-bologna-help'}
+                className={inputClass}
+              />
+              <p id="dept-bologna-help" className="mt-1 text-[11px] text-gray-500">
+                bologna.selcuk.edu.tr/tr/Dersler/<strong>kimlik</strong> adresindeki son bölüm. Boş bırakılabilir.
+              </p>
+              {bolognaError && (
+                <p id="dept-bologna-error" role="alert" className="mt-1 text-[11px] font-semibold text-red-600">
+                  {bolognaError}
+                </p>
+              )}
             </Field>
             <label className="flex items-center gap-2 text-xs font-semibold text-gray-800">
               <input

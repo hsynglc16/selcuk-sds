@@ -25,6 +25,10 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   CatalogCourseUpdated: 'Katalog dersi güncellendi',
   OfferingCreated: 'Ders açıldı',
   ScoreCorrectedInClosedTerm: 'Kapalı dönemde not düzeltmesi',
+  BolognaImportApplied: 'Bologna aktarımı uygulandı',
+  OutcomeSetCreated: 'Öğrenme çıktısı sürümü oluşturuldu',
+  OfferingOutcomeSetUpgraded: 'Açılış yeni çıktı sürümüne geçti',
+  CatalogCourseDeactivated: 'Katalog dersi pasifleştirildi',
 };
 
 const PAGE_SIZE = 25;

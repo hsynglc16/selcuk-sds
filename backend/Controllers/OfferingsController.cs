@@ -8,6 +8,7 @@ using SelcukSDS.Api.Domain.Entities;
 using SelcukSDS.Api.Services;
 using SelcukSDS.Api.Services.Access;
 using SelcukSDS.Api.Services.Audit;
+using SelcukSDS.Api.Services.Bologna;
 
 namespace SelcukSDS.Api.Controllers;
 
@@ -22,6 +23,7 @@ public sealed class OfferingsController(
     ICurrentUser currentUser,
     IAuditLogger audit,
     IScoringService scoringService,
+    IOutcomeSetService outcomeSets,
     ILogger<OfferingsController> logger) : ApiControllerBase
 {
     [HttpGet]
@@ -66,7 +68,9 @@ public sealed class OfferingsController(
             return Failure(ServiceErrorType.Conflict, $"{course.CourseCode} bu dönem için zaten açılmış.");
         }
 
-        var offering = new CourseOffering { CourseId = course.Id, TermId = term.Id };
+        var latestSetId = await db.LearningOutcomeSets.Where(s => s.CourseId == course.Id)
+            .OrderByDescending(s => s.VersionNo).Select(s => (int?)s.Id).FirstOrDefaultAsync(ct);
+        var offering = new CourseOffering { CourseId = course.Id, TermId = term.Id, LearningOutcomeSetId = latestSetId };
 
         await using var tx = await db.BeginTransactionIfRelationalAsync(ct);
         db.CourseOfferings.Add(offering);
@@ -77,6 +81,25 @@ public sealed class OfferingsController(
         if (tx is not null) await tx.CommitAsync(ct);
 
         return Ok(await Project(db.CourseOfferings.AsNoTracking().Where(o => o.Id == offering.Id)).FirstAsync(ct));
+    }
+
+    /// <summary>Moves an Active-term offering to the course's latest outcome set (clears its exam mappings).</summary>
+    [HttpPost("{offeringId:int}/outcome-set/upgrade")]
+    [ScopePermission(Permission.UpgradeOfferingOutcomeSet)]
+    public async Task<ActionResult<OfferingOutcomeSetDto>> UpgradeOutcomeSet(int offeringId, CancellationToken ct)
+    {
+        var context = await access.GetOfferingContextAsync(offeringId, ct);
+        if (context is null)
+        {
+            return Failure(ServiceErrorType.NotFound, "Ders açılışı bulunamadı.");
+        }
+
+        if (await EnsureAsync(access, Permission.UpgradeOfferingOutcomeSet, context.ToTarget(), ct) is { } denied)
+        {
+            return denied;
+        }
+
+        return FromResult(await outcomeSets.UpgradeOfferingAsync(offeringId, ct));
     }
 
     [HttpPost("{offeringId:int}/responsibles")]
@@ -235,5 +258,8 @@ public sealed class OfferingsController(
                 .OrderBy(s => s.Role).ThenBy(s => s.User.FullName)
                 .Select(s => new StaffMemberDto(s.Id, s.UserId, s.User.FullName, s.User.Title, s.User.Email, s.Role, s.AssignedAt))
                 .ToList(),
-            o.Exams.Count));
+            o.Exams.Count,
+            o.LearningOutcomeSetId,
+            o.LearningOutcomeSet != null ? o.LearningOutcomeSet.VersionNo : null,
+            o.Course.OutcomeSets.Max(s => (int?)s.VersionNo)));
 }

@@ -9,6 +9,7 @@ using SelcukSDS.Api.Domain.Entities;
 using SelcukSDS.Api.Services;
 using SelcukSDS.Api.Services.Access;
 using SelcukSDS.Api.Services.Audit;
+using SelcukSDS.Api.Services.Bologna;
 using SelcukSDS.Tests.TestSupport;
 
 namespace SelcukSDS.Tests;
@@ -27,10 +28,13 @@ public class UsersAndOfferingsControllersTests
         new AccessScopeService(f.Db, new FakeCurrentUser(actorId)),
         new FakeCurrentUser(actorId));
 
-    private static OfferingsController Offerings(OrgFixture f, int actorId) => new(
+    private static OfferingsController Offerings(OrgFixture f, int actorId) => CreateOfferingsController(f, actorId);
+
+    internal static OfferingsController CreateOfferingsController(OrgFixture f, int actorId) => new(
         f.Db, new AccessScopeService(f.Db, new FakeCurrentUser(actorId)), new FakeCurrentUser(actorId),
         new AuditLogger(f.Db, new FakeCurrentUser(actorId)),
         new ScoringService(f.Db, new FileParsingService(), NullLogger<ScoringService>.Instance),
+        new OutcomeSetService(f.Db, new AuditLogger(f.Db, new FakeCurrentUser(actorId)), new FakeCurrentUser(actorId)),
         NullLogger<OfferingsController>.Instance);
 
     [Fact]

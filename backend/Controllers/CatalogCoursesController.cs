@@ -3,10 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using SelcukSDS.Api.Common;
 using SelcukSDS.Api.Contracts;
 using SelcukSDS.Api.Data;
+using SelcukSDS.Api.Domain;
 using SelcukSDS.Api.Domain.Entities;
 using SelcukSDS.Api.Services;
 using SelcukSDS.Api.Services.Access;
 using SelcukSDS.Api.Services.Audit;
+using SelcukSDS.Api.Services.Bologna;
 
 namespace SelcukSDS.Api.Controllers;
 
@@ -15,7 +17,8 @@ namespace SelcukSDS.Api.Controllers;
 public sealed class CatalogCoursesController(
     AppDbContext db,
     IAccessScopeService access,
-    IAuditLogger audit) : ApiControllerBase
+    IAuditLogger audit,
+    IOutcomeSetService outcomeSets) : ApiControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<CatalogCourseDto>>> List(
@@ -119,11 +122,77 @@ public sealed class CatalogCoursesController(
         return Ok(await Project(db.Courses.AsNoTracking().Where(c => c.Id == id)).FirstAsync(ct));
     }
 
+    /// <summary>All outcome-set versions of a catalog course, newest first. Open to all staff like the catalog list.</summary>
+    [HttpGet("{id:int}/outcome-sets")]
+    public async Task<ActionResult<IReadOnlyList<LearningOutcomeSetDto>>> OutcomeSets(int id, CancellationToken ct)
+    {
+        if (!await db.Courses.AnyAsync(c => c.Id == id, ct))
+        {
+            return Failure(ServiceErrorType.NotFound, "Ders bulunamadı.");
+        }
+
+        var sets = await db.LearningOutcomeSets.AsNoTracking()
+            .Where(s => s.CourseId == id)
+            .OrderByDescending(s => s.VersionNo)
+            .Select(s => new LearningOutcomeSetDto(
+                s.Id, s.CourseId, s.VersionNo, s.Source, s.Note, s.CreatedAt,
+                db.Users.Where(u => u.Id == s.CreatedById).Select(u => u.FullName).FirstOrDefault(),
+                s.Outcomes.OrderBy(o => o.OrderNo)
+                    .Select(o => new LearningOutcomeItemDto(o.Id, o.Code, o.OrderNo, o.Description))
+                    .ToList()))
+            .ToListAsync(ct);
+        return Ok(sets);
+    }
+
+    /// <summary>Creates a new manual outcome-set version; Draft-term offerings move to it.</summary>
+    [HttpPost("{id:int}/outcome-sets")]
+    public async Task<ActionResult<LearningOutcomeSetDto>> CreateOutcomeSet(int id, [FromBody] CreateOutcomeSetRequest request, CancellationToken ct)
+    {
+        var course = await db.Courses.FirstOrDefaultAsync(c => c.Id == id, ct);
+        if (course is null)
+        {
+            return Failure(ServiceErrorType.NotFound, "Ders bulunamadı.");
+        }
+
+        if (await EnsureAsync(access, Permission.ManageCatalogCourses, new AccessTarget(DepartmentId: course.DepartmentId), ct) is { } denied)
+        {
+            return denied;
+        }
+
+        if (request.Outcomes is null || request.Outcomes.Count == 0 ||
+            request.Outcomes.Any(o => o is null || string.IsNullOrWhiteSpace(o.Description)))
+        {
+            return Failure(ServiceErrorType.Validation, "Öğrenme çıktısı açıklaması boş olamaz.");
+        }
+
+        await using var tx = await db.BeginTransactionIfRelationalAsync(ct);
+        var set = await outcomeSets.CreateSetAsync(course, OutcomeSetSource.Manual,
+            request.Outcomes.Select(o => new NewOutcome(o.Code, o.Description)).ToList(), request.Note, null, ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (db.IsOutcomeSetVersionClash(ex))
+        {
+            // A concurrent request created the same version number first; the transaction rolls back on dispose.
+            return Failure(ServiceErrorType.Conflict, "Bu ders için aynı anda başka bir çıktı sürümü oluşturuldu; sayfayı yenileyip tekrar deneyin.");
+        }
+
+        if (tx is not null) await tx.CommitAsync(ct);
+
+        var createdBy = await db.Users.Where(u => u.Id == set.CreatedById).Select(u => u.FullName).FirstOrDefaultAsync(ct);
+        return Ok(new LearningOutcomeSetDto(set.Id, set.CourseId, set.VersionNo, set.Source, set.Note, set.CreatedAt, createdBy,
+            set.Outcomes.OrderBy(o => o.OrderNo).Select(o => new LearningOutcomeItemDto(o.Id, o.Code, o.OrderNo, o.Description)).ToList()));
+    }
+
     private static string NormalizeCode(string code) =>
         new string(code.Where(ch => !char.IsWhiteSpace(ch)).ToArray()).ToUpperInvariant();
 
     private static IQueryable<CatalogCourseDto> Project(IQueryable<Course> query) =>
         query.Select(c => new CatalogCourseDto(
             c.Id, c.DepartmentId, c.Department.Name, c.CourseCode, c.CourseName,
-            c.Semester, c.Credit, c.Ects, c.Offerings.Count));
+            c.Semester, c.Credit, c.Ects, c.Offerings.Count,
+            c.CourseType, c.TheoryHours, c.PracticeHours, c.IsActiveInCatalog,
+            c.OutcomeSets.Max(s => (int?)s.VersionNo),
+            c.OutcomeSets.OrderByDescending(s => s.VersionNo).Select(s => (OutcomeSetSource?)s.Source).FirstOrDefault()));
 }

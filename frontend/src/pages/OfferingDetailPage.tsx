@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
 import { OfferingTeamPanel } from '../components/OfferingTeamPanel';
+import { OutcomeSetUpgradeBanner } from '../components/OutcomeSetUpgradeBanner';
 import { examsApi, extractErrorMessage, offeringsApi } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { getOfferingCapabilities, STAFF_ROLE_LABELS, TERM_SEASON_LABELS, TERM_STATUS_LABELS } from '../lib/access';
@@ -191,6 +192,8 @@ export const OfferingDetailPage: React.FC = () => {
           </span>
         </div>
       )}
+
+      <OutcomeSetUpgradeBanner offering={offering} canUpgrade={capabilities.canUpgradeOutcomeSet} />
 
       <div role="tablist" aria-label="Ders sekmeleri" className="mb-6 flex gap-1 border-b border-gray-200">
         {(
