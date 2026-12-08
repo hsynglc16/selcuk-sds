@@ -1,0 +1,25 @@
+# .NET
+**/bin/
+**/obj/
+**/*.user
+**/*.suo
+.vs/
+TestResults/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.log
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local tooling / possibly personal data (KVKK)
+.playwright-mcp/
+Sinif_Listesi.xlsx
+ornek_klasik_sinav_listesi_20_kisi.xlsx
+ornek_optik_cikti.txt

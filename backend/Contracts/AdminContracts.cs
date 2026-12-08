@@ -1,0 +1,176 @@
+using System.ComponentModel.DataAnnotations;
+using SelcukSDS.Api.Domain;
+
+namespace SelcukSDS.Api.Contracts;
+
+// ---------- Şifre sıfırlama talepleri ----------
+
+public sealed record PasswordResetRequestDto(
+    int Id,
+    int UserId,
+    string UserFullName,
+    string UserEmail,
+    string PersonnelId,
+    int? HomeDepartmentId,
+    DateTime RequestDate,
+    PasswordResetStatus Status,
+    int? ProcessedByUserId,
+    string? ProcessedByFullName,
+    DateTime? ProcessedAt);
+
+/// <summary>Onay sonucu: geçici şifre yalnızca bu yanıtta bir kez döner.</summary>
+public sealed record PasswordResetApprovalResponse(PasswordResetRequestDto Request, string TemporaryPassword, DateTime ExpiresAt);
+
+// ---------- Kullanıcılar ----------
+
+public sealed record UserDto(
+    int Id,
+    string PersonnelId,
+    string FullName,
+    string? Title,
+    string Email,
+    int? HomeDepartmentId,
+    string? HomeDepartmentName,
+    bool IsActive,
+    bool MustChangePassword,
+    DateTime CreatedAt,
+    bool IsFacultyManagement,
+    IReadOnlyList<int> HeadOfDepartmentIds);
+
+public sealed record UserDirectoryItemDto(int Id, string FullName, string? Title, string Email, int? HomeDepartmentId, string? HomeDepartmentName);
+
+public sealed class SaveUserRequest
+{
+    [Required(ErrorMessage = "Personel ID zorunludur.")]
+    [MaxLength(20)]
+    [RegularExpression(@"^[0-9A-Za-z]+$", ErrorMessage = "Personel ID yalnızca harf ve rakam içerebilir.")]
+    public string PersonnelId { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Ad soyad zorunludur.")]
+    [MaxLength(150)]
+    public string FullName { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string? Title { get; set; }
+
+    [Required(ErrorMessage = "E-posta zorunludur.")]
+    [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi girin.")]
+    [MaxLength(150)]
+    public string Email { get; set; } = string.Empty;
+
+    [Range(1, int.MaxValue, ErrorMessage = "Kadro bölümü seçilmelidir.")]
+    public int HomeDepartmentId { get; set; }
+}
+
+public sealed record CreateUserResponse(UserDto User, string TemporaryPassword, DateTime TemporaryPasswordExpiresAt);
+
+public sealed record TemporaryPasswordResponse(int UserId, string TemporaryPassword, DateTime ExpiresAt);
+
+// ---------- Notlandırma yönetmeliği ----------
+
+public sealed record LetterGradeRangeDto(string Letter, int Min, int Max);
+
+public sealed record GradingRuleDto(
+    int Id,
+    string SchemeName,
+    int MidtermWeight,
+    int FinalWeight,
+    int MakeupWeight,
+    IReadOnlyList<LetterGradeRangeDto> LetterGradeRanges);
+
+public sealed class UpdateGradingRuleRequest
+{
+    [MaxLength(100)]
+    public string? SchemeName { get; set; }
+
+    [Range(0, 100, ErrorMessage = "Vize ağırlığı 0-100 arasında olmalıdır.")]
+    public int MidtermWeight { get; set; }
+
+    [Range(0, 100, ErrorMessage = "Final ağırlığı 0-100 arasında olmalıdır.")]
+    public int FinalWeight { get; set; }
+
+    /// <summary>
+    /// İsteğe bağlı. Gönderilirse dikkate alınmaz; bütünleme ağırlığı her zaman final ağırlığına eşitlenir.
+    /// </summary>
+    public int? MakeupWeight { get; set; }
+
+    /// <summary>Gönderilmezse mevcut harf aralıkları korunur.</summary>
+    public List<LetterGradeRangeDto>? LetterGradeRanges { get; set; }
+}
+
+// ---------- Optik form ayarları ve şablonları ----------
+
+public sealed record OpticalFormTemplateDto(
+    int Id,
+    string Name,
+    bool IsActive,
+    int StudentNoStart,
+    int StudentNoEnd,
+    int ExamTypeCol,
+    int FullNameStart,
+    int FullNameEnd,
+    int BookletCol,
+    int AnswersStart,
+    int QuestionCount,
+    int AnswersEnd);
+
+public sealed class SaveOpticalFormTemplateRequest
+{
+    private const int MaxIndex = 2000;
+    private const string RangeMessage = "İndis 1 ile 2000 arasında olmalıdır.";
+
+    [Required(ErrorMessage = "Form adı zorunludur.")]
+    [MaxLength(150)]
+    public string Name { get; set; } = "Yeni Optik Form";
+
+    public bool? IsActive { get; set; }
+
+    [Range(1, MaxIndex, ErrorMessage = RangeMessage)] public int StudentNoStart { get; set; } = 1;
+    [Range(1, MaxIndex, ErrorMessage = RangeMessage)] public int StudentNoEnd { get; set; } = 9;
+    [Range(1, MaxIndex, ErrorMessage = RangeMessage)] public int ExamTypeCol { get; set; } = 10;
+    [Range(1, MaxIndex, ErrorMessage = RangeMessage)] public int FullNameStart { get; set; } = 11;
+    [Range(1, MaxIndex, ErrorMessage = RangeMessage)] public int FullNameEnd { get; set; } = 40;
+    [Range(1, MaxIndex, ErrorMessage = RangeMessage)] public int BookletCol { get; set; } = 41;
+    [Range(1, MaxIndex, ErrorMessage = RangeMessage)] public int AnswersStart { get; set; } = 42;
+    [Range(1, 500, ErrorMessage = "Soru sayısı 1 ile 500 arasında olmalıdır.")] public int QuestionCount { get; set; } = 30;
+}
+
+public sealed record OpticalFormSettingsDto(
+    int Id,
+    string Name,
+    bool IsActive,
+    int StudentNoStart,
+    int StudentNoEnd,
+    int ExamTypeCol,
+    int FullNameStart,
+    int FullNameEnd,
+    int BookletCol,
+    int AnswersStart,
+    int QuestionCount,
+    int AnswersEnd,
+    int ExamTypeStart,
+    int ExamTypeEnd,
+    int BookletStart,
+    int BookletEnd);
+
+public sealed class UpdateOpticalFormSettingsRequest
+{
+    private const int MaxIndex = 2000;
+    private const string RangeMessage = "İndis 1 ile 2000 arasında olmalıdır.";
+
+    public string? Name { get; set; }
+    public bool? IsActive { get; set; }
+
+    [Range(1, MaxIndex, ErrorMessage = RangeMessage)] public int StudentNoStart { get; set; } = 1;
+    [Range(1, MaxIndex, ErrorMessage = RangeMessage)] public int StudentNoEnd { get; set; } = 9;
+    public int? ExamTypeCol { get; set; }
+    public int? ExamTypeStart { get; set; }
+    public int? ExamTypeEnd { get; set; }
+    [Range(1, MaxIndex, ErrorMessage = RangeMessage)] public int FullNameStart { get; set; } = 11;
+    [Range(1, MaxIndex, ErrorMessage = RangeMessage)] public int FullNameEnd { get; set; } = 40;
+    public int? BookletCol { get; set; }
+    public int? BookletStart { get; set; }
+    public int? BookletEnd { get; set; }
+    [Range(1, MaxIndex, ErrorMessage = RangeMessage)] public int AnswersStart { get; set; } = 42;
+    public int? QuestionCount { get; set; }
+}

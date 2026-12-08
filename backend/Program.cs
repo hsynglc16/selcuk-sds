@@ -1,0 +1,162 @@
+using System.Text;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using SelcukSDS.Api.Common;
+using SelcukSDS.Api.Data;
+using SelcukSDS.Api.Services;
+using SelcukSDS.Api.Services.Access;
+using SelcukSDS.Api.Services.Audit;
+using SelcukSDS.Api.Services.Bologna;
+
+Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+var builder = WebApplication.CreateBuilder(args);
+var configuration = builder.Configuration;
+
+// ---------- Yapılandırma ----------
+var jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+jwtOptions.EnsureValid();
+builder.Services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+
+var connectionString = configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection yapılandırması eksik.");
+
+// ---------- Servisler ----------
+var useInMemoryDb = configuration.GetValue("Database:UseInMemory", false)
+    || (builder.Environment.IsDevelopment() && !DatabaseInitializer.CanConnectToPostgres(connectionString));
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+{
+    if (useInMemoryDb)
+    {
+        options.UseInMemoryDatabase("SelcukSDS_LocalDevDb");
+    }
+    else
+    {
+        options.UseNpgsql(connectionString);
+    }
+});
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddSingleton<IPasswordHasher>(_ => new BCryptPasswordHasher());
+builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
+builder.Services.AddSingleton<IFileParsingService, FileParsingService>();
+builder.Services.AddHttpClient<IBolognaClient, BolognaClient>(client =>
+    {
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("SelcukSDS-BolognaClient/2.0");
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    {
+        AutomaticDecompression = System.Net.DecompressionMethods.All,
+        AllowAutoRedirect = true
+    });
+// TODO(Task 8): register IBolognaImportService once it exists.
+builder.Services.AddScoped<IOutcomeSetService, OutcomeSetService>();
+builder.Services.AddScoped<IMatchingService, MatchingService>();
+builder.Services.AddScoped<IScoringService, ScoringService>();
+builder.Services.AddSingleton<ITemporaryPasswordService, TemporaryPasswordService>();
+builder.Services.AddScoped<IAccessScopeService, AccessScopeService>();
+builder.Services.AddScoped<IAuditLogger, AuditLogger>();
+
+builder.Services
+    .AddControllers(options =>
+    {
+        options.Filters.Add<PasswordChangeRequiredFilter>();
+        options.Filters.Add<ScopeAuthorizationFilter>();
+    })
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+builder.Services.AddProblemDetails();
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwtOptions.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = jwtOptions.CreateSigningKey(),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1),
+            NameClaimType = AppClaimTypes.Name
+        };
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(Policies.FacultyManagement, policy => policy.RequireClaim(AppClaimTypes.FacultyManagement, "true"));
+
+    // Açıkça [AllowAnonymous] işaretlenmeyen her endpoint kimlik doğrulama gerektirir.
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+});
+
+var allowedOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+    policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Selçuk Üniversitesi SDS API",
+        Version = "v1",
+        Description = "Sınav Değerlendirme Sistemi — Teknoloji Fakültesi"
+    });
+
+    var scheme = new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "POST /api/auth/login ile alınan token'ı girin.",
+        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+    };
+    options.AddSecurityDefinition("Bearer", scheme);
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement { [scheme] = Array.Empty<string>() });
+});
+
+// ---------- Pipeline ----------
+var app = builder.Build();
+
+if (configuration.GetValue("Database:AutoMigrate", true))
+{
+    var seedOptions = configuration.GetSection(SeedOptions.SectionName).Get<SeedOptions>() ?? new SeedOptions();
+    await DatabaseInitializer.InitializeAsync(app.Services, seed: configuration.GetValue("Database:Seed", true), seedOptions);
+}
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+if (app.Environment.IsDevelopment() || configuration.GetValue("Swagger:Enabled", false))
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(options => options.DocumentTitle = "Selçuk SDS API");
+}
+
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapGet("/api/health", () => Results.Ok(new { status = "ok", time = DateTime.UtcNow }))
+    .AllowAnonymous()
+    .WithTags("Health");
+
+app.Run();
+
+public partial class Program;

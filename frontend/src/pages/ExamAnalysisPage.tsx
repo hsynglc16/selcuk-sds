@@ -1,0 +1,454 @@
+import React, { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Activity,
+  Award,
+  BarChart3,
+  Download,
+  Printer,
+  TrendingUp,
+  UserCheck,
+  Users,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { AppLayout } from '../components/AppLayout';
+import { examsApi } from '../api/client';
+import type { ExamType } from '../types';
+
+const EXAM_TYPE_LABELS: Record<ExamType, string> = {
+  Midterm: 'Vize',
+  Final: 'Final',
+  Makeup: 'Bütünleme',
+};
+
+export const ExamAnalysisPage: React.FC = () => {
+  const { offeringId, examId } = useParams<{ offeringId: string; examId: string }>();
+  const numericOfferingId = Number(offeringId);
+  const numericExamId = Number(examId);
+
+  const [selectedStudentId, setSelectedStudentId] = useState<number | undefined>(undefined);
+  const [downloading, setDownloading] = useState(false);
+
+  const { data: report, isLoading } = useQuery({
+    queryKey: ['exam-analysis', numericExamId],
+    queryFn: () => examsApi.getAnalysis(numericExamId),
+    enabled: Number.isFinite(numericExamId) && numericExamId > 0,
+  });
+
+  const { data: examSummary } = useQuery({
+    queryKey: ['exam', numericExamId],
+    queryFn: () => examsApi.get(numericExamId),
+    enabled: Number.isFinite(numericExamId) && numericExamId > 0,
+  });
+
+  const storedEvalType = localStorage.getItem(`selcuk_sds_eval_type_${numericExamId}`);
+  const isOpenEnded =
+    storedEvalType === 'OpenEnded' ||
+    report?.evaluationType === 'OpenEnded' ||
+    examSummary?.evaluationType === 'OpenEnded' ||
+    Boolean(
+      examSummary &&
+        examSummary.opticalRecordCount === 0 &&
+        examSummary.questionKeyCount === 0
+    );
+
+  const activeStudent =
+    report?.students.find((s) => s.studentId === selectedStudentId) ??
+    report?.selectedStudent ??
+    report?.students[0] ??
+    null;
+
+  const handleDownloadExcel = async () => {
+    try {
+      setDownloading(true);
+      const blob = await examsApi.exportExcel(numericExamId);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${report?.courseCode || 'Ders'}_${report?.examType || 'Sinav'}_Sinav_Basarisi_Analiz_ve_Degerlendirme_Formu.xlsx`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const examTypeName = report ? EXAM_TYPE_LABELS[report.examType] : 'Vize';
+
+  return (
+    <AppLayout
+      breadcrumbs={[
+        { label: 'Sınav Değerlendirme Sistemi', to: '/dashboard' },
+        {
+          label: report?.courseName || 'Veri Yapıları ve Algoritmalar',
+          to: `/offerings/${numericOfferingId}`,
+        },
+        { label: examTypeName, to: `/offerings/${numericOfferingId}` },
+        { label: 'Sınav Başarı Analiz Raporu' },
+      ]}
+    >
+      {isLoading || !report ? (
+        <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center text-sm text-gray-500">
+          Analiz raporu hazırlanıyor...
+        </div>
+      ) : (
+        <div className="max-w-6xl mx-auto space-y-6">
+          {/* Başlık ve Aksiyonlar */}
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-xl font-bold text-gray-900">Sınav Başarı Analiz Raporu</h1>
+              <p className="text-xs text-gray-500 mt-1">
+                {report.courseCode} — {report.courseName} ({report.academicYear}) • {examTypeName}
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-4 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700 flex items-center gap-1.5"
+              >
+                <Printer className="w-4 h-4" />
+                Yazdır
+              </button>
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={handleDownloadExcel}
+                className="px-4 py-2 rounded-xl bg-[#F5C518] hover:bg-[#E0B10F] text-xs font-semibold text-gray-900 flex items-center gap-1.5"
+              >
+                <Download className="w-4 h-4" />
+                {downloading ? 'İndiriliyor...' : 'Excel İndir'}
+              </button>
+            </div>
+          </div>
+
+          {/* 6 KPI Kartı */}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+              <div className="flex items-center justify-between text-[11px] font-bold text-gray-400 uppercase">
+                <span>TOPLAM ÖĞRENCİ</span>
+                <Users className="w-4 h-4 text-[#F5C518]" />
+              </div>
+              <p className="text-2xl font-extrabold text-gray-900 mt-2">{report.totalStudents}</p>
+            </div>
+
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+              <div className="flex items-center justify-between text-[11px] font-bold text-gray-400 uppercase">
+                <span>ORTALAMA PUAN</span>
+                <TrendingUp className="w-4 h-4 text-blue-500" />
+              </div>
+              <p className="text-2xl font-extrabold text-gray-900 mt-2">
+                {report.averageScore.toFixed(1)}
+              </p>
+            </div>
+
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+              <div className="flex items-center justify-between text-[11px] font-bold text-gray-400 uppercase">
+                <span>BAŞARI ORANI</span>
+                <Award className="w-4 h-4 text-emerald-500" />
+              </div>
+              <p className="text-2xl font-extrabold text-gray-900 mt-2">
+                %{report.successRate.toFixed(1)}
+              </p>
+            </div>
+
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+              <div className="flex items-center justify-between text-[11px] font-bold text-gray-400 uppercase">
+                <span>MEDYAN</span>
+                <Activity className="w-4 h-4 text-purple-500" />
+              </div>
+              <p className="text-2xl font-extrabold text-gray-900 mt-2">
+                {report.medianScore.toFixed(1)}
+              </p>
+            </div>
+
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+              <div className="flex items-center justify-between text-[11px] font-bold text-gray-400 uppercase">
+                <span>STANDART SAPMA</span>
+                <BarChart3 className="w-4 h-4 text-amber-500" />
+              </div>
+              <p className="text-2xl font-extrabold text-gray-900 mt-2">
+                {report.standardDeviation.toFixed(1)}
+              </p>
+            </div>
+
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+              <div className="flex items-center justify-between text-[11px] font-bold text-gray-400 uppercase">
+                <span>MİN / MAKS</span>
+                <UserCheck className="w-4 h-4 text-rose-500" />
+              </div>
+              <p className="text-2xl font-extrabold text-gray-900 mt-2">
+                {report.minScore} / {report.maxScoreAchieved}
+              </p>
+            </div>
+          </div>
+
+          {/* Genel Bilgiler ve Öğrenci Performans İncelemesi */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-3">
+              <h2 className="text-sm font-bold text-gray-900">Genel Bilgiler</h2>
+              <div className="divide-y divide-gray-100 text-xs">
+                <div className="py-2 flex justify-between">
+                  <span className="text-gray-500">Ders Kodu / Adı:</span>
+                  <span className="font-semibold text-gray-900">
+                    {report.courseCode} - {report.courseName}
+                  </span>
+                </div>
+                <div className="py-2 flex justify-between">
+                  <span className="text-gray-500">Akademik Yıl:</span>
+                  <span className="font-semibold text-gray-900">{report.academicYear}</span>
+                </div>
+                <div className="py-2 flex justify-between">
+                  <span className="text-gray-500">Sınav Türü:</span>
+                  <span className="font-semibold text-gray-900">{examTypeName}</span>
+                </div>
+                <div className="py-2 flex justify-between">
+                  <span className="text-gray-500">Soru Sayısı / Maks Puan:</span>
+                  <span className="font-semibold text-gray-900">
+                    {report.questionCount} Soru / {report.maxScore} Puan
+                  </span>
+                </div>
+                <div className="py-2 flex justify-between">
+                  <span className="text-gray-500">Sınava Katılan Öğrenci:</span>
+                  <span className="font-semibold text-gray-900">
+                    {report.participatedStudents} / {report.totalStudents}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-gray-900">Öğrenci Performans İncelemesi</h2>
+                <select
+                  value={activeStudent?.studentId ?? ''}
+                  onChange={(e) => setSelectedStudentId(Number(e.target.value))}
+                  className="px-3 py-1.5 rounded-xl border border-gray-200 text-xs bg-white"
+                >
+                  {report.students.map((st) => (
+                    <option key={st.studentId} value={st.studentId}>
+                      {st.studentNumber} - {st.fullName} (
+                      {st.finalExamScore < 0 ? '-1 • Sınava Girmedi' : `${st.finalExamScore} Puan`}
+                      )
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {activeStudent && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div className="bg-emerald-50 rounded-xl p-3">
+                      <span className="text-emerald-700 font-medium">Doğru</span>
+                      <p className="text-lg font-bold text-emerald-900">
+                        {activeStudent.finalExamScore < 0 ? '-' : activeStudent.correctCount}
+                      </p>
+                    </div>
+                    <div className="bg-red-50 rounded-xl p-3">
+                      <span className="text-red-700 font-medium">Yanlış</span>
+                      <p className="text-lg font-bold text-red-900">
+                        {activeStudent.finalExamScore < 0 ? '-' : activeStudent.incorrectCount}
+                      </p>
+                    </div>
+                    <div className="bg-gray-100 rounded-xl p-3">
+                      <span className="text-gray-600 font-medium">Boş</span>
+                      <p className="text-lg font-bold text-gray-900">
+                        {activeStudent.finalExamScore < 0 ? '-' : activeStudent.emptyCount}
+                      </p>
+                    </div>
+                    <div className="bg-amber-50 rounded-xl p-3">
+                      <span className="text-amber-800 font-medium">Nihai Puan</span>
+                      <p className="text-lg font-bold text-gray-900">
+                        {activeStudent.finalExamScore < 0
+                          ? '-1 (Girmedi)'
+                          : activeStudent.finalExamScore}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {activeStudent.answers.map((ans) => (
+                      <div
+                        key={ans.questionNumber}
+                        className={`px-2 py-1 rounded-lg text-[11px] font-semibold border ${
+                          ans.isEmpty
+                            ? 'bg-gray-50 text-gray-500 border-gray-200'
+                            : ans.isCorrect
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-red-50 text-red-800 border-red-200'
+                        }`}
+                      >
+                        {isOpenEnded
+                          ? `S${ans.questionNumber}: ${
+                              ans.isEmpty ? 'Girmedi' : `${ans.earnedPoints} / ${ans.maxPoints} Puan`
+                            }`
+                          : `S${ans.questionNumber}: ${ans.givenAnswer} (${ans.correctOptions})`}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Puan Dağılımı Grafiği */}
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
+            <h2 className="text-sm font-bold text-gray-900">Puan Dağılımı Grafiği</h2>
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={report.histogram}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar dataKey="count" name="Öğrenci Sayısı" fill="#F5C518" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Klasik Sınav: Öğrenme Çıktısı Bazlı Başarı Analizi */}
+          {isOpenEnded && report.learningOutcomes.length > 0 ? (
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                <h2 className="text-sm font-bold text-gray-900">Öğrenme Çıktısı Bazlı Başarı Analizi</h2>
+                <span className="text-[11px] text-gray-500">
+                  Başarı oranı = çıktıyla eşleşen sorularda alınan puanın, o soruların toplam puanına oranı
+                </span>
+              </div>
+              <div className="space-y-3">
+                {report.learningOutcomes.map((lo, index) => {
+                  const rate = Math.max(0, Math.min(100, lo.successRate));
+                  const barColor =
+                    rate >= 70 ? 'bg-emerald-500' : rate >= 50 ? 'bg-[#F5C518]' : 'bg-red-500';
+                  const textColor =
+                    rate >= 70 ? 'text-emerald-600' : rate >= 50 ? 'text-[#E0B10F]' : 'text-red-600';
+                  const mappedPoints = report.questions
+                    .filter((q) => lo.mappedQuestionNumbers.includes(q.questionNumber))
+                    .reduce((sum, q) => sum + q.pointValue, 0);
+                  return (
+                    <div
+                      key={lo.id}
+                      className="border border-gray-100 rounded-xl p-4 bg-gray-50/40 flex flex-col md:flex-row md:items-center gap-4"
+                    >
+                      <div className="flex-1 min-w-0 space-y-2">
+                        <div className="flex items-start gap-2">
+                          <span className="shrink-0 px-2 py-0.5 rounded-md bg-gray-900 text-white text-[11px] font-bold">
+                            Ö.Ç. {index + 1}
+                          </span>
+                          <p className="text-xs text-gray-800 leading-relaxed">{lo.description}</p>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-gray-200 overflow-hidden">
+                          <div className={`h-full ${barColor}`} style={{ width: `${rate}%` }} />
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {lo.mappedQuestionNumbers.map((qNo) => (
+                            <span
+                              key={qNo}
+                              className="px-1.5 py-0.5 rounded bg-white border border-gray-200 text-[10px] font-semibold text-gray-600"
+                            >
+                              S{qNo}
+                            </span>
+                          ))}
+                          <span className="text-[10px] text-gray-500 ml-1 self-center">
+                            {lo.mappedQuestionNumbers.length} soru • {Number(mappedPoints.toFixed(2))} puan
+                          </span>
+                        </div>
+                      </div>
+                      <div className="md:w-28 text-center shrink-0">
+                        <span className={`text-2xl font-extrabold ${textColor}`}>%{rate.toFixed(0)}</span>
+                        <p className="text-[10px] text-gray-500">Başarı</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+          /* Soru Bazlı Başarı Analizi */
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
+            <h2 className="text-sm font-bold text-gray-900">Soru Bazlı Başarı Analizi</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+              {report.questions.map((q) => (
+                <div
+                  key={q.questionNumber}
+                  className="border border-gray-100 rounded-xl p-3 flex flex-col items-center text-center bg-gray-50/40"
+                >
+                  <span className="text-xs font-bold text-gray-800">Soru {q.questionNumber}</span>
+                  <span className="text-lg font-extrabold text-[#E0B10F] my-1">
+                    %{q.accuracyRate.toFixed(0)}
+                  </span>
+                  <span className="text-[11px] text-gray-500">
+                    {isOpenEnded ? (
+                      <>
+                        Soru Puanı: <strong>{q.pointValue} Puan</strong>
+                      </>
+                    ) : (
+                      <>
+                        Doğru Şık: <strong>{q.correctOptions}</strong> ({q.correctCount} D /{' '}
+                        {q.incorrectCount} Y / {q.emptyCount} B)
+                      </>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+          )}
+
+          {/* Şık Bazlı Seçenek Dağılımı (Sadece Çoktan Seçmeli Sınavda Gösterilir) */}
+          {!isOpenEnded && (
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
+              <h2 className="text-sm font-bold text-gray-900">Şık Bazlı Seçenek Dağılımı</h2>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-gray-50 text-gray-600 uppercase">
+                    <tr>
+                      <th className="px-3 py-2.5">Soru</th>
+                      <th className="px-3 py-2.5">Doğru Şık</th>
+                      <th className="px-3 py-2.5">A</th>
+                      <th className="px-3 py-2.5">B</th>
+                      <th className="px-3 py-2.5">C</th>
+                      <th className="px-3 py-2.5">D</th>
+                      <th className="px-3 py-2.5">E</th>
+                      <th className="px-3 py-2.5">Boş</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {report.questions.map((q) => (
+                      <tr key={q.questionNumber}>
+                        <td className="px-3 py-2 font-bold text-gray-900">S{q.questionNumber}</td>
+                        <td className="px-3 py-2 font-semibold text-emerald-700">
+                          {q.correctOptions}
+                        </td>
+                        {q.optionDistribution.map((opt) => (
+                          <td
+                            key={opt.option}
+                            className={`px-3 py-2 ${
+                              opt.isCorrect ? 'font-bold text-emerald-700 bg-emerald-50/50' : ''
+                            }`}
+                          >
+                            %{opt.percentage.toFixed(0)} ({opt.count})
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </AppLayout>
+  );
+};

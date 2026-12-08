@@ -1,0 +1,1039 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Users, KeyRound, Library, CalendarPlus, Plus, Pencil, Sparkles, UserPlus } from 'lucide-react';
+import { AppLayout } from '../components/AppLayout';
+import { TemporaryPasswordModal, type TemporaryPasswordInfo } from '../components/TemporaryPasswordModal';
+import {
+  Alert,
+  Card,
+  Field,
+  Modal,
+  PanelShell,
+  SectionHeader,
+  dangerButtonClass,
+  inputClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+  tdClass,
+  thClass,
+  type PanelTab,
+} from '../components/PanelShell';
+import {
+  catalogCoursesApi,
+  departmentsApi,
+  extractErrorMessage,
+  offeringsApi,
+  passwordResetsApi,
+  termsApi,
+  usersApi,
+} from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { TERM_STATUS_LABELS, pickDefaultTerm } from '../lib/access';
+import type {
+  CatalogCourseDto,
+  DepartmentRefDto,
+  PasswordResetStatus,
+  SaveCatalogCourseRequest,
+  SaveUserRequest,
+  UserDto,
+} from '../types';
+
+type DepartmentTab = 'users' | 'password-resets' | 'catalog' | 'offerings';
+
+const TABS: PanelTab<DepartmentTab>[] = [
+  { key: 'users', label: 'Kullanıcılar', icon: <Users className="w-4 h-4" /> },
+  { key: 'password-resets', label: 'Şifre Talepleri', icon: <KeyRound className="w-4 h-4" /> },
+  { key: 'catalog', label: 'Katalog Dersler', icon: <Library className="w-4 h-4" /> },
+  { key: 'offerings', label: 'Ders Açılışları', icon: <CalendarPlus className="w-4 h-4" /> },
+];
+
+/** Departments the caller manages: every department for Dekanlık, own departments for a head. */
+function useScopeDepartments(): DepartmentRefDto[] {
+  const { profile, isFacultyManagement } = useAuth();
+  const { data: all = [] } = useQuery({
+    queryKey: ['departments'],
+    queryFn: () => departmentsApi.list(),
+    enabled: isFacultyManagement,
+  });
+  return isFacultyManagement
+    ? all.map((d) => ({ id: d.id, code: d.code, name: d.name }))
+    : profile?.headOfDepartments ?? [];
+}
+
+export const DepartmentPanelPage: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<DepartmentTab>('users');
+  const departments = useScopeDepartments();
+  const [departmentId, setDepartmentId] = useState<number | 'ALL'>('ALL');
+  const [tempPassword, setTempPassword] = useState<TemporaryPasswordInfo | null>(null);
+
+  useEffect(() => {
+    if (departments.length === 1 && departmentId === 'ALL') setDepartmentId(departments[0].id);
+  }, [departments, departmentId]);
+
+  return (
+    <AppLayout
+      breadcrumbs={[{ label: 'Sınav Değerlendirme Sistemi', to: '/dashboard' }, { label: 'Bölüm Paneli' }]}
+    >
+      <PanelShell
+        title="Bölüm Paneli"
+        description="Bölüm hesapları, şifre talepleri, ders kataloğu ve ders açılışları."
+        tabs={TABS}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+      >
+        {departments.length > 1 && (
+          <div className="mb-5 flex items-center gap-3">
+            <label htmlFor="dept-scope" className="text-xs font-semibold text-gray-700">
+              Bölüm:
+            </label>
+            <select
+              id="dept-scope"
+              value={departmentId}
+              onChange={(e) => setDepartmentId(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
+              className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#F5C518]"
+            >
+              <option value="ALL">Tüm bölümler</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {activeTab === 'users' && (
+          <UsersSection departments={departments} departmentId={departmentId} onTemporaryPassword={setTempPassword} />
+        )}
+        {activeTab === 'password-resets' && (
+          <PasswordResetsSection departmentId={departmentId} onTemporaryPassword={setTempPassword} />
+        )}
+        {activeTab === 'catalog' && <CatalogSection departments={departments} departmentId={departmentId} />}
+        {activeTab === 'offerings' && <OfferingsSection departments={departments} departmentId={departmentId} />}
+      </PanelShell>
+
+      <TemporaryPasswordModal info={tempPassword} onClose={() => setTempPassword(null)} />
+    </AppLayout>
+  );
+};
+
+interface SectionProps {
+  departmentId: number | 'ALL';
+}
+
+// ==================== KULLANICILAR ====================
+
+const emptyUserForm = (departmentId: number | 'ALL'): SaveUserRequest => ({
+  personnelId: '',
+  fullName: '',
+  title: '',
+  email: '',
+  homeDepartmentId: departmentId === 'ALL' ? 0 : departmentId,
+});
+
+const UsersSection: React.FC<
+  SectionProps & { departments: DepartmentRefDto[]; onTemporaryPassword: (info: TemporaryPasswordInfo) => void }
+> = ({ departments, departmentId, onTemporaryPassword }) => {
+  const queryClient = useQueryClient();
+  const { user: currentUser } = useAuth();
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [editing, setEditing] = useState<UserDto | 'new' | null>(null);
+  const [form, setForm] = useState<SaveUserRequest>(emptyUserForm(departmentId));
+
+  const { data: users = [], isLoading } = useQuery({ queryKey: ['users'], queryFn: () => usersApi.list() });
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLocaleLowerCase('tr-TR');
+    return users.filter(
+      (u) =>
+        (departmentId === 'ALL' || u.homeDepartmentId === departmentId) &&
+        (!q ||
+          u.fullName.toLocaleLowerCase('tr-TR').includes(q) ||
+          u.email.toLowerCase().includes(q) ||
+          u.personnelId.includes(q))
+    );
+  }, [users, departmentId, search]);
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['users'] });
+    queryClient.invalidateQueries({ queryKey: ['user-directory'] });
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const payload = { ...form, title: form.title?.trim() || null };
+      if (editing && editing !== 'new') {
+        await usersApi.update(editing.id, payload);
+        return null;
+      }
+      return usersApi.create(payload);
+    },
+    onSuccess: (created) => {
+      setError(null);
+      setEditing(null);
+      invalidate();
+      saveMutation.reset();
+      if (created) {
+        onTemporaryPassword({
+          fullName: created.user.fullName,
+          email: created.user.email,
+          password: created.temporaryPassword,
+          expiresAt: created.temporaryPasswordExpiresAt,
+        });
+      }
+    },
+    onError: (err) => setError(extractErrorMessage(err, 'Kullanıcı kaydedilemedi.')),
+  });
+
+  const activeMutation = useMutation({
+    mutationFn: (u: UserDto) => (u.isActive ? usersApi.deactivate(u.id) : usersApi.activate(u.id)),
+    onSuccess: () => {
+      setError(null);
+      invalidate();
+    },
+    onError: (err) => setError(extractErrorMessage(err, 'Kullanıcı durumu değiştirilemedi.')),
+  });
+
+  const resetMutation = useMutation({
+    mutationFn: (u: UserDto) => usersApi.resetPassword(u.id),
+    onSuccess: (res, u) => {
+      setError(null);
+      invalidate();
+      resetMutation.reset();
+      onTemporaryPassword({ fullName: u.fullName, email: u.email, password: res.temporaryPassword, expiresAt: res.expiresAt });
+    },
+    onError: (err) => setError(extractErrorMessage(err, 'Geçici şifre oluşturulamadı.')),
+  });
+
+  const openEditor = (u: UserDto | 'new') => {
+    setError(null);
+    setForm(
+      u === 'new'
+        ? emptyUserForm(departmentId)
+        : {
+            personnelId: u.personnelId,
+            fullName: u.fullName,
+            title: u.title ?? '',
+            email: u.email,
+            homeDepartmentId: u.homeDepartmentId ?? 0,
+          }
+    );
+    setEditing(u);
+  };
+
+  return (
+    <div>
+      <SectionHeader
+        title="Kullanıcılar"
+        description="Yeni hesaplara tek kullanımlık, 72 saat geçerli geçici şifre verilir."
+        actions={
+          <button type="button" onClick={() => openEditor('new')} className={primaryButtonClass}>
+            <UserPlus className="w-4 h-4" />
+            Yeni Kullanıcı
+          </button>
+        }
+      />
+      {!editing && <Alert kind="error" message={error} onClose={() => setError(null)} />}
+
+      <input
+        type="search"
+        aria-label="Kullanıcı ara"
+        placeholder="Ad, e-posta veya personel no ile ara"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className={`${inputClass} mb-4 max-w-sm`}
+      />
+
+      <Card className="overflow-x-auto">
+        <table className="w-full">
+          <thead className="bg-gray-50/80 border-b border-gray-100">
+            <tr>
+              <th className={thClass}>Ad Soyad</th>
+              <th className={thClass}>E-posta / Personel No</th>
+              <th className={thClass}>Kadro Bölümü</th>
+              <th className={thClass}>Durum</th>
+              <th className={thClass}>İşlemler</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {isLoading && (
+              <tr>
+                <td className={tdClass} colSpan={5}>
+                  Yükleniyor...
+                </td>
+              </tr>
+            )}
+            {!isLoading && visible.length === 0 && (
+              <tr>
+                <td className={`${tdClass} text-gray-500`} colSpan={5}>
+                  Kullanıcı bulunamadı.
+                </td>
+              </tr>
+            )}
+            {visible.map((u) => (
+              <tr key={u.id} className={u.isActive ? '' : 'opacity-60'}>
+                <td className={tdClass}>
+                  <div className="font-semibold">
+                    {u.title ? `${u.title} ` : ''}
+                    {u.fullName}
+                  </div>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {u.isFacultyManagement && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
+                        Dekanlık
+                      </span>
+                    )}
+                    {u.headOfDepartmentIds.length > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
+                        Bölüm Başkanı
+                      </span>
+                    )}
+                    {u.mustChangePassword && (
+                      <span className="px-1.5 py-0.5 rounded bg-gray-50 border border-gray-200 text-[10px] font-medium text-gray-600">
+                        Şifre değişikliği bekleniyor
+                      </span>
+                    )}
+                  </div>
+                </td>
+                <td className={tdClass}>
+                  <div>{u.email}</div>
+                  <div className="text-gray-500">{u.personnelId}</div>
+                </td>
+                <td className={tdClass}>{u.homeDepartmentName ?? '—'}</td>
+                <td className={tdClass}>{u.isActive ? 'Aktif' : 'Pasif'}</td>
+                <td className={tdClass}>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" onClick={() => openEditor(u)} className={secondaryButtonClass}>
+                      <Pencil className="w-3.5 h-3.5" />
+                      Düzenle
+                    </button>
+                    {u.isActive && (
+                      <button
+                        type="button"
+                        disabled={resetMutation.isPending}
+                        onClick={() => {
+                          if (window.confirm(`${u.fullName} için yeni geçici şifre oluşturulsun mu? Mevcut şifresi geçersiz olur.`)) {
+                            resetMutation.mutate(u);
+                          }
+                        }}
+                        className={secondaryButtonClass}
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        Geçici Şifre
+                      </button>
+                    )}
+                    {u.id !== currentUser?.id && (
+                      <button
+                        type="button"
+                        disabled={activeMutation.isPending}
+                        onClick={() => {
+                          if (
+                            !u.isActive ||
+                            window.confirm(`${u.fullName} pasifleştirilsin mi? Pasif kullanıcı giriş yapamaz.`)
+                          ) {
+                            activeMutation.mutate(u);
+                          }
+                        }}
+                        className={u.isActive ? dangerButtonClass : secondaryButtonClass}
+                      >
+                        {u.isActive ? 'Pasifleştir' : 'Aktifleştir'}
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+
+      {editing && (
+        <Modal title={editing === 'new' ? 'Yeni Kullanıcı' : 'Kullanıcıyı Düzenle'} onClose={() => setEditing(null)}>
+          <Alert kind="error" message={error} />
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveMutation.mutate();
+            }}
+          >
+            <Field label="Personel No" htmlFor="user-pid">
+              <input
+                id="user-pid"
+                required
+                maxLength={20}
+                pattern="[0-9A-Za-z]+"
+                value={form.personnelId}
+                onChange={(e) => setForm({ ...form, personnelId: e.target.value })}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Unvan" htmlFor="user-title">
+              <input
+                id="user-title"
+                maxLength={100}
+                placeholder="Örn: Dr. Öğr. Üyesi"
+                value={form.title ?? ''}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Ad Soyad" htmlFor="user-name">
+              <input
+                id="user-name"
+                required
+                maxLength={150}
+                value={form.fullName}
+                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="E-posta" htmlFor="user-email">
+              <input
+                id="user-email"
+                type="email"
+                required
+                maxLength={150}
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Kadro Bölümü" htmlFor="user-dept">
+              <select
+                id="user-dept"
+                required
+                value={form.homeDepartmentId || ''}
+                onChange={(e) => setForm({ ...form, homeDepartmentId: Number(e.target.value) })}
+                className={inputClass}
+              >
+                <option value="">Seçin</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditing(null)} className={secondaryButtonClass}>
+                İptal
+              </button>
+              <button type="submit" disabled={saveMutation.isPending} className={primaryButtonClass}>
+                {saveMutation.isPending ? 'Kaydediliyor...' : editing === 'new' ? 'Hesap Aç' : 'Kaydet'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </div>
+  );
+};
+
+// ==================== ŞİFRE TALEPLERİ ====================
+
+const RESET_STATUS_LABELS: Record<PasswordResetStatus, string> = {
+  Pending: 'Bekleyenler',
+  Approved: 'Onaylananlar',
+  Rejected: 'Reddedilenler',
+};
+
+const PasswordResetsSection: React.FC<SectionProps & { onTemporaryPassword: (info: TemporaryPasswordInfo) => void }> = ({
+  departmentId,
+  onTemporaryPassword,
+}) => {
+  const queryClient = useQueryClient();
+  const [status, setStatus] = useState<PasswordResetStatus>('Pending');
+  const [error, setError] = useState<string | null>(null);
+
+  const { data: requests = [], isLoading } = useQuery({
+    queryKey: ['password-resets', status],
+    queryFn: () => passwordResetsApi.list(status),
+  });
+  const visible = requests.filter((r) => departmentId === 'ALL' || r.homeDepartmentId === departmentId);
+
+  const approveMutation = useMutation({
+    mutationFn: (id: number) => passwordResetsApi.approve(id),
+    onSuccess: (res) => {
+      setError(null);
+      queryClient.invalidateQueries({ queryKey: ['password-resets'] });
+      approveMutation.reset();
+      onTemporaryPassword({
+        fullName: res.request.userFullName,
+        email: res.request.userEmail,
+        password: res.temporaryPassword,
+        expiresAt: res.expiresAt,
+      });
+    },
+    onError: (err) => setError(extractErrorMessage(err, 'Talep onaylanamadı.')),
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: (id: number) => passwordResetsApi.reject(id),
+    onSuccess: () => {
+      setError(null);
+      queryClient.invalidateQueries({ queryKey: ['password-resets'] });
+    },
+    onError: (err) => setError(extractErrorMessage(err, 'Talep reddedilemedi.')),
+  });
+
+  return (
+    <div>
+      <SectionHeader
+        title="Şifre Sıfırlama Talepleri"
+        description="Talepler kullanıcının kadro bölümünün başkanına düşer; Dekanlık tüm talepleri işleyebilir."
+      />
+      <Alert kind="error" message={error} onClose={() => setError(null)} />
+
+      <div className="mb-4 flex gap-1.5">
+        {(Object.keys(RESET_STATUS_LABELS) as PasswordResetStatus[]).map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={status === s}
+            onClick={() => setStatus(s)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${
+              status === s ? 'bg-[#FFD600] border-[#E0B10F] text-gray-900' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            {RESET_STATUS_LABELS[s]}
+          </button>
+        ))}
+      </div>
+
+      <Card className="overflow-x-auto">
+        <table className="w-full">
+          <thead className="bg-gray-50/80 border-b border-gray-100">
+            <tr>
+              <th className={thClass}>Kullanıcı</th>
+              <th className={thClass}>Talep Tarihi</th>
+              <th className={thClass}>{status === 'Pending' ? 'İşlem' : 'İşleyen'}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {isLoading && (
+              <tr>
+                <td className={tdClass} colSpan={3}>
+                  Yükleniyor...
+                </td>
+              </tr>
+            )}
+            {!isLoading && visible.length === 0 && (
+              <tr>
+                <td className={`${tdClass} text-gray-500`} colSpan={3}>
+                  Bu durumda talep yok.
+                </td>
+              </tr>
+            )}
+            {visible.map((r) => (
+              <tr key={r.id}>
+                <td className={tdClass}>
+                  <div className="font-semibold">{r.userFullName}</div>
+                  <div className="text-gray-500">
+                    {r.userEmail} · {r.personnelId}
+                  </div>
+                </td>
+                <td className={tdClass}>{new Date(r.requestDate).toLocaleString('tr-TR')}</td>
+                <td className={tdClass}>
+                  {r.status === 'Pending' ? (
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        disabled={approveMutation.isPending}
+                        onClick={() => approveMutation.mutate(r.id)}
+                        className={primaryButtonClass}
+                      >
+                        Onayla ve geçici şifre üret
+                      </button>
+                      <button
+                        type="button"
+                        disabled={rejectMutation.isPending}
+                        onClick={() => rejectMutation.mutate(r.id)}
+                        className={dangerButtonClass}
+                      >
+                        Reddet
+                      </button>
+                    </div>
+                  ) : (
+                    <span>
+                      {r.processedByFullName ?? '—'}
+                      {r.processedAt && ` · ${new Date(r.processedAt).toLocaleString('tr-TR')}`}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+};
+
+// ==================== KATALOG DERSLER ====================
+
+const CatalogSection: React.FC<SectionProps & { departments: DepartmentRefDto[] }> = ({ departments, departmentId }) => {
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<CatalogCourseDto | 'new' | null>(null);
+  const [outcomes, setOutcomes] = useState<string[] | null>(null);
+  const [form, setForm] = useState<SaveCatalogCourseRequest>({ departmentId: 0, courseCode: '', courseName: '' });
+
+  const { data: courses = [], isLoading } = useQuery({
+    queryKey: ['catalog-courses', departmentId],
+    queryFn: () => catalogCoursesApi.list(departmentId === 'ALL' ? undefined : { departmentId }),
+  });
+  const scopeIds = new Set(departments.map((d) => d.id));
+
+  const saveMutation = useMutation({
+    mutationFn: () =>
+      editing && editing !== 'new' ? catalogCoursesApi.update(editing.id, form) : catalogCoursesApi.create(form),
+    onSuccess: () => {
+      setError(null);
+      setEditing(null);
+      queryClient.invalidateQueries({ queryKey: ['catalog-courses'] });
+    },
+    onError: (err) => setError(extractErrorMessage(err, 'Ders kaydedilemedi.')),
+  });
+
+  const bolognaMutation = useMutation({
+    mutationFn: () => catalogCoursesApi.lookupBolognaOutcomes(form.courseCode.trim(), form.courseName.trim()),
+    onSuccess: (res) => {
+      setError(null);
+      setOutcomes(res.outcomes);
+      if (!form.courseName.trim() && res.courseName) setForm((f) => ({ ...f, courseName: res.courseName }));
+    },
+    onError: (err) => setError(extractErrorMessage(err, 'Bologna bilgileri alınamadı.')),
+  });
+
+  const openEditor = (c: CatalogCourseDto | 'new') => {
+    setError(null);
+    setOutcomes(null);
+    setForm(
+      c === 'new'
+        ? { departmentId: departmentId === 'ALL' ? departments[0]?.id ?? 0 : departmentId, courseCode: '', courseName: '' }
+        : {
+            departmentId: c.departmentId,
+            courseCode: c.courseCode,
+            courseName: c.courseName,
+            semester: c.semester,
+            credit: c.credit,
+            ects: c.ects,
+          }
+    );
+    setEditing(c);
+  };
+
+  const numberOrNull = (v: string) => (v === '' ? null : Number(v));
+
+  return (
+    <div>
+      <SectionHeader
+        title="Katalog Dersler"
+        description="Bölümün ders kataloğu. Dönemlik açılışlar Ders Açılışları sekmesinden yapılır."
+        actions={
+          <button type="button" onClick={() => openEditor('new')} className={primaryButtonClass}>
+            <Plus className="w-4 h-4" />
+            Yeni Ders
+          </button>
+        }
+      />
+      {!editing && <Alert kind="error" message={error} onClose={() => setError(null)} />}
+
+      <Card className="overflow-x-auto">
+        <table className="w-full">
+          <thead className="bg-gray-50/80 border-b border-gray-100">
+            <tr>
+              <th className={thClass}>Kod</th>
+              <th className={thClass}>Ders</th>
+              <th className={thClass}>Bölüm</th>
+              <th className={thClass}>Yarıyıl / Kredi / AKTS</th>
+              <th className={thClass}>Açılış</th>
+              <th className={thClass} />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {isLoading && (
+              <tr>
+                <td className={tdClass} colSpan={6}>
+                  Yükleniyor...
+                </td>
+              </tr>
+            )}
+            {courses.map((c) => (
+              <tr key={c.id}>
+                <td className={`${tdClass} font-semibold`}>{c.courseCode}</td>
+                <td className={tdClass}>{c.courseName}</td>
+                <td className={tdClass}>{c.departmentName}</td>
+                <td className={tdClass}>
+                  {c.semester ?? '—'} / {c.credit ?? '—'} / {c.ects ?? '—'}
+                </td>
+                <td className={tdClass}>{c.offeringCount}</td>
+                <td className={tdClass}>
+                  {scopeIds.has(c.departmentId) && (
+                    <button type="button" onClick={() => openEditor(c)} className={secondaryButtonClass}>
+                      <Pencil className="w-3.5 h-3.5" />
+                      Düzenle
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+
+      {editing && (
+        <Modal title={editing === 'new' ? 'Yeni Katalog Dersi' : 'Katalog Dersini Düzenle'} onClose={() => setEditing(null)}>
+          <Alert kind="error" message={error} />
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveMutation.mutate();
+            }}
+          >
+            <Field label="Bölüm" htmlFor="course-dept">
+              <select
+                id="course-dept"
+                required
+                value={form.departmentId || ''}
+                onChange={(e) => setForm({ ...form, departmentId: Number(e.target.value) })}
+                className={inputClass}
+              >
+                <option value="">Seçin</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Ders Kodu" htmlFor="course-code">
+              <div className="flex gap-2">
+                <input
+                  id="course-code"
+                  required
+                  placeholder="Örn: BIL301 veya 3301354"
+                  value={form.courseCode}
+                  onChange={(e) => {
+                    setForm({ ...form, courseCode: e.target.value.toUpperCase() });
+                    setOutcomes(null);
+                  }}
+                  className={inputClass}
+                />
+                <button
+                  type="button"
+                  disabled={!form.courseCode.trim() || bolognaMutation.isPending}
+                  onClick={() => bolognaMutation.mutate()}
+                  className={secondaryButtonClass}
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                  {bolognaMutation.isPending ? 'Sorgulanıyor...' : "Bologna'dan getir"}
+                </button>
+              </div>
+            </Field>
+            {outcomes && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 text-xs">
+                <div className="font-bold text-emerald-900 mb-1">Bologna ders çıktıları ({outcomes.length})</div>
+                <ul className="list-disc pl-4 space-y-1 text-[11px] text-emerald-800 max-h-28 overflow-y-auto">
+                  {outcomes.map((o, i) => (
+                    <li key={i}>{o}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <Field label="Ders Adı" htmlFor="course-name">
+              <input
+                id="course-name"
+                required
+                maxLength={200}
+                value={form.courseName}
+                onChange={(e) => setForm({ ...form, courseName: e.target.value })}
+                className={inputClass}
+              />
+            </Field>
+            <div className="grid grid-cols-3 gap-3">
+              <Field label="Yarıyıl" htmlFor="course-sem">
+                <input
+                  id="course-sem"
+                  type="number"
+                  min={1}
+                  max={12}
+                  value={form.semester ?? ''}
+                  onChange={(e) => setForm({ ...form, semester: numberOrNull(e.target.value) })}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Kredi" htmlFor="course-credit">
+                <input
+                  id="course-credit"
+                  type="number"
+                  min={0}
+                  max={30}
+                  value={form.credit ?? ''}
+                  onChange={(e) => setForm({ ...form, credit: numberOrNull(e.target.value) })}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="AKTS" htmlFor="course-ects">
+                <input
+                  id="course-ects"
+                  type="number"
+                  min={0}
+                  max={60}
+                  step="0.5"
+                  value={form.ects ?? ''}
+                  onChange={(e) => setForm({ ...form, ects: numberOrNull(e.target.value) })}
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditing(null)} className={secondaryButtonClass}>
+                İptal
+              </button>
+              <button type="submit" disabled={saveMutation.isPending} className={primaryButtonClass}>
+                {saveMutation.isPending ? 'Kaydediliyor...' : 'Kaydet'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </div>
+  );
+};
+
+// ==================== DERS AÇILIŞLARI ====================
+
+const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[] }> = ({ departments, departmentId }) => {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [termId, setTermId] = useState<number | null>(null);
+  const [courseId, setCourseId] = useState<number | ''>('');
+  const [responsibleFor, setResponsibleFor] = useState<Record<number, number | ''>>({});
+
+  const { data: terms = [] } = useQuery({ queryKey: ['terms'], queryFn: () => termsApi.list() });
+  const writableTerms = terms.filter((t) => t.status === 'Draft' || t.status === 'Active');
+
+  useEffect(() => {
+    if (termId === null && terms.length > 0) {
+      const initial = pickDefaultTerm(terms);
+      if (initial) setTermId(initial.id);
+    }
+  }, [terms, termId]);
+
+  const selectedTerm = terms.find((t) => t.id === termId);
+  const termWritable = selectedTerm?.status === 'Draft' || selectedTerm?.status === 'Active';
+  const scopeIds = new Set(departments.map((d) => d.id));
+
+  const { data: offerings = [], isLoading } = useQuery({
+    queryKey: ['offerings', { termId, mine: false }],
+    queryFn: () => offeringsApi.list({ termId: termId ?? undefined, mine: false }),
+    enabled: termId !== null,
+  });
+  const visible = offerings.filter(
+    (o) => scopeIds.has(o.departmentId) && (departmentId === 'ALL' || o.departmentId === departmentId)
+  );
+
+  const { data: catalog = [] } = useQuery({
+    queryKey: ['catalog-courses', departmentId],
+    queryFn: () => catalogCoursesApi.list(departmentId === 'ALL' ? undefined : { departmentId }),
+  });
+  const openable = catalog.filter(
+    (c) => scopeIds.has(c.departmentId) && !offerings.some((o) => o.courseId === c.id)
+  );
+
+  const { data: directory = [] } = useQuery({ queryKey: ['user-directory'], queryFn: () => usersApi.directory() });
+
+  const createMutation = useMutation({
+    mutationFn: () => offeringsApi.create({ courseId: Number(courseId), termId: Number(termId) }),
+    onSuccess: (o) => {
+      setError(null);
+      setSuccess(`${o.courseCode} dersi ${o.academicYear} dönemine açıldı. Şimdi sorumlu öğretim elemanı atayın.`);
+      setCourseId('');
+      queryClient.invalidateQueries({ queryKey: ['offerings'] });
+      queryClient.invalidateQueries({ queryKey: ['catalog-courses'] });
+    },
+    onError: (err) => setError(extractErrorMessage(err, 'Ders açılamadı.')),
+  });
+
+  const responsibleMutation = useMutation({
+    mutationFn: ({ offeringId, userId }: { offeringId: number; userId: number }) =>
+      offeringsApi.addResponsible(offeringId, userId),
+    onSuccess: (o) => {
+      setError(null);
+      setSuccess(`${o.courseCode} için sorumlu atandı.`);
+      setResponsibleFor((prev) => ({ ...prev, [o.id]: '' }));
+      queryClient.invalidateQueries({ queryKey: ['offerings'] });
+      queryClient.setQueryData(['offering', o.id], o);
+    },
+    onError: (err) => setError(extractErrorMessage(err, 'Sorumlu atanamadı.')),
+  });
+
+  return (
+    <div>
+      <SectionHeader
+        title="Ders Açılışları"
+        description="Katalogdaki bir dersi döneme açın ve sorumlu öğretim elemanı atayın. Yardımcıları dersin sorumlusu atar."
+      />
+      <Alert kind="error" message={error} onClose={() => setError(null)} />
+      <Alert kind="success" message={success} onClose={() => setSuccess(null)} />
+
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <label htmlFor="offering-term" className="text-xs font-semibold text-gray-700">
+          Dönem:
+        </label>
+        <select
+          id="offering-term"
+          value={termId ?? ''}
+          onChange={(e) => setTermId(Number(e.target.value))}
+          className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#F5C518]"
+        >
+          {terms.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.label} ({TERM_STATUS_LABELS[t.status]})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {termWritable ? (
+        <Card className="p-5 mb-5">
+          <form
+            className="flex flex-wrap items-end gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              createMutation.mutate();
+            }}
+          >
+            <div className="flex-1 min-w-[240px]">
+              <Field label="Açılacak ders" htmlFor="offering-course">
+                <select
+                  id="offering-course"
+                  required
+                  value={courseId}
+                  onChange={(e) => setCourseId(e.target.value === '' ? '' : Number(e.target.value))}
+                  className={inputClass}
+                >
+                  <option value="">Katalogdan ders seçin</option>
+                  {openable.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.courseCode} — {c.courseName}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <button type="submit" disabled={createMutation.isPending || courseId === ''} className={primaryButtonClass}>
+              <Plus className="w-4 h-4" />
+              Dersi Aç
+            </button>
+          </form>
+        </Card>
+      ) : (
+        selectedTerm && (
+          <p className="mb-5 text-xs text-gray-500">
+            {TERM_STATUS_LABELS[selectedTerm.status]} dönemde ders açılamaz ve sorumlu atanamaz.
+            {writableTerms.length > 0 && ' Taslak veya aktif bir dönem seçin.'}
+          </p>
+        )
+      )}
+
+      <Card className="overflow-x-auto">
+        <table className="w-full">
+          <thead className="bg-gray-50/80 border-b border-gray-100">
+            <tr>
+              <th className={thClass}>Ders</th>
+              <th className={thClass}>Sorumlu</th>
+              <th className={thClass}>Yardımcı</th>
+              <th className={thClass}>Sınav</th>
+              <th className={thClass} />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {isLoading && (
+              <tr>
+                <td className={tdClass} colSpan={5}>
+                  Yükleniyor...
+                </td>
+              </tr>
+            )}
+            {!isLoading && visible.length === 0 && (
+              <tr>
+                <td className={`${tdClass} text-gray-500`} colSpan={5}>
+                  Bu dönemde açılmış ders yok.
+                </td>
+              </tr>
+            )}
+            {visible.map((o) => {
+              const responsibles = o.staff.filter((s) => s.role === 'Responsible');
+              const assistants = o.staff.filter((s) => s.role === 'Assistant');
+              const pick = responsibleFor[o.id] ?? '';
+              return (
+                <tr key={o.id}>
+                  <td className={tdClass}>
+                    <div className="font-semibold">{o.courseCode}</div>
+                    <div className="text-gray-500">{o.courseName}</div>
+                  </td>
+                  <td className={tdClass}>
+                    {responsibles.length > 0 ? (
+                      responsibles.map((s) => <div key={s.id}>{s.fullName}</div>)
+                    ) : (
+                      <span className="text-red-600 font-medium">Atanmamış</span>
+                    )}
+                    {termWritable && (
+                      <div className="mt-2 flex gap-1.5">
+                        <select
+                          aria-label={`${o.courseCode} için sorumlu seçin`}
+                          value={pick}
+                          onChange={(e) =>
+                            setResponsibleFor((prev) => ({
+                              ...prev,
+                              [o.id]: e.target.value === '' ? '' : Number(e.target.value),
+                            }))
+                          }
+                          className="rounded-lg border border-gray-200 px-2 py-1.5 text-[11px] max-w-[180px]"
+                        >
+                          <option value="">Sorumlu ekle…</option>
+                          {directory
+                            .filter((d) => !o.staff.some((s) => s.userId === d.id))
+                            .map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {d.fullName}
+                              </option>
+                            ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={pick === '' || responsibleMutation.isPending}
+                          onClick={() => pick !== '' && responsibleMutation.mutate({ offeringId: o.id, userId: pick })}
+                          className={secondaryButtonClass}
+                        >
+                          Ata
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                  <td className={tdClass}>
+                    {assistants.length > 0 ? assistants.map((s) => <div key={s.id}>{s.fullName}</div>) : '—'}
+                  </td>
+                  <td className={tdClass}>{o.examCount}</td>
+                  <td className={tdClass}>
+                    <button type="button" onClick={() => navigate(`/offerings/${o.id}`)} className={secondaryButtonClass}>
+                      Görüntüle
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+};

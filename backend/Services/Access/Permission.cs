@@ -1,0 +1,22 @@
+namespace SelcukSDS.Api.Services.Access;
+
+/// <summary>One value per row of the permission matrix in the spec (B.3).</summary>
+public enum Permission
+{
+    ManageTerms,
+    ManageDepartments,
+    AssignDepartmentHead,
+    ManageFacultyManagement,
+    ManageFacultySettings,
+    ManageUsers,
+    ProcessPasswordResets,
+    ManageCatalogCourses,
+    ViewAuditLog,
+    CreateOffering,
+    AssignResponsible,
+    AssignAssistant,
+    ViewOffering,
+    EditExam,
+    CorrectScoreInClosedTerm,
+    UpgradeOfferingOutcomeSet
+}

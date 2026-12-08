@@ -1,0 +1,42 @@
+namespace SelcukSDS.Api.Domain.Entities;
+
+public class User
+{
+    public int Id { get; set; }
+
+    public string PersonnelId { get; set; } = string.Empty;
+
+    public string FullName { get; set; } = string.Empty;
+
+    /// <summary>Örn. "Dr. Öğr. Üyesi"</summary>
+    public string? Title { get; set; }
+
+    /// <summary>Küçük harfe normalize edilmiş e-posta adresi.</summary>
+    public string Email { get; set; } = string.Empty;
+
+    public string PasswordHash { get; set; } = string.Empty;
+
+    /// <summary>Kadro bölümü. Yalnızca hesap yönetimi ve şifre talebinin yönlendirilmesi içindir; veri erişimi vermez.</summary>
+    public int? HomeDepartmentId { get; set; }
+
+    public Department? HomeDepartment { get; set; }
+
+    /// <summary>true ise kullanıcı şifresini değiştirmeden hiçbir sayfaya erişemez.</summary>
+    public bool MustChangePassword { get; set; }
+
+    /// <summary>Geçici şifrenin son geçerlilik anı (UTC). Kalıcı şifrede null.</summary>
+    public DateTime? TempPasswordExpiresAt { get; set; }
+
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>Rol, şifre veya hesap durumu değiştiğinde yenilenir; JWT'deki "stamp" ile karşılaştırılır.</summary>
+    public string SecurityStamp { get; set; } = SelcukSDS.Api.Common.SecurityStamps.New();
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public ICollection<UserRoleAssignment> RoleAssignments { get; set; } = new List<UserRoleAssignment>();
+
+    public ICollection<OfferingStaff> StaffAssignments { get; set; } = new List<OfferingStaff>();
+
+    public ICollection<PasswordResetRequest> PasswordResetRequests { get; set; } = new List<PasswordResetRequest>();
+}

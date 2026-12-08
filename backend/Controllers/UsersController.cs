@@ -1,0 +1,260 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using SelcukSDS.Api.Common;
+using SelcukSDS.Api.Contracts;
+using SelcukSDS.Api.Data;
+using SelcukSDS.Api.Domain;
+using SelcukSDS.Api.Domain.Entities;
+using SelcukSDS.Api.Services;
+using SelcukSDS.Api.Services.Access;
+using SelcukSDS.Api.Services.Audit;
+
+namespace SelcukSDS.Api.Controllers;
+
+/// <summary>Hesap yönetimi. Dekanlık tüm fakülteyi, bölüm başkanı kadro bölümü kendi bölümü olan kullanıcıları yönetir.</summary>
+[Route("api/users")]
+public sealed class UsersController(
+    AppDbContext db,
+    IAccessScopeService access,
+    ITemporaryPasswordService temporaryPasswords,
+    IAuditLogger audit,
+    ICurrentUser currentUser) : ApiControllerBase
+{
+    /// <summary>Atama ekranları için aktif personel listesi (öğrenci verisi içermez).</summary>
+    [HttpGet("directory")]
+    public async Task<ActionResult<IReadOnlyList<UserDirectoryItemDto>>> Directory(CancellationToken ct) =>
+        Ok(await db.Users.AsNoTracking()
+            .Where(u => u.IsActive)
+            .OrderBy(u => u.FullName)
+            .Select(u => new UserDirectoryItemDto(
+                u.Id, u.FullName, u.Title, u.Email, u.HomeDepartmentId,
+                u.HomeDepartment != null ? u.HomeDepartment.Name : null))
+            .ToListAsync(ct));
+
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<UserDto>>> List(CancellationToken ct)
+    {
+        var query = await ManageableUsersAsync(ct);
+        if (query is null)
+        {
+            return Failure(ServiceErrorType.Forbidden, NoPermissionMessage, ErrorCodes.ForbiddenScope);
+        }
+
+        return Ok(await Project(query.OrderBy(u => u.FullName)).ToListAsync(ct));
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<UserDto>> Get(int id, CancellationToken ct)
+    {
+        var query = await ManageableUsersAsync(ct);
+        if (query is null)
+        {
+            return Failure(ServiceErrorType.Forbidden, NoPermissionMessage, ErrorCodes.ForbiddenScope);
+        }
+
+        var dto = await Project(query.Where(u => u.Id == id)).FirstOrDefaultAsync(ct);
+        return dto is null ? Failure(ServiceErrorType.NotFound, "Kullanıcı bulunamadı.") : Ok(dto);
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<CreateUserResponse>> Create([FromBody] SaveUserRequest request, CancellationToken ct)
+    {
+        if (await EnsureAsync(access, Permission.ManageUsers, new AccessTarget(DepartmentId: request.HomeDepartmentId), ct) is { } denied)
+        {
+            return denied;
+        }
+
+        if (await ValidateAsync(request, existingUserId: null, ct) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var user = new User
+        {
+            PersonnelId = request.PersonnelId.Trim(),
+            FullName = request.FullName.Trim(),
+            Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(),
+            Email = EmailNormalizer.Normalize(request.Email),
+            HomeDepartmentId = request.HomeDepartmentId,
+            CreatedAt = DateTime.UtcNow
+        };
+        var temporaryPassword = temporaryPasswords.IssueTo(user, DateTime.UtcNow);
+
+        await using var tx = await db.BeginTransactionIfRelationalAsync(ct);
+        db.Users.Add(user);
+        await db.SaveChangesAsync(ct);
+        audit.Record(AuditActions.UserCreated, nameof(User), user.Id,
+            newValues: new { user.Email, user.PersonnelId, user.FullName, user.HomeDepartmentId }, departmentId: user.HomeDepartmentId);
+        await db.SaveChangesAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+
+        var dto = await Project(db.Users.AsNoTracking().Where(u => u.Id == user.Id)).FirstAsync(ct);
+        return CreatedAtAction(nameof(Get), new { id = user.Id },
+            new CreateUserResponse(dto, temporaryPassword, user.TempPasswordExpiresAt!.Value));
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<UserDto>> Update(int id, [FromBody] SaveUserRequest request, CancellationToken ct)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
+        if (user is null)
+        {
+            return Failure(ServiceErrorType.NotFound, "Kullanıcı bulunamadı.");
+        }
+
+        if (await EnsureAsync(access, Permission.ManageUsers, new AccessTarget(DepartmentId: user.HomeDepartmentId), ct) is { } deniedOld)
+        {
+            return deniedOld;
+        }
+
+        if (await EnsureAsync(access, Permission.ManageUsers, new AccessTarget(DepartmentId: request.HomeDepartmentId), ct) is { } deniedNew)
+        {
+            return deniedNew;
+        }
+
+        if (await ValidateAsync(request, existingUserId: id, ct) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var old = new { user.Email, user.PersonnelId, user.FullName, user.Title, user.HomeDepartmentId };
+        user.PersonnelId = request.PersonnelId.Trim();
+        user.FullName = request.FullName.Trim();
+        user.Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim();
+        user.Email = EmailNormalizer.Normalize(request.Email);
+        user.HomeDepartmentId = request.HomeDepartmentId;
+        audit.Record(AuditActions.UserUpdated, nameof(User), user.Id, oldValues: old,
+            newValues: new { user.Email, user.PersonnelId, user.FullName, user.Title, user.HomeDepartmentId },
+            departmentId: user.HomeDepartmentId);
+        await db.SaveChangesAsync(ct);
+
+        return Ok(await Project(db.Users.AsNoTracking().Where(u => u.Id == id)).FirstAsync(ct));
+    }
+
+    [HttpPost("{id:int}/deactivate")]
+    public async Task<ActionResult<UserDto>> Deactivate(int id, CancellationToken ct) => await SetActiveAsync(id, false, ct);
+
+    [HttpPost("{id:int}/activate")]
+    public async Task<ActionResult<UserDto>> Activate(int id, CancellationToken ct) => await SetActiveAsync(id, true, ct);
+
+    /// <summary>Yetkilinin doğrudan geçici şifre üretmesi (talep beklemeden).</summary>
+    [HttpPost("{id:int}/reset-password")]
+    public async Task<ActionResult<TemporaryPasswordResponse>> ResetPassword(int id, CancellationToken ct)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
+        if (user is null)
+        {
+            return Failure(ServiceErrorType.NotFound, "Kullanıcı bulunamadı.");
+        }
+
+        if (await EnsureAsync(access, Permission.ManageUsers, new AccessTarget(DepartmentId: user.HomeDepartmentId), ct) is { } denied)
+        {
+            return denied;
+        }
+
+        var temporaryPassword = temporaryPasswords.IssueTo(user, DateTime.UtcNow);
+        audit.Record(AuditActions.PasswordResetIssued, nameof(User), user.Id, departmentId: user.HomeDepartmentId);
+        await db.SaveChangesAsync(ct);
+
+        return Ok(new TemporaryPasswordResponse(user.Id, temporaryPassword, user.TempPasswordExpiresAt!.Value));
+    }
+
+    private async Task<ActionResult<UserDto>> SetActiveAsync(int id, bool active, CancellationToken ct)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
+        if (user is null)
+        {
+            return Failure(ServiceErrorType.NotFound, "Kullanıcı bulunamadı.");
+        }
+
+        if (await EnsureAsync(access, Permission.ManageUsers, new AccessTarget(DepartmentId: user.HomeDepartmentId), ct) is { } denied)
+        {
+            return denied;
+        }
+
+        if (!active)
+        {
+            if (user.Id == currentUser.RequireUserId())
+            {
+                return Failure(ServiceErrorType.Conflict, "Kendi hesabınızı pasifleştiremezsiniz.");
+            }
+
+            var isOnlyDean =
+                await db.UserRoleAssignments.AnyAsync(a => a.UserId == id && a.Role == OrgRole.FacultyManagement && a.RevokedAt == null, ct) &&
+                await db.UserRoleAssignments.CountAsync(a => a.Role == OrgRole.FacultyManagement && a.RevokedAt == null && a.User.IsActive, ct) <= 1;
+            if (isOnlyDean)
+            {
+                return Failure(ServiceErrorType.Conflict, "Sistemde en az bir aktif Dekanlık yetkilisi kalmalıdır.");
+            }
+        }
+
+        if (user.IsActive != active)
+        {
+            user.IsActive = active;
+            user.SecurityStamp = SecurityStamps.New();
+            audit.Record(active ? AuditActions.UserActivated : AuditActions.UserDeactivated, nameof(User), user.Id,
+                departmentId: user.HomeDepartmentId);
+            await db.SaveChangesAsync(ct);
+        }
+
+        return Ok(await Project(db.Users.AsNoTracking().Where(u => u.Id == id)).FirstAsync(ct));
+    }
+
+    private async Task<ActionResult?> ValidateAsync(SaveUserRequest request, int? existingUserId, CancellationToken ct)
+    {
+        if (!await db.Departments.AnyAsync(d => d.Id == request.HomeDepartmentId && d.IsActive, ct))
+        {
+            return Failure(ServiceErrorType.Validation, "Kadro bölümü bulunamadı veya pasif.");
+        }
+
+        var email = EmailNormalizer.Normalize(request.Email);
+        if (await db.Users.AnyAsync(u => u.Email == email && u.Id != existingUserId, ct))
+        {
+            return Failure(ServiceErrorType.Conflict, "Bu e-posta adresiyle kayıtlı bir kullanıcı zaten var.");
+        }
+
+        var personnelId = request.PersonnelId.Trim();
+        if (await db.Users.AnyAsync(u => u.PersonnelId == personnelId && u.Id != existingUserId, ct))
+        {
+            return Failure(ServiceErrorType.Conflict, "Bu personel ID ile kayıtlı bir kullanıcı zaten var.");
+        }
+
+        return null;
+    }
+
+    /// <summary>null: kullanıcının hesap yönetme yetkisi yok.</summary>
+    private async Task<IQueryable<User>?> ManageableUsersAsync(CancellationToken ct)
+    {
+        var profile = await access.GetProfileAsync(ct);
+        if (profile.IsFacultyManagement)
+        {
+            return db.Users.AsNoTracking();
+        }
+
+        if (profile.HeadOfDepartmentIds.Count == 0)
+        {
+            return null;
+        }
+
+        var heads = profile.HeadOfDepartmentIds.ToList();
+        return db.Users.AsNoTracking().Where(u => u.HomeDepartmentId != null && heads.Contains(u.HomeDepartmentId.Value));
+    }
+
+    private static IQueryable<UserDto> Project(IQueryable<User> query) =>
+        query.Select(u => new UserDto(
+            u.Id,
+            u.PersonnelId,
+            u.FullName,
+            u.Title,
+            u.Email,
+            u.HomeDepartmentId,
+            u.HomeDepartment != null ? u.HomeDepartment.Name : null,
+            u.IsActive,
+            u.MustChangePassword,
+            u.CreatedAt,
+            u.RoleAssignments.Any(a => a.RevokedAt == null && a.Role == OrgRole.FacultyManagement),
+            u.RoleAssignments
+                .Where(a => a.RevokedAt == null && a.Role == OrgRole.DepartmentHead && a.DepartmentId != null)
+                .Select(a => a.DepartmentId!.Value)
+                .ToList()));
+}
