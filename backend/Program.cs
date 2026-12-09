@@ -58,12 +58,26 @@ builder.Services.AddHttpClient<IBolognaClient, BolognaClient>(client =>
         AllowAutoRedirect = true
     });
 builder.Services.AddScoped<IBolognaImportService, BolognaImportService>();
+builder.Services.AddScoped<IBolognaTermSetupService, BolognaTermSetupService>();
 builder.Services.AddScoped<IOutcomeSetService, OutcomeSetService>();
+builder.Services.AddScoped<SelcukSDS.Api.Services.Assessment.IAssessmentPlanService, SelcukSDS.Api.Services.Assessment.AssessmentPlanService>();
+builder.Services.AddScoped<SelcukSDS.Api.Services.Assessment.ITermEvaluationService, SelcukSDS.Api.Services.Assessment.TermEvaluationService>();
+builder.Services.AddScoped<SelcukSDS.Api.Services.Reports.IReportService, SelcukSDS.Api.Services.Reports.ReportService>();
 builder.Services.AddScoped<IMatchingService, MatchingService>();
 builder.Services.AddScoped<IScoringService, ScoringService>();
 builder.Services.AddSingleton<ITemporaryPasswordService, TemporaryPasswordService>();
 builder.Services.AddScoped<IAccessScopeService, AccessScopeService>();
 builder.Services.AddScoped<IAuditLogger, AuditLogger>();
+// AI (Gemini REST). The key is read from user-secrets/env (Gemini:ApiKey); without it AI endpoints return 503.
+builder.Services.Configure<SelcukSDS.Api.Services.Ai.GeminiOptions>(configuration.GetSection(SelcukSDS.Api.Services.Ai.GeminiOptions.SectionName));
+builder.Services.AddHttpClient<SelcukSDS.Api.Services.Ai.IGeminiClient, SelcukSDS.Api.Services.Ai.GeminiClient>(client =>
+    client.Timeout = TimeSpan.FromSeconds(Math.Max(5, configuration.GetValue("Gemini:TimeoutSeconds", 60)) + 5));
+builder.Services.AddScoped<SelcukSDS.Api.Services.Ai.IAiGateway, SelcukSDS.Api.Services.Ai.AiGateway>();
+builder.Services.AddScoped<SelcukSDS.Api.Services.Ai.IAiExamDataSource, SelcukSDS.Api.Services.Ai.AiExamDataSource>();
+builder.Services.AddScoped<SelcukSDS.Api.Services.Ai.IAiAnswerKeyService, SelcukSDS.Api.Services.Ai.AiAnswerKeyService>();
+builder.Services.AddScoped<SelcukSDS.Api.Services.Ai.IAiOutcomeMappingService, SelcukSDS.Api.Services.Ai.AiOutcomeMappingService>();
+builder.Services.AddScoped<SelcukSDS.Api.Services.Ai.IAiImprovementService, SelcukSDS.Api.Services.Ai.AiImprovementService>();
+builder.Services.AddScoped<SelcukSDS.Api.Services.Improvement.IContinuousImprovementService, SelcukSDS.Api.Services.Improvement.ContinuousImprovementService>();
 
 builder.Services
     .AddControllers(options =>
@@ -74,6 +88,7 @@ builder.Services
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<SelcukSDS.Api.Common.ErrorLogExceptionHandler>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AppLayout } from '../components/AppLayout';
+import { SystemLogsSection } from '../components/SystemLogsSection';
 import { Alert, Card, SectionHeader, inputClass, secondaryButtonClass, tdClass, thClass } from '../components/PanelShell';
 import { auditLogsApi, departmentsApi, extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -25,6 +26,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   CatalogCourseUpdated: 'Katalog dersi güncellendi',
   OfferingCreated: 'Ders açıldı',
   ScoreCorrectedInClosedTerm: 'Kapalı dönemde not düzeltmesi',
+  ScoreChanged: 'Not değişikliği',
+  ScoreChangeReverted: 'Not değişikliği geri alındı',
   BolognaImportApplied: 'Bologna aktarımı uygulandı',
   OutcomeSetCreated: 'Öğrenme çıktısı sürümü oluşturuldu',
   OfferingOutcomeSetUpgraded: 'Açılış yeni çıktı sürümüne geçti',
@@ -244,6 +247,7 @@ export const AuditLogsPage: React.FC = () => {
           </div>
         </div>
       )}
+      {isFacultyManagement && <SystemLogsSection />}
     </AppLayout>
   );
 };

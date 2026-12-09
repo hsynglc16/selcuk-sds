@@ -46,6 +46,8 @@ import type {
   UserDirectoryItemDto,
   UserDto,
   UserInfoDto,
+  TermSetupPreviewDto,
+  TermSetupResultDto,
 } from '../types';
 
 export const TOKEN_STORAGE_KEY = 'selcuk_sds_token';
@@ -600,6 +602,7 @@ export const examsApi = {
           questionNumber: number;
           correctOptions: string;
           pointValue?: number | null;
+          isCancelled?: boolean;
         }[];
       }[];
     }
@@ -838,5 +841,23 @@ export const adminApi = {
 
   deleteOpticalForm: async (id: number): Promise<void> => {
     await apiClient.delete(`/admin/optical-forms/${id}`);
+  },
+};
+
+// ==================== BOLOGNA TERM SETUP API ====================
+
+export const bolognaTermSetupApi = {
+  preview: async (departmentId: number, termId: number): Promise<TermSetupPreviewDto> => {
+    const { data } = await apiClient.get<TermSetupPreviewDto>(`/departments/${departmentId}/bologna-term-preview`, {
+      params: { termId },
+    });
+    return data;
+  },
+  setup: async (departmentId: number, termId: number, bolognaCourseIds: string[]): Promise<TermSetupResultDto> => {
+    const { data } = await apiClient.post<TermSetupResultDto>(`/departments/${departmentId}/bologna-term-setup`, {
+      termId,
+      bolognaCourseIds,
+    });
+    return data;
   },
 };

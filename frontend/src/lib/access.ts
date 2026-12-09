@@ -24,6 +24,16 @@ export function hasManagementAccess(profile: MeProfileDto | null | undefined): b
   return isFacultyManagement(profile) || isDepartmentHead(profile);
 }
 
+/**
+ * Where a user lands after sign-in: Dekanlık → faculty panel, department head → department panel,
+ * everyone else → their own courses. Management users switch to "Derslerim" from the header.
+ */
+export function landingPath(profile: MeProfileDto | null | undefined): string {
+  if (isFacultyManagement(profile)) return '/faculty';
+  if (hasManagementAccess(profile)) return '/department';
+  return '/dashboard';
+}
+
 export function buildNavItems(profile: MeProfileDto | null | undefined): NavItem[] {
   const items: NavItem[] = [{ key: 'dashboard', label: 'Derslerim', to: '/dashboard' }];
   if (isFacultyManagement(profile)) {
@@ -78,7 +88,8 @@ export function getOfferingCapabilities(
     canCorrectScores,
     canEditScores: canEditExams || canCorrectScores,
     requiresReason: status === 'Closed',
-    canManageAssistants: staffRole === 'Responsible' && termWritable,
+    canManageAssistants:
+      (isFacultyManagement(profile) || headOfTarget || staffRole === 'Responsible') && termWritable,
     canManageResponsibles: (isFacultyManagement(profile) || headOfTarget) && termWritable,
     isReadOnly: staffRole === null,
     canUpgradeOutcomeSet:

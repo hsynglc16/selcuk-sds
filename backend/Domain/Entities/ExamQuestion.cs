@@ -18,4 +18,7 @@ public class ExamQuestion
 
     /// <summary>Doğru şık(lar): "A" veya "A,B".</summary>
     public string CorrectOptions { get; set; } = string.Empty;
+
+    /// <summary>İptal soru: everyone receives full points; excluded from item and outcome analysis.</summary>
+    public bool IsCancelled { get; set; }
 }

@@ -119,9 +119,11 @@ describe('Ders açılışı yetenekleri (getOfferingCapabilities)', () => {
     expect(own.isReadOnly).toBe(true);
     expect(own.canEditExams).toBe(false);
     expect(own.canManageResponsibles).toBe(true);
+    expect(own.canManageAssistants).toBe(true);
 
     const other = getOfferingCapabilities(profile({ headOfDepartments: [BM] }), offering('Active', 2));
     expect(other.canManageResponsibles).toBe(false);
+    expect(other.canManageAssistants).toBe(false);
   });
 
   it('Dönem yaşam döngüsü yalnızca ileri gider', () => {

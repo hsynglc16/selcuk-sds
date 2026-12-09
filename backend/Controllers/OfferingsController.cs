@@ -68,8 +68,7 @@ public sealed class OfferingsController(
             return Failure(ServiceErrorType.Conflict, $"{course.CourseCode} bu dönem için zaten açılmış.");
         }
 
-        var latestSetId = await db.LearningOutcomeSets.Where(s => s.CourseId == course.Id)
-            .OrderByDescending(s => s.VersionNo).Select(s => (int?)s.Id).FirstOrDefaultAsync(ct);
+        var latestSetId = await OfferingDefaults.LatestOutcomeSetIdAsync(db, course.Id, ct);
         var offering = new CourseOffering { CourseId = course.Id, TermId = term.Id, LearningOutcomeSetId = latestSetId };
 
         await using var tx = await db.BeginTransactionIfRelationalAsync(ct);

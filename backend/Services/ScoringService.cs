@@ -6,6 +6,7 @@ using SelcukSDS.Api.Contracts;
 using SelcukSDS.Api.Data;
 using SelcukSDS.Api.Domain;
 using SelcukSDS.Api.Domain.Entities;
+using SelcukSDS.Api.Services.Audit;
 
 namespace SelcukSDS.Api.Services;
 
@@ -30,7 +31,13 @@ public interface IScoringService
         int examId, CancellationToken ct = default);
 
     Task<ServiceResult<ScoresOverviewResponse>> UploadProjectScoresAsync(
-        int examId, Stream excelStream, CancellationToken ct = default);
+        int examId, Stream excelStream, CancellationToken ct = default, string? reason = null);
+
+    Task<ServiceResult<IReadOnlyList<ScoreChangeDto>>> GetScoreChangesAsync(
+        int examId, int? studentId = null, CancellationToken ct = default);
+
+    Task<ServiceResult<ExamStudentDto>> RevertLastScoreChangeAsync(
+        int examId, int studentId, string? reason, CancellationToken ct = default);
 
     Task<ServiceResult<ScoresOverviewResponse>> ApplyBonusAsync(
         int examId, BonusScoreRequest request, CancellationToken ct = default);
@@ -63,10 +70,17 @@ public interface IScoringService
 public sealed class ScoringService(
     AppDbContext db,
     IFileParsingService fileParser,
-    ILogger<ScoringService> logger) : IScoringService
+    ILogger<ScoringService> logger,
+    ICurrentUser? currentUser = null,
+    IAuditLogger? audit = null) : IScoringService
 {
+    public const string ReasonRequiredMessage = "Not değişikliği için gerekçe zorunludur.";
+
     private static readonly string[] StandardOptions = ["A", "B", "C", "D", "E"];
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public const string PendingMatchesMessage =
+        "Onay bekleyen şüpheli (esnek) eşleşmeler var. Veri Eşleştirme adımında her birini onaylayın veya reddedin; onaylanmadan puanlama ve tamamlama yapılamaz.";
 
     // ==================== ADIM 1: DOSYA YÜKLEME ====================
 
@@ -311,7 +325,7 @@ public sealed class ScoringService(
             .Where(q => q.ExamId == examId)
             .OrderBy(q => q.BookletType)
             .ThenBy(q => q.QuestionNumber)
-            .Select(q => new ExamQuestionDto(q.Id, q.BookletType, q.QuestionNumber, q.PointValue, q.CorrectOptions))
+            .Select(q => new ExamQuestionDto(q.Id, q.BookletType, q.QuestionNumber, q.PointValue, q.CorrectOptions, q.IsCancelled))
             .ToListAsync(ct);
 
         return ServiceResult<AnswerKeyResponse>.Ok(new AnswerKeyResponse(
@@ -373,10 +387,12 @@ public sealed class ScoringService(
             {
                 string rawOption;
                 decimal pointValue;
+                bool isCancelled = false;
 
                 if (questionInputsByNo.TryGetValue(qNo, out var qInput))
                 {
                     rawOption = qInput.CorrectOptions;
+                    isCancelled = qInput.IsCancelled;
                     pointValue = request.DistributePointsDynamically
                         ? dynamicPoint
                         : (qInput.PointValue ?? dynamicPoint);
@@ -394,7 +410,7 @@ public sealed class ScoringService(
                 }
 
                 var normalizedOptions = NormalizeCorrectOptions(rawOption);
-                if (string.IsNullOrEmpty(normalizedOptions))
+                if (string.IsNullOrEmpty(normalizedOptions) && !isCancelled)
                 {
                     return ServiceResult<AnswerKeyResponse>.Fail(
                         ServiceErrorType.Validation,
@@ -421,7 +437,8 @@ public sealed class ScoringService(
                     BookletType = booklet,
                     QuestionNumber = qNo,
                     PointValue = pointValue,
-                    CorrectOptions = normalizedOptions
+                    CorrectOptions = normalizedOptions,
+                    IsCancelled = isCancelled
                 });
             }
         }
@@ -520,8 +537,9 @@ public sealed class ScoringService(
     }
 
     public async Task<ServiceResult<ScoresOverviewResponse>> UploadProjectScoresAsync(
-        int examId, Stream excelStream, CancellationToken ct = default)
+        int examId, Stream excelStream, CancellationToken ct = default, string? reason = null)
     {
+        reason = string.IsNullOrWhiteSpace(reason) ? "Proje notları Excel dosyasından yüklendi" : reason;
         var exam = await db.Exams.FirstOrDefaultAsync(e => e.Id == examId, ct);
         if (exam is null)
         {
@@ -557,14 +575,18 @@ public sealed class ScoringService(
             .GroupBy(s => s.StudentNumber.Trim(), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
+        var tracker = NewTracker(examId, reason);
         foreach (var item in parsedScores)
         {
             if (studentByNo.TryGetValue(item.StudentNumber.Trim(), out var student))
             {
+                var before = ScoreHistory.Take(student);
                 student.ProjectScore = Math.Round(Math.Clamp(item.ProjectScore, 0m, exam.MaxScore), 2, MidpointRounding.AwayFromZero);
                 student.FinalExamScore = ComputeFinalExamScore(student, exam.MaxScore);
+                tracker.Track(student, before);
             }
         }
+        tracker.Flush("ProjectUpload");
 
         if (exam.CurrentStep < 4)
         {
@@ -591,9 +613,15 @@ public sealed class ScoringService(
             .OrderBy(s => s.StudentNumber)
             .ToListAsync(ct);
 
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return ServiceResult<ScoresOverviewResponse>.Fail(ServiceErrorType.Validation, ReasonRequiredMessage, ErrorCodes.ReasonRequired);
+        }
+
         var targetIds = request.StudentIds is { Count: > 0 }
             ? request.StudentIds.ToHashSet()
             : null;
+        var tracker = NewTracker(examId, request.Reason);
 
         foreach (var student in students)
         {
@@ -607,12 +635,15 @@ public sealed class ScoringService(
                 continue;
             }
 
+            var before = ScoreHistory.Take(student);
             student.BonusScore = request.Additive
                 ? Math.Round(student.BonusScore + request.BonusScore, 2, MidpointRounding.AwayFromZero)
                 : Math.Round(request.BonusScore, 2, MidpointRounding.AwayFromZero);
 
             student.FinalExamScore = ComputeFinalExamScore(student, exam.MaxScore);
+            tracker.Track(student, before);
         }
+        tracker.Flush("Bonus");
 
         if (exam.CurrentStep < 4)
         {
@@ -640,7 +671,16 @@ public sealed class ScoringService(
             return ServiceResult<ExamStudentDto>.Fail(ServiceErrorType.NotFound, "Öğrenci kaydı bulunamadı.");
         }
 
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return ServiceResult<ExamStudentDto>.Fail(ServiceErrorType.Validation, ReasonRequiredMessage, ErrorCodes.ReasonRequired);
+        }
+
+        var tracker = NewTracker(examId, request.Reason);
+        var before = ScoreHistory.Take(student);
         ApplyScoreMutations(student, exam.MaxScore, request.RawScore, request.ProjectScore, request.BonusScore, request.ManualAdjustment, request.FinalExamScore);
+        tracker.Track(student, before);
+        tracker.Flush("ManualEdit");
 
         if (exam.CurrentStep < 4)
         {
@@ -671,6 +711,12 @@ public sealed class ScoringService(
             .ToListAsync(ct);
         var studentById = students.ToDictionary(s => s.Id);
 
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return ServiceResult<ScoresOverviewResponse>.Fail(ServiceErrorType.Validation, ReasonRequiredMessage, ErrorCodes.ReasonRequired);
+        }
+
+        var tracker = NewTracker(examId, request.Reason);
         foreach (var item in request.Items)
         {
             if (!studentById.TryGetValue(item.StudentId, out var student))
@@ -678,8 +724,11 @@ public sealed class ScoringService(
                 continue;
             }
 
+            var before = ScoreHistory.Take(student);
             ApplyScoreMutations(student, exam.MaxScore, null, item.ProjectScore, item.BonusScore, item.ManualAdjustment, item.FinalExamScore);
+            tracker.Track(student, before);
         }
+        tracker.Flush("BatchEdit");
 
         if (exam.CurrentStep < 4)
         {
@@ -690,6 +739,130 @@ public sealed class ScoringService(
 
         var opticals = await db.OpticalRecords.AsNoTracking().Where(r => r.ExamId == examId).ToListAsync(ct);
         return ServiceResult<ScoresOverviewResponse>.Ok(BuildScoresOverview(exam, students, opticals));
+    }
+
+    // ==================== NOT DEĞİŞİKLİK GEÇMİŞİ ====================
+
+    public async Task<ServiceResult<IReadOnlyList<ScoreChangeDto>>> GetScoreChangesAsync(
+        int examId, int? studentId = null, CancellationToken ct = default)
+    {
+        if (!await db.Exams.AnyAsync(e => e.Id == examId, ct))
+        {
+            return ServiceResult<IReadOnlyList<ScoreChangeDto>>.Fail(ServiceErrorType.NotFound, "Sınav bulunamadı.");
+        }
+
+        var query = db.ScoreChanges.AsNoTracking().Where(c => c.ExamId == examId);
+        if (studentId.HasValue)
+        {
+            query = query.Where(c => c.ExamStudentId == studentId.Value);
+        }
+
+        var rows = await query
+            .OrderByDescending(c => c.ChangedAt).ThenByDescending(c => c.Id)
+            .Select(c => new
+            {
+                c.Id, c.ExamStudentId, c.ExamStudent.StudentNumber, c.ChangeGroupId, c.Field, c.OldValue, c.NewValue,
+                c.Reason, c.ChangedByUserId, c.ChangedAt, c.RevertsGroupId
+            })
+            .Take(500)
+            .ToListAsync(ct);
+
+        var userIds = rows.Where(r => r.ChangedByUserId.HasValue).Select(r => r.ChangedByUserId!.Value).Distinct().ToList();
+        var names = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
+
+        IReadOnlyList<ScoreChangeDto> dtos = rows.Select(r => new ScoreChangeDto(
+            r.Id, r.ExamStudentId, r.StudentNumber, r.ChangeGroupId, r.Field, ScoreHistory.Label(r.Field),
+            r.OldValue, r.NewValue, r.Reason,
+            r.ChangedByUserId is int uid && names.TryGetValue(uid, out var n) ? n : null,
+            DateTime.SpecifyKind(r.ChangedAt, DateTimeKind.Utc), r.RevertsGroupId.HasValue)).ToList();
+        return ServiceResult<IReadOnlyList<ScoreChangeDto>>.Ok(dtos);
+    }
+
+    /// <summary>Reverts the most recent change group of the student (the revert itself is logged with its reason).</summary>
+    public async Task<ServiceResult<ExamStudentDto>> RevertLastScoreChangeAsync(
+        int examId, int studentId, string? reason, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return ServiceResult<ExamStudentDto>.Fail(ServiceErrorType.Validation, ReasonRequiredMessage, ErrorCodes.ReasonRequired);
+        }
+
+        var exam = await db.Exams.FirstOrDefaultAsync(e => e.Id == examId, ct);
+        var student = await db.ExamStudents.FirstOrDefaultAsync(s => s.Id == studentId && s.ExamId == examId, ct);
+        if (exam is null || student is null)
+        {
+            return ServiceResult<ExamStudentDto>.Fail(ServiceErrorType.NotFound, "Öğrenci kaydı bulunamadı.");
+        }
+
+        var last = await db.ScoreChanges.AsNoTracking()
+            .Where(c => c.ExamId == examId && c.ExamStudentId == studentId)
+            .OrderByDescending(c => c.ChangedAt).ThenByDescending(c => c.Id)
+            .FirstOrDefaultAsync(ct);
+        if (last is null)
+        {
+            return ServiceResult<ExamStudentDto>.Fail(ServiceErrorType.Validation, "Geri alınacak not değişikliği bulunamadı.");
+        }
+
+        var group = await db.ScoreChanges.AsNoTracking()
+            .Where(c => c.ChangeGroupId == last.ChangeGroupId && c.ExamStudentId == studentId)
+            .ToListAsync(ct);
+
+        var tracker = NewTracker(examId, reason, revertsGroupId: last.ChangeGroupId);
+        var before = ScoreHistory.Take(student);
+        var questionBefore = student.QuestionScoresJson;
+        ScoreHistory.ApplyOldValues(student, group);
+        QuestionScoreMath.RevertInto(student, group);
+        tracker.Track(student, before, questionBefore);
+        tracker.Flush("Revert", AuditActions.ScoreChangeReverted);
+
+        await db.SaveChangesAsync(ct);
+
+        var matchedOptical = await db.OpticalRecords.AsNoTracking()
+            .FirstOrDefaultAsync(r => r.ExamId == examId && r.MatchedExamStudentId == student.Id, ct);
+        return ServiceResult<ExamStudentDto>.Ok(ToStudentDto(student, matchedOptical));
+    }
+
+    private ScoreChangeTracker NewTracker(int examId, string reason, Guid? revertsGroupId = null) =>
+        new(db, audit, currentUser?.UserId, examId, reason, revertsGroupId);
+
+    /// <summary>Collects field changes of one operation into a single group and writes them with one audit row.</summary>
+    private sealed class ScoreChangeTracker(
+        AppDbContext db, IAuditLogger? audit, int? userId, int examId, string reason, Guid? revertsGroupId)
+    {
+        private readonly Guid _groupId = Guid.NewGuid();
+        private readonly DateTime _now = DateTime.UtcNow;
+        private readonly List<ScoreChange> _rows = [];
+
+        public void Track(ExamStudent student, ScoreHistory.Snapshot before, string? questionScoresBefore = null)
+        {
+            _rows.AddRange(ScoreHistory.Diff(examId, student, before, _groupId, reason, userId, _now, revertsGroupId));
+            if (questionScoresBefore is not null || student.QuestionScoresJson is not null)
+            {
+                _rows.AddRange(QuestionScoreMath.Diff(examId, student.Id, questionScoresBefore, student.QuestionScoresJson,
+                    _groupId, reason, userId, _now, revertsGroupId));
+            }
+        }
+
+        public void Flush(string operation, string auditAction = AuditActions.ScoreChanged)
+        {
+            if (_rows.Count == 0)
+            {
+                return;
+            }
+
+            db.ScoreChanges.AddRange(_rows);
+            // KVKK: the audit row carries ids and numbers only, no student names.
+            audit?.Record(auditAction, nameof(Exam), examId,
+                newValues: new
+                {
+                    operation,
+                    changeGroupId = _groupId,
+                    students = _rows.Select(r => r.ExamStudentId).Distinct().Count(),
+                    changes = _rows.Select(r => new { r.ExamStudentId, r.Field, r.OldValue, r.NewValue })
+                },
+                reason: reason);
+        }
     }
 
     // ==================== ADIM 5: ÖĞRENME ÇIKTILARI VE TAMAMLAMA ====================
@@ -716,15 +889,24 @@ public sealed class ScoringService(
             .ToListAsync(ct);
         var mappings = await db.ExamOutcomeMappings.AsNoTracking()
             .Where(m => m.ExamId == examId)
-            .ToDictionaryAsync(m => m.LearningOutcomeId, m => m.MappedQuestionNumbersJson, ct);
+            .ToDictionaryAsync(m => m.LearningOutcomeId, ct);
+        var questionsByOutcome = outcomes.ToDictionary(o => o.Id,
+            o => mappings.TryGetValue(o.Id, out var m) ? DeserializeQuestionNumbers(m.MappedQuestionNumbersJson) : []);
+        var links = OutcomeLinks.Resolve(outcomes
+            .Select(o => (o.Id, questionsByOutcome[o.Id], mappings.TryGetValue(o.Id, out var m) ? m.QuestionLinksJson : null))
+            .ToList());
         return outcomes.Select(o => new LearningOutcomeDto(
-            o.Id, o.Code, o.OrderNo, o.Description,
-            mappings.TryGetValue(o.Id, out var json) ? DeserializeQuestionNumbers(json) : [])).ToList();
+            o.Id, o.Code, o.OrderNo, o.Description, questionsByOutcome[o.Id], links[o.Id])).ToList();
     }
 
     public async Task<ServiceResult<ExamSummaryDto>> CompleteExamAsync(
         int examId, CompleteExamRequest request, CancellationToken ct = default)
     {
+        if (await db.OpticalRecords.AnyAsync(r => r.ExamId == examId && r.MatchType == MatchType.FuzzyPending, ct))
+        {
+            return ServiceResult<ExamSummaryDto>.Fail(ServiceErrorType.Validation, PendingMatchesMessage);
+        }
+
         var exam = await db.Exams
             .Include(e => e.Offering).ThenInclude(o => o.Course).Include(e => e.Offering).ThenInclude(o => o.Term)
             .FirstOrDefaultAsync(e => e.Id == examId, ct);
@@ -779,12 +961,18 @@ public sealed class ScoringService(
                 }
             }
 
+            if (OutcomeLinks.Validate(request.OutcomeMappings) is { } shareError)
+            {
+                return ServiceResult<ExamSummaryDto>.Fail(ServiceErrorType.Validation, shareError);
+            }
+
             db.ExamOutcomeMappings.RemoveRange(await db.ExamOutcomeMappings.Where(m => m.ExamId == examId).ToListAsync(ct));
             db.ExamOutcomeMappings.AddRange(request.OutcomeMappings.Select(m => new ExamOutcomeMapping
             {
                 ExamId = examId,
                 LearningOutcomeId = m.LearningOutcomeId,
-                MappedQuestionNumbersJson = JsonSerializer.Serialize(m.MappedQuestionNumbers.Distinct().OrderBy(x => x).ToList(), JsonOptions)
+                MappedQuestionNumbersJson = JsonSerializer.Serialize(m.MappedQuestionNumbers.Distinct().OrderBy(x => x).ToList(), JsonOptions),
+                QuestionLinksJson = OutcomeLinks.Serialize(m.QuestionLinks, m.MappedQuestionNumbers)
             }));
         }
 
@@ -803,8 +991,8 @@ public sealed class ScoringService(
 
         logger.LogInformation("Sınav {ExamId} ({ExamType}) tamamlandı.", exam.Id, exam.ExamType);
 
-        int matchedCount = opticals.Count(r => r.MatchedExamStudentId.HasValue && r.MatchType != MatchType.Unmatched);
-        int unmatchedCount = opticals.Count - matchedCount;
+        int matchedCount = opticals.Count(OpticalMarks.IsScoringMatch);
+        int unmatchedCount = opticals.Count(r => !OpticalMarks.IsAnswerKeyRow(r)) - matchedCount;
 
         return ServiceResult<ExamSummaryDto>.Ok(new ExamSummaryDto(
             exam.Id,
@@ -862,7 +1050,7 @@ public sealed class ScoringService(
             .ToListAsync(ct);
 
         var learningOutcomes = (await LoadOutcomesAsync(exam.Id, exam.Offering.LearningOutcomeSetId, ct))
-            .Select(o => new OutcomeWithMapping(o.Id, o.Description, o.MappedQuestionNumbers))
+            .Select(o => new OutcomeWithMapping(o.Id, o.Description, o.MappedQuestionNumbers, o.QuestionLinks))
             .ToList();
 
         var analysis = BuildExamAnalysis(exam, students, opticals, questions, learningOutcomes, studentId, studentNumber);
@@ -1207,7 +1395,7 @@ public sealed class ScoringService(
         var qHeaders = new[]
         {
             "Soru No", "Doğru Şık(lar)", "Puan Değeri", "Doğru Sayısı", "Yanlış Sayısı", "Boş Sayısı",
-            "Doğruluk Oranı (%)", "A (%)", "B (%)", "C (%)", "D (%)", "E (%)", "Boş (%)"
+            "Doğruluk Oranı (%)", "A (%)", "B (%)", "C (%)", "D (%)", "E (%)", "Boş (%)", "Çift İşaret"
         };
 
         for (int c = 0; c < qHeaders.Length; c++)
@@ -1233,6 +1421,7 @@ public sealed class ScoringService(
             questionSheet.Cell(qRow, 11).Value = dist.GetValueOrDefault("D");
             questionSheet.Cell(qRow, 12).Value = dist.GetValueOrDefault("E");
             questionSheet.Cell(qRow, 13).Value = dist.GetValueOrDefault("Boş");
+            questionSheet.Cell(qRow, 14).Value = q.MultiMarkCount;
             qRow++;
         }
 
@@ -1362,12 +1551,25 @@ public sealed class ScoringService(
                 StringComparer.OrdinalIgnoreCase);
 
         var opticalByStudentId = opticals
-            .Where(r => r.MatchedExamStudentId.HasValue && r.MatchType != MatchType.Unmatched)
+            .Where(OpticalMarks.IsScoringMatch)
             .GroupBy(r => r.MatchedExamStudentId!.Value)
             .ToDictionary(g => g.Key, g => g.First());
 
+        // Students that only have a pending (unconfirmed) proposal are left unscored.
+        var pendingStudentIds = opticals
+            .Where(r => r.MatchType == MatchType.FuzzyPending && r.MatchedExamStudentId.HasValue)
+            .Select(r => r.MatchedExamStudentId!.Value)
+            .ToHashSet();
+
         foreach (var student in students)
         {
+            if (!opticalByStudentId.ContainsKey(student.Id) && pendingStudentIds.Contains(student.Id))
+            {
+                student.RawScore = null;
+                student.FinalExamScore = null;
+                continue;
+            }
+
             if (exam.EvaluationType == EvaluationType.MultipleChoice || questionsByBooklet.Count > 0)
             {
                 if (opticalByStudentId.TryGetValue(student.Id, out var record))
@@ -1383,7 +1585,8 @@ public sealed class ScoringService(
                     foreach (var q in bookletQuestions)
                     {
                         var given = GetAnswerAt(record.RawAnswers, q.QuestionNumber);
-                        if (!string.IsNullOrEmpty(given) && IsOptionCorrect(given, q.CorrectOptions))
+                        // İptal soru: full points for everyone, whatever was marked.
+                        if (q.IsCancelled || (!string.IsNullOrEmpty(given) && IsOptionCorrect(given, q.CorrectOptions)))
                         {
                             raw += q.PointValue;
                         }
@@ -1434,7 +1637,7 @@ public sealed class ScoringService(
         var primaryByNo = primaryBookletQuestions.ToDictionary(q => q.QuestionNumber);
 
         var opticalByStudentId = opticals
-            .Where(r => r.MatchedExamStudentId.HasValue && r.MatchType != MatchType.Unmatched)
+            .Where(OpticalMarks.IsScoringMatch)
             .GroupBy(r => r.MatchedExamStudentId!.Value)
             .ToDictionary(g => g.Key, g => g.First());
 
@@ -1444,6 +1647,7 @@ public sealed class ScoringService(
         var qCorrectCounts = new int[exam.QuestionCount + 1];
         var qIncorrectCounts = new int[exam.QuestionCount + 1];
         var qEmptyCounts = new int[exam.QuestionCount + 1];
+        var qMultiCounts = new int[exam.QuestionCount + 1];
         var qOptionCounts = new Dictionary<string, int>[exam.QuestionCount + 1];
         for (int qNo = 1; qNo <= exam.QuestionCount; qNo++)
         {
@@ -1482,6 +1686,7 @@ public sealed class ScoringService(
             int correctCount = 0;
             int incorrectCount = 0;
             int emptyCount = 0;
+            int multiCount = 0;
             decimal computedRaw = 0m;
 
             for (int qNo = 1; qNo <= exam.QuestionCount; qNo++)
@@ -1537,14 +1742,45 @@ public sealed class ScoringService(
                     continue;
                 }
 
-                var given = record is not null ? GetAnswerAt(record.RawAnswers, qNo) : string.Empty;
+                var (markKind, given) = record is not null
+                    ? OpticalMarks.Classify(record.RawAnswers, qNo)
+                    : (MarkKind.Blank, string.Empty);
 
-                bool isEmpty = string.IsNullOrEmpty(given);
-                bool isCorrect = !isEmpty && IsOptionCorrect(given, correctOptions);
+                bool isMulti = markKind == MarkKind.MultiMark;
+                bool isEmpty = markKind == MarkKind.Blank;
+
+                if (qDef?.IsCancelled == true)
+                {
+                    // İptal soru: full points to everyone, no item-analysis counters.
+                    decimal cancelledEarned = isAbsent ? 0m : maxPoints;
+                    computedRaw += cancelledEarned;
+                    answerDtos.Add(new StudentQuestionAnswerDto(
+                        qNo,
+                        isMulti ? "Çift" : isEmpty ? "Boş" : given,
+                        "İptal",
+                        !isAbsent,
+                        isEmpty,
+                        Math.Round(cancelledEarned, 2, MidpointRounding.AwayFromZero),
+                        Math.Round(maxPoints, 2, MidpointRounding.AwayFromZero),
+                        isMulti,
+                        IsCancelled: true));
+                    continue;
+                }
+
+                // A double mark is always wrong: the reader cannot tell which options were marked.
+                bool isCorrect = markKind == MarkKind.Option && IsOptionCorrect(given, correctOptions);
                 decimal earned = isCorrect ? maxPoints : 0m;
                 computedRaw += earned;
 
-                if (isEmpty)
+                if (isMulti)
+                {
+                    multiCount++;
+                    if (!isAbsent)
+                    {
+                        qMultiCounts[qNo]++;
+                    }
+                }
+                else if (isEmpty)
                 {
                     emptyCount++;
                     if (!isAbsent)
@@ -1587,12 +1823,13 @@ public sealed class ScoringService(
 
                 answerDtos.Add(new StudentQuestionAnswerDto(
                     qNo,
-                    isEmpty ? "Boş" : given,
+                    isMulti ? "Çift" : isEmpty ? "Boş" : given,
                     correctOptions,
                     isCorrect,
                     isEmpty,
                     Math.Round(earned, 2, MidpointRounding.AwayFromZero),
-                    Math.Round(maxPoints, 2, MidpointRounding.AwayFromZero)));
+                    Math.Round(maxPoints, 2, MidpointRounding.AwayFromZero),
+                    isMulti));
             }
 
             decimal rawScore;
@@ -1622,7 +1859,8 @@ public sealed class ScoringService(
                 student.BonusScore,
                 student.ManualAdjustment,
                 finalScore,
-                answerDtos));
+                answerDtos,
+                multiCount));
         }
 
         // İstatistiksel hesaplamalar (-1 / Sınava Girmedi olanlar hiçbir istatistiği etkilemez)
@@ -1690,7 +1928,8 @@ public sealed class ScoringService(
             int cCount = qCorrectCounts[qNo];
             int iCount = qIncorrectCounts[qNo];
             int eCount = qEmptyCounts[qNo];
-            int denom = cCount + iCount + eCount;
+            int mCount = qMultiCounts[qNo];
+            int denom = cCount + iCount + eCount + mCount;
 
             decimal accuracy = denom > 0
                 ? Math.Round((decimal)cCount * 100m / denom, 2, MidpointRounding.AwayFromZero)
@@ -1711,6 +1950,10 @@ public sealed class ScoringService(
                 ? Math.Round((decimal)emptyOptCount * 100m / denom, 2, MidpointRounding.AwayFromZero)
                 : 0m;
             optionDtos.Add(new OptionDistributionDto("Boş", emptyOptCount, emptyOptPct, false));
+            decimal multiPct = denom > 0
+                ? Math.Round((decimal)mCount * 100m / denom, 2, MidpointRounding.AwayFromZero)
+                : 0m;
+            optionDtos.Add(new OptionDistributionDto("Çift", mCount, multiPct, false));
 
             questionDtos.Add(new QuestionAnalysisDto(
                 qNo,
@@ -1720,7 +1963,9 @@ public sealed class ScoringService(
                 iCount,
                 eCount,
                 accuracy,
-                optionDtos));
+                optionDtos,
+                mCount,
+                qDef?.IsCancelled == true));
         }
 
         var accuracyByQuestionNo = questionDtos.ToDictionary(q => q.QuestionNumber, q => q.AccuracyRate);
@@ -1731,15 +1976,20 @@ public sealed class ScoringService(
                 .Where(qNo => accuracyByQuestionNo.ContainsKey(qNo))
                 .ToList();
 
-            // Çıktı başarısı: eşleşen sorularda alınan puanın, bu soruların toplam puanına oranı (puan ağırlıklı)
-            var totalPoints = mapped.Sum(qNo => pointByQuestionNo[qNo]);
+            // Çıktı başarısı: eşleşen sorularda alınan puanın, bu soruların çıktıya düşen puan payına oranı.
+            // Pay = soru puanı × çıktıya ayrılan oran; bir sorunun payları toplamı %100'ü aşmadığı için çift sayım olmaz.
+            var shareByQuestion = (lo.QuestionLinks ?? []).ToDictionary(l => l.QuestionNumber, l => l.Share / 100m);
+            decimal Weight(int qNo) => pointByQuestionNo[qNo] * shareByQuestion.GetValueOrDefault(qNo, 1m);
+            var totalPoints = mapped.Sum(Weight);
             decimal loRate = mapped.Count == 0
                 ? 0m
                 : totalPoints > 0
-                    ? Math.Round(mapped.Sum(qNo => accuracyByQuestionNo[qNo] * pointByQuestionNo[qNo]) / totalPoints, 2, MidpointRounding.AwayFromZero)
+                    ? Math.Round(mapped.Sum(qNo => accuracyByQuestionNo[qNo] * Weight(qNo)) / totalPoints, 2, MidpointRounding.AwayFromZero)
                     : Math.Round(mapped.Average(qNo => accuracyByQuestionNo[qNo]), 2, MidpointRounding.AwayFromZero);
 
-            return new LearningOutcomeAnalysisDto(lo.Id, lo.Description, mapped, loRate);
+            return new LearningOutcomeAnalysisDto(lo.Id, lo.Description, mapped, loRate,
+                Math.Round(totalPoints, 2, MidpointRounding.AwayFromZero),
+                (lo.QuestionLinks ?? []).Where(l => mapped.Contains(l.QuestionNumber)).ToList());
         }).ToList();
 
         StudentExamDetailDto? selectedStudent = null;
@@ -2034,7 +2284,7 @@ public sealed class ScoringService(
         IReadOnlyList<OpticalRecord> opticals)
     {
         var opticalByStudentId = opticals
-            .Where(r => r.MatchedExamStudentId.HasValue && r.MatchType != MatchType.Unmatched)
+            .Where(OpticalMarks.IsScoringMatch)
             .GroupBy(r => r.MatchedExamStudentId!.Value)
             .ToDictionary(g => g.Key, g => g.First());
 
@@ -2080,7 +2330,8 @@ public sealed class ScoringService(
         r.MatchedExamStudentId,
         matched?.StudentNumber,
         matched?.FullName,
-        r.MatchType);
+        r.MatchType,
+        OpticalMarks.IsAnswerKeyRow(r));
 
     private static IReadOnlyList<int> DeserializeQuestionNumbers(string? json) =>
         string.IsNullOrWhiteSpace(json)

@@ -37,6 +37,24 @@ internal sealed class FakeBolognaClient : IBolognaClient
         return html.ToString();
     }
 
+    /// <summary>List page whose last column carries the coordinator ("Koordinatör Adı").</summary>
+    public static string ListWithCoordinators(params (int semester, string code, string name, string id, int ects, bool compulsory, string coordinator)[] rows)
+    {
+        var html = new System.Text.StringBuilder();
+        foreach (var group in rows.GroupBy(r => r.semester))
+        {
+            html.Append($"<table><thead><tr><th colspan=\"8\">D&#246;nem {group.Key}</th></tr></thead><tbody>");
+            foreach (var r in group)
+            {
+                html.Append($"<tr><td><b>{r.code}</b></td><td><a onclick=\"sDgetir('{r.id}')\">{r.name}</a></td>" +
+                            $"<td><b>{r.ects}</b></td><td><label>{(r.compulsory ? "Normal Ders (Zorunlu)" : "Seçmeli Ders")}</label></td>" +
+                            $"<td>{r.coordinator}</td></tr>");
+            }
+            html.Append("</tbody></table>");
+        }
+        return html.ToString();
+    }
+
     /// <summary>Detail page with the "Teorik Saati / Uygulama Saati" label, so the hours are parsed.</summary>
     public static string Detail(int theory, int practice, params string[] outcomes) =>
         "<table><tbody><tr><td>Teorik Saati / Uygulama Saati</td>" +

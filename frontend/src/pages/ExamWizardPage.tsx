@@ -34,7 +34,17 @@ import {
 } from '../api/client';
 import type { EvaluationType, ExamType, MatchType } from '../types';
 import { OutcomeMappingStep } from '../components/OutcomeMappingStep';
-import { buildMappingPayload, clampMappings, mergeMappingState, type MappingState } from '../lib/outcomeMapping';
+import { examExtrasApi, type ScoreChangeDto } from '../api/examExtrasApi';
+import {
+  buildMappingPayload,
+  clampMappings,
+  mergeMappingState,
+  toLinkState,
+  type LinkState,
+  type MappingState,
+} from '../lib/outcomeMapping';
+import { AiAnswerKeyImport } from '../components/ai/AiAnswerKeyImport';
+import type { ParsedQuestionDto } from '../api/ai';
 
 const EXAM_TYPE_LABELS: Record<ExamType, string> = {
   Midterm: 'Vize',
@@ -85,7 +95,7 @@ export const ExamWizardPage: React.FC = () => {
   const [allowMultipleCorrectOptions, setAllowMultipleCorrectOptions] = useState<boolean>(false);
   const [selectedOpticalRowId, setSelectedOpticalRowId] = useState<string>('');
   const [answersByBooklet, setAnswersByBooklet] = useState<
-    Record<string, Record<number, { options: string[]; pointValue: number }>>
+    Record<string, Record<number, { options: string[]; pointValue: number; cancelled?: boolean }>>
   >({ A: {} });
 
   // Step 3 states (Eşleşmeyenleri Seçip Eşleştirme)
@@ -97,9 +107,14 @@ export const ExamWizardPage: React.FC = () => {
   const [showBonusModal, setShowBonusModal] = useState<boolean>(false);
   const [bonusAmount, setBonusAmount] = useState<string>('5');
   const [manualAdjustments, setManualAdjustments] = useState<Record<number, number>>({});
+  // Score history panel: null = whole exam, otherwise one student
+  const [historyStudentId, setHistoryStudentId] = useState<number | null>(null);
 
   // Step 5 state: outcome id → question numbers (texts are read-only, from the offering's version)
   const [mappings, setMappings] = useState<MappingState>({});
+  const [links, setLinks] = useState<LinkState>({});
+  // Question texts from an AI-parsed question file; used as context for the outcome-mapping suggestion.
+  const [questionTexts, setQuestionTexts] = useState<Record<number, string>>({});
 
   const { data: exam, isLoading: examLoading } = useQuery({
     queryKey: ['exam', numericExamId],
@@ -135,6 +150,12 @@ export const ExamWizardPage: React.FC = () => {
   const { data: scoresData, refetch: refetchScores } = useQuery({
     queryKey: ['exam-scores', numericExamId],
     queryFn: () => examsApi.getScores(numericExamId),
+    enabled: Number.isFinite(numericExamId) && numericExamId > 0,
+  });
+
+  const { data: scoreChanges = [] } = useQuery<ScoreChangeDto[]>({
+    queryKey: ['exam-score-changes', numericExamId],
+    queryFn: () => examExtrasApi.getScoreChanges(numericExamId),
     enabled: Number.isFinite(numericExamId) && numericExamId > 0,
   });
 
@@ -263,7 +284,7 @@ export const ExamWizardPage: React.FC = () => {
     const defaultPoint = Number(
       ((answerKeyData.maxScore || 100) / Math.max(1, answerKeyData.questionCount || 25)).toFixed(2)
     );
-    const map: Record<string, Record<number, { options: string[]; pointValue: number }>> = {};
+    const map: Record<string, Record<number, { options: string[]; pointValue: number; cancelled?: boolean }>> = {};
     const booklets = Array.from({ length: answerKeyData.bookletCount || 1 }, (_, i) =>
       String.fromCharCode(65 + i)
     );
@@ -281,13 +302,17 @@ export const ExamWizardPage: React.FC = () => {
           ? qItem.correctOptions.split(',').map((s) => s.trim()).filter(Boolean)
           : ['A'],
         pointValue: qItem.pointValue,
+        cancelled: Boolean(qItem.isCancelled),
       };
     }
     setAnswersByBooklet(map);
   }, [answerKeyData]);
 
   useEffect(() => {
-    if (savedOutcomes) setMappings((prev) => mergeMappingState(prev, savedOutcomes));
+    if (savedOutcomes) {
+      setMappings((prev) => mergeMappingState(prev, savedOutcomes));
+      setLinks((prev) => ({ ...toLinkState(savedOutcomes), ...prev }));
+    }
   }, [savedOutcomes]);
 
   useEffect(() => {
@@ -306,6 +331,7 @@ export const ExamWizardPage: React.FC = () => {
     queryClient.invalidateQueries({ queryKey: ['exam-answer-key', numericExamId] });
     queryClient.invalidateQueries({ queryKey: ['exam-matching', numericExamId] });
     queryClient.invalidateQueries({ queryKey: ['exam-scores', numericExamId] });
+    queryClient.invalidateQueries({ queryKey: ['exam-score-changes', numericExamId] });
     queryClient.invalidateQueries({ queryKey: ['exam-outcomes', numericExamId] });
     queryClient.invalidateQueries({ queryKey: ['exam-analysis', numericExamId] });
     queryClient.invalidateQueries({ queryKey: ['offering-exams', numericOfferingId] });
@@ -356,6 +382,7 @@ export const ExamWizardPage: React.FC = () => {
               questionNumber: qNo,
               correctOptions: opts,
               pointValue: distributePointsDynamically ? dynamicPt : entry?.pointValue ?? dynamicPt,
+              isCancelled: Boolean(entry?.cancelled),
             };
           }),
         })),
@@ -401,6 +428,22 @@ export const ExamWizardPage: React.FC = () => {
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
 
+  const confirmMatchesMutation = useMutation({
+    mutationFn: (payload: { approveIds?: number[]; rejectIds?: number[]; approveAll?: boolean }) =>
+      examExtrasApi.confirmMatches(numericExamId, payload),
+    onSuccess: (_data, payload) => {
+      setErrorMsg(null);
+      setSuccessMsg(
+        payload.rejectIds?.length
+          ? 'Şüpheli eşleşme reddedildi; optik kayıt eşleşmeyenlere taşındı.'
+          : 'Şüpheli eşleşme onaylandı ve puanlamaya dahil edildi.'
+      );
+      refetchMatching();
+      invalidateAll();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
   const markAbsentMutation = useMutation({
     mutationFn: () => examsApi.markUnmatchedAbsent(numericExamId),
     onSuccess: () => {
@@ -438,9 +481,10 @@ export const ExamWizardPage: React.FC = () => {
 
   const bonusMutation = useMutation({
     mutationFn: () =>
-      examsApi.applyBonus(numericExamId, {
+      examExtrasApi.applyBonus(numericExamId, {
         bonusScore: Number(bonusAmount) || 0,
         additive: false,
+        reason: correctionReason.trim(),
       }),
     onSuccess: () => {
       setErrorMsg(null);
@@ -456,16 +500,37 @@ export const ExamWizardPage: React.FC = () => {
     mutationFn: ({ studentId, manualAdjustment }: { studentId: number; manualAdjustment: number }) =>
       examsApi.updateStudentScore(numericExamId, studentId, {
         manualAdjustment,
-        reason: isClosedTerm ? correctionReason.trim() : undefined,
+        reason: correctionReason.trim(),
       }),
     onSuccess: () => {
+      setErrorMsg(null);
       refetchScores();
+      invalidateAll();
     },
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
 
+  const revertScoreMutation = useMutation({
+    mutationFn: (studentId: number) =>
+      examExtrasApi.revertLastScoreChange(numericExamId, studentId, correctionReason.trim()),
+    onSuccess: () => {
+      setErrorMsg(null);
+      setSuccessMsg('Son not değişikliği geri alındı (geri alma da kayda geçti).');
+      refetchScores();
+      invalidateAll();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  /** Every score change needs a reason (yönerge §3); returns false and shows a message when missing. */
+  const requireReason = (): boolean => {
+    if (correctionReason.trim().length > 0) return true;
+    setErrorMsg('Not değişikliği için önce "Değişiklik gerekçesi" alanını doldurun.');
+    return false;
+  };
+
   const completeExamMutation = useMutation({
-    mutationFn: () => examsApi.completeExam(numericExamId, buildMappingPayload(savedOutcomes ?? [], mappings, questionCount), questionCount),
+    mutationFn: () => examsApi.completeExam(numericExamId, buildMappingPayload(savedOutcomes ?? [], mappings, questionCount, links), questionCount),
     onSuccess: async (completedExam) => {
       queryClient.setQueryData(['exam', numericExamId], completedExam);
       queryClient.setQueryData<typeof completedExam[]>(
@@ -505,6 +570,43 @@ export const ExamWizardPage: React.FC = () => {
     });
   };
 
+  const toggleQuestionCancelled = (qNo: number) => {
+    setAnswersByBooklet((prev) => {
+      const bookletMap = { ...(prev[activeBooklet] || {}) };
+      const current = bookletMap[qNo] || {
+        options: ['A'],
+        pointValue: Number((maxScore / Math.max(1, questionCount)).toFixed(2)),
+      };
+      bookletMap[qNo] = { ...current, cancelled: !current.cancelled };
+      return { ...prev, [activeBooklet]: bookletMap };
+    });
+  };
+
+  /** Writes a reviewed AI draft into the active booklet; unreadable questions keep their current value. */
+  const handleApplyAiDraft = (questions: ParsedQuestionDto[]) => {
+    const dynamicPt = Number((maxScore / Math.max(1, questionCount)).toFixed(2));
+    setAnswersByBooklet((prev) => {
+      const bookletMap = { ...(prev[activeBooklet] || {}) };
+      for (const q of questions) {
+        if (q.number < 1 || q.number > questionCount) continue;
+        const options = (q.answer ?? '')
+          .split(',')
+          .map((s) => s.trim().toUpperCase())
+          .filter((s) => OPTIONS.includes(s));
+        if (q.unreadable || options.length === 0) continue;
+        bookletMap[q.number] = {
+          ...bookletMap[q.number],
+          options: allowMultipleCorrectOptions ? options : [options[0]],
+          pointValue: q.points ?? bookletMap[q.number]?.pointValue ?? dynamicPt,
+        };
+      }
+      return { ...prev, [activeBooklet]: bookletMap };
+    });
+    setQuestionTexts(
+      Object.fromEntries(questions.filter((q) => q.text).map((q) => [q.number, q.text as string]))
+    );
+  };
+
   const handleSelectOpticalForAnswerKey = (opticalIdStr: string) => {
     setSelectedOpticalRowId(opticalIdStr);
     const rec = opticalPreview.find((r) => String(r.id) === opticalIdStr);
@@ -539,6 +641,12 @@ export const ExamWizardPage: React.FC = () => {
       setErrorMsg('Bu adıma geçmeden önce önceki adımları tamamlamalısınız.');
       return;
     }
+    if (!isOpenEnded && targetStep >= 4 && pendingMatches.length > 0) {
+      setErrorMsg(
+        `Onay bekleyen ${pendingMatches.length} şüpheli eşleşme var. Veri Eşleştirme adımında onaylayın veya reddedin.`
+      );
+      return;
+    }
     setActiveStep(targetStep);
   };
 
@@ -555,7 +663,13 @@ export const ExamWizardPage: React.FC = () => {
       case 'Fuzzy':
         return (
           <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-            Esnek Eşleşme (Fuzzy)
+            Esnek Eşleşme (Onaylı)
+          </span>
+        );
+      case 'FuzzyPending':
+        return (
+          <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-800 border border-orange-300">
+            Onay bekliyor
           </span>
         );
       case 'Manual':
@@ -576,8 +690,13 @@ export const ExamWizardPage: React.FC = () => {
   const allOpticalRecords = matchingData?.opticalRecords ?? [];
   const allClassStudents = matchingData?.students ?? [];
 
+  // Answer-key rows are never student rows: excluded from manual matching and unmatched counts.
+  const answerKeyRows = allOpticalRecords.filter((rec) => rec.isAnswerKeyRow);
   const unmatchedOpticals = allOpticalRecords.filter(
-    (rec) => !rec.matchedExamStudentId || rec.matchType === 'Unmatched'
+    (rec) => !rec.isAnswerKeyRow && (!rec.matchedExamStudentId || rec.matchType === 'Unmatched')
+  );
+  const pendingMatches = allOpticalRecords.filter(
+    (rec) => rec.matchType === 'FuzzyPending' && Boolean(rec.matchedExamStudentId)
   );
   const matchedOpticals = allOpticalRecords.filter(
     (rec) => Boolean(rec.matchedExamStudentId) && rec.matchType !== 'Unmatched'
@@ -783,13 +902,15 @@ export const ExamWizardPage: React.FC = () => {
             </div>
           </div>
 
-          {isClosedTerm && (
+          {(isClosedTerm || activeStep === 4) && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-900 space-y-2">
               <p className="font-semibold">
-                Dönem kapalı: not düzeltmeleri gerekçeyle birlikte denetim kaydına yazılır.
+                {isClosedTerm
+                  ? 'Dönem kapalı: not düzeltmeleri gerekçeyle birlikte denetim kaydına yazılır.'
+                  : 'Her not değişikliği (manuel düzeltme, bonus, toplu düzenleme, geri alma) eski/yeni değer, kullanıcı, tarih ve gerekçeyle kaydedilir.'}
               </p>
               <label className="block text-xs font-semibold" htmlFor="correction-reason">
-                Düzeltme gerekçesi (zorunlu)
+                Değişiklik gerekçesi (zorunlu)
               </label>
               <textarea
                 id="correction-reason"
@@ -975,6 +1096,12 @@ export const ExamWizardPage: React.FC = () => {
                             </tr>
                           </tbody>
                         </table>
+                        <p className="pt-1">
+                          <strong>Optik dosya işaretleri:</strong> boşluk = <strong>boş</strong> cevap; A–E = işaretlenen
+                          şık; <strong>*</strong> veya başka bir karakter = <strong>çift / geçersiz işaret</strong> (yanlış
+                          sayılır). Öğrenci numarası sıfırlardan oluşan ve adı boş satırlar <strong>cevap anahtarı
+                          satırı</strong> kabul edilir ve öğrenci eşleştirmesine katılmaz.
+                        </p>
                       </>
                     )}
                   </div>
@@ -1084,7 +1211,7 @@ export const ExamWizardPage: React.FC = () => {
                     onChange={(e) => setAllowMultipleCorrectOptions(e.target.checked)}
                     className="rounded border-gray-300 text-[#F5C518] focus:ring-[#F5C518]"
                   />
-                  Birden fazla şıkkı doğru kabul et (İptal / Hatalı soru)
+                  Birden fazla şıkkı doğru kabul et (ör. A,C — işaretlenen her doğru şık tam puan alır)
                 </label>
               </div>
 
@@ -1100,14 +1227,18 @@ export const ExamWizardPage: React.FC = () => {
                   className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs bg-white min-w-[260px]"
                 >
                   <option value="">-- Optik satırı seçin --</option>
-                  {opticalPreview.map((row) => (
-                    <option key={row.id} value={String(row.id)}>
-                      Satır {row.lineNumber}: {row.parsedStudentNumber || 'No Yok'} -{' '}
-                      {row.parsedName || 'İsimsiz'} ({row.bookletType})
-                    </option>
-                  ))}
+                  {[...opticalPreview]
+                    .sort((a, b) => Number(Boolean(b.isAnswerKeyRow)) - Number(Boolean(a.isAnswerKeyRow)))
+                    .map((row) => (
+                      <option key={row.id} value={String(row.id)}>
+                        {row.isAnswerKeyRow ? `Anahtar satırı (${row.bookletType}) · ` : ''}Satır {row.lineNumber}:{' '}
+                        {row.parsedStudentNumber || 'No Yok'} - {row.parsedName || 'İsimsiz'} ({row.bookletType})
+                      </option>
+                    ))}
                 </select>
               </div>
+
+              <AiAnswerKeyImport examId={numericExamId} onApply={handleApplyAiDraft} />
 
               {/* Kitapçık Sekmeleri */}
               {bookletCount > 1 && (
@@ -1140,6 +1271,7 @@ export const ExamWizardPage: React.FC = () => {
                   {Array.from({ length: questionCount }, (_, idx) => {
                     const qNo = idx + 1;
                     const selectedOpts = answersByBooklet[activeBooklet]?.[qNo]?.options ?? ['A'];
+                    const isCancelled = Boolean(answersByBooklet[activeBooklet]?.[qNo]?.cancelled);
                     const ptVal = distributePointsDynamically
                       ? Number((maxScore / Math.max(1, questionCount)).toFixed(2))
                       : answersByBooklet[activeBooklet]?.[qNo]?.pointValue ??
@@ -1147,11 +1279,26 @@ export const ExamWizardPage: React.FC = () => {
                     return (
                       <div
                         key={qNo}
-                        className="border border-gray-200 rounded-xl p-3 flex items-center justify-between bg-gray-50/40"
+                        className={`border rounded-xl p-3 flex items-center justify-between ${
+                          isCancelled ? 'border-red-200 bg-red-50/50' : 'border-gray-200 bg-gray-50/40'
+                        }`}
                       >
                         <div>
                           <span className="text-xs font-bold text-gray-900">Soru {qNo}</span>
                           <span className="block text-[11px] text-gray-500">{ptVal} Puan</span>
+                          <button
+                            type="button"
+                            aria-pressed={isCancelled}
+                            onClick={() => toggleQuestionCancelled(qNo)}
+                            className={`mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                              isCancelled
+                                ? 'bg-red-600 text-white border-red-600'
+                                : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-100'
+                            }`}
+                            title="İptal edilen soruda herkese tam puan verilir; soru madde analizine girmez."
+                          >
+                            {isCancelled ? 'İPTAL · herkese tam puan' : 'İptal et'}
+                          </button>
                         </div>
                         <div className="flex items-center gap-1">
                           {OPTIONS.map((opt) => {
@@ -1239,10 +1386,11 @@ export const ExamWizardPage: React.FC = () => {
                 </div>
                 <div className="bg-amber-50 border border-amber-100 rounded-xl p-3">
                   <span className="text-[11px] text-amber-700 font-semibold">
-                    Esnek (Fuzzy) Eşleşme
+                    Esnek Eşleşme (Onaylı / Bekleyen)
                   </span>
                   <p className="text-xl font-bold text-amber-900">
                     {matchingData?.fuzzyMatchCount ?? 0}
+                    <span className="text-sm font-semibold text-orange-700"> / {pendingMatches.length}</span>
                   </p>
                 </div>
                 <div className="bg-blue-50 border border-blue-100 rounded-xl p-3">
@@ -1271,6 +1419,82 @@ export const ExamWizardPage: React.FC = () => {
                   </p>
                 </div>
               </div>
+
+              {pendingMatches.length > 0 && (
+                <div className="rounded-2xl border-2 border-orange-300 bg-orange-50/60 p-5 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-gray-900">
+                        Şüpheli Eşleşmeler – Onay Bekliyor ({pendingMatches.length})
+                      </h3>
+                      <p className="text-xs text-gray-600 mt-1">
+                        Numarası veya adı tam tutmayan optik kayıtlar kullanıcı onayı olmadan birleştirilmez. Onaylanana
+                        kadar bu kayıtlar puanlamaya girmez; puan hesaplama ve sınavı tamamlama engellenir.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={confirmMatchesMutation.isPending}
+                      onClick={() => confirmMatchesMutation.mutate({ approveAll: true })}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-xs font-bold text-white shrink-0"
+                    >
+                      Tümünü onayla
+                    </button>
+                  </div>
+                  <div className="overflow-x-auto bg-white border border-orange-200 rounded-xl">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-orange-50 text-gray-600">
+                        <tr>
+                          <th className="px-3 py-2">Optik Satır</th>
+                          <th className="px-3 py-2">Optikte Okunan</th>
+                          <th className="px-3 py-2">Önerilen Öğrenci</th>
+                          <th className="px-3 py-2 text-right">İşlem</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-orange-100">
+                        {pendingMatches.map((rec) => (
+                          <tr key={rec.id}>
+                            <td className="px-3 py-2 text-gray-500">#{rec.lineNumber}</td>
+                            <td className="px-3 py-2">
+                              <span className="font-mono font-semibold">{rec.parsedStudentNumber || '-'}</span>{' '}
+                              <span className="text-gray-700">{rec.parsedName || '-'}</span>
+                            </td>
+                            <td className="px-3 py-2">
+                              <span className="font-mono font-semibold">{rec.matchedStudentNumber}</span>{' '}
+                              <span className="text-gray-700">{rec.matchedStudentName}</span>
+                            </td>
+                            <td className="px-3 py-2 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                disabled={confirmMatchesMutation.isPending}
+                                onClick={() => confirmMatchesMutation.mutate({ approveIds: [rec.id] })}
+                                className="px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold mr-1.5"
+                              >
+                                Onayla
+                              </button>
+                              <button
+                                type="button"
+                                disabled={confirmMatchesMutation.isPending}
+                                onClick={() => confirmMatchesMutation.mutate({ rejectIds: [rec.id] })}
+                                className="px-3 py-1 rounded-lg bg-red-50 border border-red-200 text-red-700 font-semibold"
+                              >
+                                Reddet
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {answerKeyRows.length > 0 && (
+                <p className="text-[11px] text-gray-500">
+                  {answerKeyRows.length} optik satır cevap anahtarı satırı olarak tanındı (öğrenci numarası sıfır, ad boş) ve
+                  eşleştirmeye dahil edilmedi.
+                </p>
+              )}
 
               {/* ÜSTTE EŞLEŞMEYENLER PANELİ (Optik Listesi vs Sınıf Listesi) */}
               <div className="rounded-2xl border-2 border-amber-200 bg-amber-50/30 p-5 space-y-4">
@@ -1555,13 +1779,21 @@ export const ExamWizardPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    calculateScoresMutation.mutate();
-                    setActiveStep(4);
+                  disabled={pendingMatches.length > 0 || calculateScoresMutation.isPending}
+                  title={pendingMatches.length > 0 ? 'Önce şüpheli eşleşmeleri onaylayın veya reddedin.' : undefined}
+                  onClick={async () => {
+                    try {
+                      await calculateScoresMutation.mutateAsync();
+                      setActiveStep(4);
+                    } catch {
+                      // error message is shown by the mutation
+                    }
                   }}
-                  className="bg-[#F5C518] hover:bg-[#E0B10F] text-gray-900 font-semibold px-6 py-2.5 rounded-xl text-sm"
+                  className="bg-[#F5C518] hover:bg-[#E0B10F] disabled:opacity-50 disabled:cursor-not-allowed text-gray-900 font-semibold px-6 py-2.5 rounded-xl text-sm"
                 >
-                  Puanları Hesapla ve Devam Et
+                  {pendingMatches.length > 0
+                    ? `Önce ${pendingMatches.length} şüpheli eşleşmeyi onaylayın`
+                    : 'Puanları Hesapla ve Devam Et'}
                 </button>
               </div>
             </div>
@@ -1644,6 +1876,7 @@ export const ExamWizardPage: React.FC = () => {
                       <th className="px-4 py-3">Ham Puan</th>
                       <th className="px-4 py-3">Eklemeler (Proje / Bonus / Manuel)</th>
                       <th className="px-4 py-3">Düzeltilmiş Puan</th>
+                      <th className="px-4 py-3">Geçmiş</th>
                       {showLiveLetterGrade && (
                         <th className="px-4 py-3">
                           Harf Notu ({exam?.examType === 'Makeup' ? 'Vize + Bütünleme' : 'Vize + Final'})
@@ -1724,12 +1957,17 @@ export const ExamWizardPage: React.FC = () => {
                                     const next = Number(e.target.value) || 0;
                                     setManualAdjustments((prev) => ({ ...prev, [st.id]: next }));
                                   }}
-                                  onBlur={() =>
+                                  onBlur={() => {
+                                    if (adjVal === (st.manualAdjustment ?? 0)) return;
+                                    if (!requireReason()) {
+                                      setManualAdjustments((prev) => ({ ...prev, [st.id]: st.manualAdjustment ?? 0 }));
+                                      return;
+                                    }
                                     updateSingleScoreMutation.mutate({
                                       studentId: st.id,
                                       manualAdjustment: adjVal,
-                                    })
-                                  }
+                                    });
+                                  }}
                                   className="w-16 px-2 py-1 rounded border border-gray-200 text-xs"
                                 />
                               </div>
@@ -1741,6 +1979,35 @@ export const ExamWizardPage: React.FC = () => {
                             ) : (
                               liveAdjustedScore
                             )}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            {(() => {
+                              const count = scoreChanges.filter((c) => c.examStudentId === st.id).length;
+                              return (
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setHistoryStudentId(st.id)}
+                                    className="px-2 py-1 rounded-lg border border-gray-200 text-[11px] font-semibold text-gray-700 hover:bg-gray-50"
+                                  >
+                                    Geçmiş ({count})
+                                  </button>
+                                  {count > 0 && (
+                                    <button
+                                      type="button"
+                                      disabled={revertScoreMutation.isPending}
+                                      onClick={() => {
+                                        if (requireReason()) revertScoreMutation.mutate(st.id);
+                                      }}
+                                      className="px-2 py-1 rounded-lg border border-red-200 bg-red-50 text-[11px] font-semibold text-red-700"
+                                      title="Bu öğrencinin son not değişikliğini geri al"
+                                    >
+                                      Geri al
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </td>
                           {showLiveLetterGrade && liveTermResult && (
                             <td className="px-4 py-3">
@@ -1783,6 +2050,74 @@ export const ExamWizardPage: React.FC = () => {
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Not değişiklik geçmişi */}
+              <div className="border border-gray-100 rounded-xl p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-gray-900">
+                    Not değişiklik geçmişi
+                    {historyStudentId !== null && (
+                      <span className="ml-2 text-xs font-semibold text-gray-500">
+                        Öğrenci {scoresData?.students.find((x) => x.id === historyStudentId)?.studentNumber}
+                      </span>
+                    )}
+                  </h3>
+                  {historyStudentId !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setHistoryStudentId(null)}
+                      className="text-xs font-semibold text-blue-700"
+                    >
+                      Tüm değişiklikleri göster
+                    </button>
+                  )}
+                </div>
+                {(() => {
+                  const rows = scoreChanges.filter(
+                    (c) => historyStudentId === null || c.examStudentId === historyStudentId
+                  );
+                  if (rows.length === 0) {
+                    return <p className="text-xs text-gray-400">Henüz not değişikliği yok.</p>;
+                  }
+                  return (
+                    <div className="overflow-x-auto max-h-64 overflow-y-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-gray-50 text-gray-600">
+                          <tr>
+                            <th className="px-3 py-2">Tarih</th>
+                            <th className="px-3 py-2">Kullanıcı</th>
+                            <th className="px-3 py-2">Öğrenci No</th>
+                            <th className="px-3 py-2">Alan</th>
+                            <th className="px-3 py-2">Eski → Yeni</th>
+                            <th className="px-3 py-2">Gerekçe</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {rows.map((c) => (
+                            <tr key={c.id} className={c.isRevert ? 'bg-red-50/40' : ''}>
+                              <td className="px-3 py-1.5 whitespace-nowrap">
+                                {new Date(c.changedAt).toLocaleString('tr-TR')}
+                              </td>
+                              <td className="px-3 py-1.5">{c.changedBy ?? '-'}</td>
+                              <td className="px-3 py-1.5 font-mono">{c.studentNumber}</td>
+                              <td className="px-3 py-1.5">
+                                {c.fieldLabel}
+                                {c.isRevert && (
+                                  <span className="ml-1 text-[10px] font-bold text-red-700">(geri alma)</span>
+                                )}
+                              </td>
+                              <td className="px-3 py-1.5 font-semibold whitespace-nowrap">
+                                {c.oldValue ?? '-'} → {c.newValue ?? '-'}
+                              </td>
+                              <td className="px-3 py-1.5 text-gray-700">{c.reason}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* İlerleme Butonunun Üstünde Canlı Sınav İstatistik Kartları */}
@@ -1942,6 +2277,10 @@ export const ExamWizardPage: React.FC = () => {
                 mappings={mappings}
                 questionCount={questionCount}
                 onChange={setMappings}
+                links={links}
+                onLinksChange={setLinks}
+                examId={numericExamId}
+                questionTexts={questionTexts}
               />
 
               <div className="flex justify-between pt-2">
@@ -1975,7 +2314,7 @@ export const ExamWizardPage: React.FC = () => {
             <h3 className="text-base font-bold text-gray-900">Toplu Bonus Puan Ekle</h3>
             <p className="text-xs text-gray-500">
               Girilen bonus puan tüm öğrencilere uygulanır (toplam puan maksimum {maxScore} ile
-              sınırlandırılır).
+              sınırlandırılır). Gerekçe: <strong>{correctionReason.trim() || '— (önce gerekçe alanını doldurun)'}</strong>
             </p>
             <input
               type="number"
@@ -1993,7 +2332,10 @@ export const ExamWizardPage: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => bonusMutation.mutate()}
+                onClick={() => {
+                  if (requireReason()) bonusMutation.mutate();
+                  else setShowBonusModal(false);
+                }}
                 className="px-4 py-2 rounded-xl bg-[#F5C518] text-xs font-semibold text-gray-900"
               >
                 Uygula

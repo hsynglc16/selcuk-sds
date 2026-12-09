@@ -32,7 +32,10 @@ public enum MatchType
     Exact,
     Fuzzy,
     Manual,
-    Unmatched
+    Unmatched,
+
+    /// <summary>Suspicious (fuzzy) proposal awaiting user approval; excluded from scoring until confirmed.</summary>
+    FuzzyPending
 }
 
 public enum OrgRole

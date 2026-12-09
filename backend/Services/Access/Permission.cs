@@ -18,5 +18,6 @@ public enum Permission
     ViewOffering,
     EditExam,
     CorrectScoreInClosedTerm,
-    UpgradeOfferingOutcomeSet
+    UpgradeOfferingOutcomeSet,
+    EditAssessmentPlan
 }

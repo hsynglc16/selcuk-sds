@@ -160,10 +160,10 @@ public class ComprehensiveSdsTests : IDisposable
         Assert.Equal(MatchType.Exact, opticals[0].MatchType);
 
         Assert.Equal(2, opticals[1].MatchedExamStudentId);
-        Assert.Equal(MatchType.Fuzzy, opticals[1].MatchType);
+        Assert.Equal(MatchType.FuzzyPending, opticals[1].MatchType);
 
         Assert.Equal(3, opticals[2].MatchedExamStudentId);
-        Assert.Equal(MatchType.Fuzzy, opticals[2].MatchType);
+        Assert.Equal(MatchType.FuzzyPending, opticals[2].MatchType);
 
         Assert.Null(opticals[3].MatchedExamStudentId);
         Assert.Equal(MatchType.Unmatched, opticals[3].MatchType);

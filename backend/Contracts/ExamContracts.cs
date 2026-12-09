@@ -87,7 +87,8 @@ public sealed record OpticalPreviewItemDto(
     int? MatchedExamStudentId,
     string? MatchedStudentNumber,
     string? MatchedStudentName,
-    MatchType MatchType);
+    MatchType MatchType,
+    bool IsAnswerKeyRow = false);
 
 // ==================== ADIM 2: CEVAP ANAHTARI ====================
 
@@ -134,9 +135,11 @@ public sealed class ExamQuestionInput
     [Range(0, 1000)]
     public decimal? PointValue { get; set; }
 
-    /// <summary>Örn. "A" veya "A,C".</summary>
-    [Required]
+    /// <summary>Örn. "A" veya "A,C". May be empty for a cancelled question.</summary>
     public string CorrectOptions { get; set; } = "A";
+
+    /// <summary>İptal soru: herkese tam puan verilir.</summary>
+    public bool IsCancelled { get; set; }
 }
 
 public sealed record ExamQuestionDto(
@@ -144,7 +147,8 @@ public sealed record ExamQuestionDto(
     string BookletType,
     int QuestionNumber,
     decimal PointValue,
-    string CorrectOptions);
+    string CorrectOptions,
+    bool IsCancelled = false);
 
 public sealed record AnswerKeyResponse(
     int ExamId,
@@ -169,7 +173,21 @@ public sealed record MatchingSummaryResponse(
     int UnmatchedOpticalCount,
     int UnmatchedStudentCount,
     IReadOnlyList<OpticalPreviewItemDto> OpticalRecords,
-    IReadOnlyList<ExamStudentDto> Students);
+    IReadOnlyList<ExamStudentDto> Students,
+    int PendingMatchCount = 0,
+    int AnswerKeyRowCount = 0);
+
+public sealed class ConfirmMatchesRequest
+{
+    /// <summary>Optical record ids whose pending proposal is approved. Ignored when ConfirmAll is true.</summary>
+    public List<int>? ApproveIds { get; set; }
+
+    /// <summary>Optical record ids whose pending proposal is rejected (record becomes unmatched).</summary>
+    public List<int>? RejectIds { get; set; }
+
+    /// <summary>Approve every pending proposal of the exam.</summary>
+    public bool ApproveAll { get; set; }
+}
 
 public sealed class ManualMatchRequest
 {
@@ -208,7 +226,32 @@ public sealed class BonusScoreRequest
 
     /// <summary>true ise mevcut bonusun üzerine ekler; false (varsayılan) ise bonus puanını bu değere ayarlar.</summary>
     public bool Additive { get; set; }
+
+    /// <summary>Zorunlu değişiklik gerekçesi.</summary>
+    [MaxLength(1000)]
+    public string? Reason { get; set; }
 }
+
+public sealed class RevertScoreChangeRequest
+{
+    /// <summary>Zorunlu geri alma gerekçesi.</summary>
+    [MaxLength(1000)]
+    public string? Reason { get; set; }
+}
+
+public sealed record ScoreChangeDto(
+    int Id,
+    int ExamStudentId,
+    string StudentNumber,
+    Guid ChangeGroupId,
+    string Field,
+    string FieldLabel,
+    decimal? OldValue,
+    decimal? NewValue,
+    string Reason,
+    string? ChangedBy,
+    DateTime ChangedAt,
+    bool IsRevert);
 
 public sealed class UpdateStudentScoreRequest
 {
@@ -220,7 +263,7 @@ public sealed class UpdateStudentScoreRequest
     /// <summary>Doğrudan nihai (düzeltilmiş) sınav puanı verilmişse [0, MaxScore] aralığında sınırlandırılır.</summary>
     public decimal? FinalExamScore { get; set; }
 
-    /// <summary>Kapalı dönemde zorunlu düzeltme gerekçesi.</summary>
+    /// <summary>Zorunlu not değişikliği gerekçesi (yönerge §3).</summary>
     [MaxLength(1000)]
     public string? Reason { get; set; }
 }
@@ -230,7 +273,7 @@ public sealed class BatchUpdateStudentScoresRequest
     [Required]
     public List<StudentScoreUpdateItem> Items { get; set; } = [];
 
-    /// <summary>Kapalı dönemde zorunlu düzeltme gerekçesi.</summary>
+    /// <summary>Zorunlu not değişikliği gerekçesi (yönerge §3).</summary>
     [MaxLength(1000)]
     public string? Reason { get; set; }
 }
@@ -276,17 +319,43 @@ public sealed class OutcomeMappingInput
 
     /// <summary>Bu çıktıyı ölçen soru numaraları (1..QuestionCount).</summary>
     public List<int> MappedQuestionNumbers { get; set; } = [];
+
+    /// <summary>
+    /// Optional relation and point share per mapped question. A question's shares over all outcomes may not exceed 100
+    /// (no double counting); questions without an entry split their points equally among their outcomes.
+    /// </summary>
+    public List<QuestionLinkInput>? QuestionLinks { get; set; }
 }
+
+public sealed class QuestionLinkInput
+{
+    [Range(1, 200)]
+    public int QuestionNumber { get; set; }
+
+    public OutcomeRelation Relation { get; set; } = OutcomeRelation.Primary;
+
+    /// <summary>Share of the question's points assigned to this outcome, 0–100.</summary>
+    [Range(0, 100)]
+    public decimal Share { get; set; }
+}
+
+/// <summary>Effective link of one question to one outcome (share already resolved, 0–100).</summary>
+public sealed record QuestionLinkDto(int QuestionNumber, OutcomeRelation Relation, decimal Share, bool IsDefaultShare);
 
 public sealed record LearningOutcomeDto(
     int Id,
     string Code,
     int OrderNo,
     string Description,
-    IReadOnlyList<int> MappedQuestionNumbers);
+    IReadOnlyList<int> MappedQuestionNumbers,
+    IReadOnlyList<QuestionLinkDto>? QuestionLinks = null);
 
 /// <summary>Analysis input: an outcome of the pinned set with this exam's mapping.</summary>
-public sealed record OutcomeWithMapping(int Id, string Description, IReadOnlyList<int> MappedQuestionNumbers);
+public sealed record OutcomeWithMapping(
+    int Id,
+    string Description,
+    IReadOnlyList<int> MappedQuestionNumbers,
+    IReadOnlyList<QuestionLinkDto>? QuestionLinks = null);
 
 // ==================== SINAV ANALİZ RAPORU ====================
 
@@ -311,13 +380,18 @@ public sealed record QuestionAnalysisDto(
     int IncorrectCount,
     int EmptyCount,
     decimal AccuracyRate,
-    IReadOnlyList<OptionDistributionDto> OptionDistribution);
+    IReadOnlyList<OptionDistributionDto> OptionDistribution,
+    int MultiMarkCount = 0,
+    bool IsCancelled = false);
 
 public sealed record LearningOutcomeAnalysisDto(
     int Id,
     string Description,
     IReadOnlyList<int> MappedQuestionNumbers,
-    decimal SuccessRate);
+    decimal SuccessRate,
+    /// <summary>Points this outcome measures (question points × share); "how the success was computed".</summary>
+    decimal MeasuredPoints = 0,
+    IReadOnlyList<QuestionLinkDto>? QuestionLinks = null);
 
 public sealed record StudentQuestionAnswerDto(
     int QuestionNumber,
@@ -326,7 +400,9 @@ public sealed record StudentQuestionAnswerDto(
     bool IsCorrect,
     bool IsEmpty,
     decimal EarnedPoints,
-    decimal MaxPoints);
+    decimal MaxPoints,
+    bool IsMultiMark = false,
+    bool IsCancelled = false);
 
 public sealed record StudentExamDetailDto(
     int StudentId,
@@ -342,7 +418,8 @@ public sealed record StudentExamDetailDto(
     decimal BonusScore,
     decimal ManualAdjustment,
     decimal FinalExamScore,
-    IReadOnlyList<StudentQuestionAnswerDto> Answers);
+    IReadOnlyList<StudentQuestionAnswerDto> Answers,
+    int MultiMarkCount = 0);
 
 public sealed record ExamAnalysisResponse(
     int ExamId,

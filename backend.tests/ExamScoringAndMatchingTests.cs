@@ -138,8 +138,15 @@ public class ExamScoringAndMatchingTests : IDisposable
         var matchSummary = await _matchingService.RunAutomaticMatchAsync(exam.Id);
         Assert.True(matchSummary.IsSuccess);
         Assert.Equal(1, matchSummary.Value!.ExactMatchCount);
-        Assert.Equal(2, matchSummary.Value.FuzzyMatchCount);
+        Assert.Equal(0, matchSummary.Value.FuzzyMatchCount);
+        Assert.Equal(2, matchSummary.Value.PendingMatchCount); // suspicious matches await approval
         Assert.Equal(1, matchSummary.Value.UnmatchedOpticalCount);
+
+        var confirm = await _matchingService.ConfirmMatchesAsync(exam.Id, new ConfirmMatchesRequest { ApproveAll = true });
+        Assert.True(confirm.IsSuccess);
+        Assert.Equal(2, confirm.Value!.FuzzyMatchCount);
+        Assert.Equal(0, confirm.Value.PendingMatchCount);
+        matchSummary = confirm;
 
         // Manuel eşleştirme: 4. optik kaydı Elif Demir ile eşleştir
         var unmatchedOptical = matchSummary.Value.OpticalRecords.Single(r => r.MatchType == MatchType.Unmatched);
@@ -171,7 +178,7 @@ public class ExamScoringAndMatchingTests : IDisposable
         Assert.Equal(70m, projectResult.Value!.Students.Single(s => s.StudentNumber == "202100009").FinalExamScore);
 
         // Bonus puanı ekle (+5 tüm sınıfa; 100 olanlar MaxScore=100'de sınırlanmalı)
-        var bonusResult = await _scoringService.ApplyBonusAsync(exam.Id, new BonusScoreRequest { BonusScore = 5m });
+        var bonusResult = await _scoringService.ApplyBonusAsync(exam.Id, new BonusScoreRequest { BonusScore = 5m, Reason = "Sınıf geneli telafi" });
         Assert.True(bonusResult.IsSuccess);
         scoresByNo = bonusResult.Value!.Students.ToDictionary(s => s.StudentNumber);
         Assert.Equal(100m, scoresByNo["202100001"].FinalExamScore); // 100 + 5 -> 100 (clamped)
@@ -182,7 +189,8 @@ public class ExamScoringAndMatchingTests : IDisposable
         // Bireysel FinalExamScore güncelleme (Elif Demir -> 45)
         var updateSingle = await _scoringService.UpdateStudentScoreAsync(exam.Id, elifStudent.Id, new UpdateStudentScoreRequest
         {
-            FinalExamScore = 45m
+            FinalExamScore = 45m,
+            Reason = "Kâğıt itirazı sonrası düzeltme"
         });
         Assert.True(updateSingle.IsSuccess);
         Assert.Equal(45m, updateSingle.Value!.FinalExamScore);

@@ -108,4 +108,25 @@ public class ScopeAuthorizationFilterTests
         Assert.Equal(409, FilterHarness.StatusOf(closed));
         Assert.Equal("TERM_LOCKED", FilterHarness.CodeOf(closed));
     }
+
+    [Theory]
+    [InlineData("AddAssistant")]
+    [InlineData("RemoveAssistant")]
+    [InlineData("AddResponsible")]
+    [InlineData("RemoveResponsible")]
+    public async Task Department_head_manages_the_whole_team_but_assistant_assigns_nobody(string action)
+    {
+        var method = Find("OfferingsController", action);
+        var headOnly = new AccessProfile(1, false, new HashSet<int> { Dept }, new Dictionary<int, StaffRole>());
+        Assert.Null(await FilterHarness.RunAsync(new StubAccess(headOnly, new OfferingContext(Off, Dept, TermStatus.Active)), method, 1));
+        Assert.Null(await FilterHarness.RunAsync(new StubAccess(headOnly, new OfferingContext(Off, Dept, TermStatus.Draft)), method, 1));
+
+        var assistant = new AccessProfile(1, false, new HashSet<int>(), new Dictionary<int, StaffRole> { [Off] = StaffRole.Assistant });
+        var denied = await FilterHarness.RunAsync(new StubAccess(assistant, new OfferingContext(Off, Dept, TermStatus.Active)), method, 1);
+        Assert.Equal(403, FilterHarness.StatusOf(denied));
+
+        var closed = await FilterHarness.RunAsync(new StubAccess(headOnly, new OfferingContext(Off, Dept, TermStatus.Closed)), method, 1);
+        Assert.Equal(409, FilterHarness.StatusOf(closed));
+        Assert.Equal("TERM_LOCKED", FilterHarness.CodeOf(closed));
+    }
 }

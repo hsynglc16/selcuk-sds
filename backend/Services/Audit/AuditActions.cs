@@ -20,8 +20,14 @@ public static class AuditActions
     public const string CatalogCourseUpdated = "CatalogCourseUpdated";
     public const string OfferingCreated = "OfferingCreated";
     public const string ScoreCorrectedInClosedTerm = "ScoreCorrectedInClosedTerm";
+    public const string ScoreChanged = "ScoreChanged";
+    public const string ScoreChangeReverted = "ScoreChangeReverted";
     public const string BolognaImportApplied = "BolognaImportApplied";
     public const string OutcomeSetCreated = "OutcomeSetCreated";
     public const string OfferingOutcomeSetUpgraded = "OfferingOutcomeSetUpgraded";
     public const string CatalogCourseDeactivated = "CatalogCourseDeactivated";
+    public const string ImprovementSuggestionReviewed = "ImprovementSuggestionReviewed";
+    public const string AssessmentPlanChanged = "AssessmentPlanChanged";
+    public const string ComponentScoresUpdated = "ComponentScoresUpdated";
+    public const string ImprovementActionSaved = "ImprovementActionSaved";
 }

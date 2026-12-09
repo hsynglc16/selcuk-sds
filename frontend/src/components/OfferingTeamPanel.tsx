@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { UserPlus, UserMinus, Users, AlertCircle } from 'lucide-react';
+import { UserPlus, UserMinus, Users, AlertCircle, Repeat } from 'lucide-react';
 import { extractErrorMessage, offeringsApi, usersApi } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { STAFF_ROLE_LABELS, type OfferingCapabilities } from '../lib/access';
@@ -45,6 +45,19 @@ export const OfferingTeamPanel: React.FC<OfferingTeamPanelProps> = ({ offering, 
         : offeringsApi.addAssistant(offering.id, userId),
     onSuccess: onTeamChanged,
     onError: (err) => setError(extractErrorMessage(err, 'Atama yapılamadı.')),
+  });
+
+  // Replace = add the new responsible first, then revoke the old one (the last responsible cannot be removed).
+  const replaceMutation = useMutation({
+    mutationFn: async ({ oldStaffId, userId }: { oldStaffId: number; userId: number }) => {
+      await offeringsApi.addResponsible(offering.id, userId);
+      return offeringsApi.removeResponsible(offering.id, oldStaffId);
+    },
+    onSuccess: onTeamChanged,
+    onError: async (err) => {
+      setError(extractErrorMessage(err, 'Sorumlu değiştirilemedi.'));
+      await queryClient.invalidateQueries({ queryKey: ['offerings'] });
+    },
   });
 
   const removeMutation = useMutation({
@@ -113,6 +126,15 @@ export const OfferingTeamPanel: React.FC<OfferingTeamPanelProps> = ({ offering, 
               </ul>
             )}
 
+            {section.role === 'Responsible' && canManage.Responsible && members.length > 0 && (
+              <ReplaceResponsibleForm
+                responsibles={members}
+                candidates={directory.filter((d) => !offering.staff.some((s) => s.userId === d.id))}
+                pending={replaceMutation.isPending}
+                onReplace={(oldStaffId, userId) => replaceMutation.mutate({ oldStaffId, userId })}
+              />
+            )}
+
             {canManage[section.role] && (
               <AddStaffForm
                 role={section.role}
@@ -127,10 +149,77 @@ export const OfferingTeamPanel: React.FC<OfferingTeamPanelProps> = ({ offering, 
 
       {!needsDirectory && (
         <p className="text-xs text-gray-500">
-          Yardımcı öğretim elemanlarını dersin sorumlusu, sorumluları ise bölüm başkanı atar.
+          Ders ekibini bölüm başkanı düzenler; dersin sorumlusu da yardımcı öğretim elemanı atayabilir.
         </p>
       )}
     </div>
+  );
+};
+
+const ReplaceResponsibleForm: React.FC<{
+  responsibles: StaffMemberDto[];
+  candidates: { id: number; fullName: string; title?: string | null }[];
+  pending: boolean;
+  onReplace: (oldStaffId: number, userId: number) => void;
+}> = ({ responsibles, candidates, pending, onReplace }) => {
+  const [oldStaffId, setOldStaffId] = useState<number | ''>('');
+  const [userId, setUserId] = useState<number | ''>('');
+  const effectiveOld: number | '' = oldStaffId === '' ? (responsibles.length > 0 ? responsibles[0].id : '') : oldStaffId;
+
+  return (
+    <form
+      className="mt-4 flex flex-wrap items-end gap-2 rounded-xl bg-gray-50 p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (effectiveOld !== '' && userId !== '') {
+          onReplace(effectiveOld, userId);
+          setUserId('');
+          setOldStaffId('');
+        }
+      }}
+    >
+      {responsibles.length > 1 && (
+        <select
+          aria-label="Değiştirilecek sorumlu"
+          value={effectiveOld}
+          onChange={(e) => setOldStaffId(Number(e.target.value))}
+          className="rounded-lg border border-gray-200 px-3 py-2 text-xs"
+        >
+          {responsibles.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.fullName}
+            </option>
+          ))}
+        </select>
+      )}
+      <div className="flex-1 min-w-[180px]">
+        <label className="block text-[11px] font-semibold text-gray-700 mb-1" htmlFor="replace-responsible">
+          Sorumluyu değiştir{responsibles.length === 1 ? ` (${responsibles[0].fullName} yerine)` : ''}
+        </label>
+        <select
+          id="replace-responsible"
+          value={userId}
+          onChange={(e) => setUserId(e.target.value === '' ? '' : Number(e.target.value))}
+          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#F5C518]"
+        >
+          <option value="">Yeni sorumlu seçin</option>
+          {candidates.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.title ? `${c.title} ` : ''}
+              {c.fullName}
+            </option>
+          ))}
+        </select>
+      </div>
+      <button
+        type="submit"
+        disabled={userId === '' || pending}
+        className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-900 hover:bg-gray-100 disabled:opacity-50"
+      >
+        <Repeat className="w-3.5 h-3.5" />
+        Değiştir
+      </button>
+    </form>
   );
 };
 

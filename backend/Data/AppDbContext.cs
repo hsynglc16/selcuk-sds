@@ -17,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<LearningOutcome> LearningOutcomes => Set<LearningOutcome>();
     public DbSet<LearningOutcomeSet> LearningOutcomeSets => Set<LearningOutcomeSet>();
     public DbSet<ExamOutcomeMapping> ExamOutcomeMappings => Set<ExamOutcomeMapping>();
+    public DbSet<ScoreChange> ScoreChanges => Set<ScoreChange>();
     public DbSet<BolognaImportBatch> BolognaImportBatches => Set<BolognaImportBatch>();
     public DbSet<BolognaImportItem> BolognaImportItems => Set<BolognaImportItem>();
     public DbSet<Faculty> Faculties => Set<Faculty>();
@@ -26,6 +27,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CourseOffering> CourseOfferings => Set<CourseOffering>();
     public DbSet<OfferingStaff> OfferingStaff => Set<OfferingStaff>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<AiInvocation> AiInvocations => Set<AiInvocation>();
+    public DbSet<ImprovementSuggestion> ImprovementSuggestions => Set<ImprovementSuggestion>();
+    public DbSet<AssessmentPlan> AssessmentPlans => Set<AssessmentPlan>();
+    public DbSet<AssessmentComponent> AssessmentComponents => Set<AssessmentComponent>();
+    public DbSet<ComponentScore> ComponentScores => Set<ComponentScore>();
+    public DbSet<ImprovementAction> ImprovementActions => Set<ImprovementAction>();
+    public DbSet<QuestionBankItem> QuestionBankItems => Set<QuestionBankItem>();
+    public DbSet<QuestionBankUsage> QuestionBankUsages => Set<QuestionBankUsage>();
+    public DbSet<ErrorLog> ErrorLogs => Set<ErrorLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

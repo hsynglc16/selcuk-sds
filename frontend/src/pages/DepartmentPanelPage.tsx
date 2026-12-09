@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Users,
@@ -12,6 +12,8 @@ import {
   ChevronDown,
   ChevronUp,
   RefreshCw,
+  CalendarCheck,
+  FileText,
 } from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
 import { TemporaryPasswordModal, type TemporaryPasswordInfo } from '../components/TemporaryPasswordModal';
@@ -44,8 +46,9 @@ import {
 } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { OutcomeSetHistory } from '../components/bologna/OutcomeSetHistory';
+import { OfferingTeamPanel } from '../components/OfferingTeamPanel';
 import { COURSE_TYPE_LABELS, outcomeVersionLabel } from '../lib/bologna';
-import { TERM_STATUS_LABELS, pickDefaultTerm } from '../lib/access';
+import { TERM_STATUS_LABELS, getOfferingCapabilities, pickDefaultTerm } from '../lib/access';
 import type {
   CatalogCourseDto,
   DepartmentRefDto,
@@ -76,6 +79,39 @@ function useScopeDepartments(): DepartmentRefDto[] {
     ? all.map((d) => ({ id: d.id, code: d.code, name: d.name }))
     : profile?.headOfDepartments ?? [];
 }
+
+/** Term picker + link to the printable department report (PDF via print, Word, Excel). */
+const DepartmentReportLink: React.FC<{ departmentId: number }> = ({ departmentId }) => {
+  const { data: terms = [] } = useQuery({ queryKey: ['terms'], queryFn: () => termsApi.list() });
+  const [termId, setTermId] = useState<number | ''>('');
+  const selected = termId === '' ? pickDefaultTerm(terms)?.id : termId;
+  if (terms.length === 0) return null;
+  return (
+    <div className="mb-5 flex flex-wrap items-center gap-3">
+      <label htmlFor="dept-report-term" className="text-xs font-semibold text-gray-700">
+        Bölüm raporu dönemi:
+      </label>
+      <select
+        id="dept-report-term"
+        value={selected ?? ''}
+        onChange={(e) => setTermId(Number(e.target.value))}
+        className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#F5C518]"
+      >
+        {terms.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.label}
+          </option>
+        ))}
+      </select>
+      {selected && (
+        <Link to={`/reports/department/${departmentId}?termId=${selected}`} className={secondaryButtonClass}>
+          <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+          Bölüm raporu (PDF / Word / Excel)
+        </Link>
+      )}
+    </div>
+  );
+};
 
 export const DepartmentPanelPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<DepartmentTab>('users');
@@ -118,6 +154,8 @@ export const DepartmentPanelPage: React.FC = () => {
             </select>
           </div>
         )}
+
+        {departmentId !== 'ALL' && <DepartmentReportLink departmentId={departmentId} />}
 
         {activeTab === 'users' && (
           <UsersSection departments={departments} departmentId={departmentId} onTemporaryPassword={setTempPassword} />
@@ -682,6 +720,14 @@ export const CatalogSection: React.FC<SectionProps & { departments: DepartmentRe
           <div className="flex gap-2">
             <button
               type="button"
+              className={primaryButtonClass}
+              onClick={() => navigate(`/department/bologna-term-setup${selectedDept ? `?departmentId=${selectedDept}` : ''}`)}
+            >
+              <CalendarCheck className="w-4 h-4" />
+              Dönemi Bologna'dan Başlat
+            </button>
+            <button
+              type="button"
               className={secondaryButtonClass}
               disabled={startDisabledReason !== undefined}
               title={startDisabledReason}
@@ -913,6 +959,9 @@ const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[
   const [termId, setTermId] = useState<number | null>(null);
   const [courseId, setCourseId] = useState<number | ''>('');
   const [responsibleFor, setResponsibleFor] = useState<Record<number, number | ''>>({});
+  // Only the id is kept so the panel always renders the live offering from the list query.
+  const [teamOfferingId, setTeamOfferingId] = useState<number | null>(null);
+  const { profile } = useAuth();
 
   const { data: terms = [] } = useQuery({ queryKey: ['terms'], queryFn: () => termsApi.list() });
   const writableTerms = terms.filter((t) => t.status === 'Draft' || t.status === 'Active');
@@ -936,6 +985,7 @@ const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[
   const visible = offerings.filter(
     (o) => scopeIds.has(o.departmentId) && (departmentId === 'ALL' || o.departmentId === departmentId)
   );
+  const teamOffering = teamOfferingId === null ? undefined : offerings.find((o) => o.id === teamOfferingId);
 
   const { data: catalog = [] } = useQuery({
     queryKey: ['catalog-courses', departmentId],
@@ -976,7 +1026,19 @@ const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[
     <div>
       <SectionHeader
         title="Ders Açılışları"
-        description="Katalogdaki bir dersi döneme açın ve sorumlu öğretim elemanı atayın. Yardımcıları dersin sorumlusu atar."
+        description="Katalogdaki bir dersi döneme açın ve ders ekibini düzenleyin (sorumlu ve yardımcı öğretim elemanları)."
+        actions={
+          <button
+            type="button"
+            className={primaryButtonClass}
+            onClick={() =>
+              navigate(`/department/bologna-term-setup${departmentId !== 'ALL' ? `?departmentId=${departmentId}` : ''}`)
+            }
+          >
+            <CalendarCheck className="w-4 h-4" />
+            Dönemi Bologna'dan Başlat
+          </button>
+        }
       />
       <Alert kind="error" message={error} onClose={() => setError(null)} />
       <Alert kind="success" message={success} onClose={() => setSuccess(null)} />
@@ -1121,9 +1183,17 @@ const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[
                   </td>
                   <td className={tdClass}>{o.examCount}</td>
                   <td className={tdClass}>
-                    <button type="button" onClick={() => navigate(`/offerings/${o.id}`)} className={secondaryButtonClass}>
-                      Görüntüle
-                    </button>
+                    <div className="flex flex-wrap gap-1.5">
+                      {termWritable && (
+                        <button type="button" onClick={() => setTeamOfferingId(o.id)} className={secondaryButtonClass}>
+                          <Users className="w-4 h-4" />
+                          Ekibi düzenle
+                        </button>
+                      )}
+                      <button type="button" onClick={() => navigate(`/offerings/${o.id}`)} className={secondaryButtonClass}>
+                        Görüntüle
+                      </button>
+                    </div>
                   </td>
                 </tr>
               );
@@ -1131,6 +1201,12 @@ const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[
           </tbody>
         </table>
       </Card>
+
+      {teamOffering && (
+        <Modal title={`${teamOffering.courseCode} — Ders Ekibi`} onClose={() => setTeamOfferingId(null)}>
+          <OfferingTeamPanel offering={teamOffering} capabilities={getOfferingCapabilities(profile, teamOffering)} />
+        </Modal>
+      )}
     </div>
   );
 };

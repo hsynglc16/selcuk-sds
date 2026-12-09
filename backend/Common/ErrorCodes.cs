@@ -17,4 +17,7 @@ public static class ErrorCodes
     public const string ImportAlreadyApplied = "IMPORT_ALREADY_APPLIED";
     public const string ImportDetailsPending = "IMPORT_DETAILS_PENDING";
     public const string NoNewerOutcomeSet = "NO_NEWER_OUTCOME_SET";
+    public const string AiNotConfigured = "AI_NOT_CONFIGURED";
+    public const string AiUpstreamFailed = "AI_UPSTREAM_FAILED";
+    public const string AiInvalidResponse = "AI_INVALID_RESPONSE";
 }

@@ -12,7 +12,7 @@ export type ExamType = 'Midterm' | 'Final' | 'Makeup';
 
 export type EvaluationType = 'MultipleChoice' | 'OpenEnded';
 
-export type MatchType = 'Exact' | 'Fuzzy' | 'Manual' | 'Unmatched';
+export type MatchType = 'Exact' | 'Fuzzy' | 'Manual' | 'Unmatched' | 'FuzzyPending';
 
 export interface UserInfoDto {
   id: number;
@@ -81,6 +81,7 @@ export interface OpticalPreviewItemDto {
   matchedStudentNumber?: string | null;
   matchedStudentName?: string | null;
   matchType: MatchType;
+  isAnswerKeyRow?: boolean;
 }
 
 export interface UploadFilesResponse {
@@ -98,6 +99,7 @@ export interface ExamQuestionDto {
   questionNumber: number;
   pointValue: number;
   correctOptions: string;
+  isCancelled?: boolean;
 }
 
 export interface AnswerKeyResponse {
@@ -123,6 +125,8 @@ export interface MatchingSummaryResponse {
   unmatchedStudentCount: number;
   opticalRecords: OpticalPreviewItemDto[];
   students: ExamStudentDto[];
+  pendingMatchCount?: number;
+  answerKeyRowCount?: number;
 }
 
 export interface ScoresOverviewResponse {
@@ -140,6 +144,15 @@ export interface LearningOutcomeDto {
   orderNo: number;
   description: string;
   mappedQuestionNumbers: number[];
+  questionLinks?: QuestionLinkDto[] | null;
+}
+
+/** Effective question→outcome link: relation and share (%) of the question's points. */
+export interface QuestionLinkDto {
+  questionNumber: number;
+  relation: 'Primary' | 'Secondary';
+  share: number;
+  isDefaultShare: boolean;
 }
 
 export interface HistogramBucketDto {
@@ -166,6 +179,8 @@ export interface QuestionAnalysisDto {
   emptyCount: number;
   accuracyRate: number;
   optionDistribution: OptionDistributionDto[];
+  multiMarkCount?: number;
+  isCancelled?: boolean;
 }
 
 export interface LearningOutcomeAnalysisDto {
@@ -173,6 +188,9 @@ export interface LearningOutcomeAnalysisDto {
   description: string;
   mappedQuestionNumbers: number[];
   successRate: number;
+  /** Points this outcome measures (question points × share). */
+  measuredPoints?: number;
+  questionLinks?: QuestionLinkDto[] | null;
 }
 
 export interface StudentQuestionAnswerDto {
@@ -183,6 +201,8 @@ export interface StudentQuestionAnswerDto {
   isEmpty: boolean;
   earnedPoints: number;
   maxPoints: number;
+  isMultiMark?: boolean;
+  isCancelled?: boolean;
 }
 
 export interface StudentExamDetailDto {
@@ -200,6 +220,7 @@ export interface StudentExamDetailDto {
   manualAdjustment: number;
   finalExamScore: number;
   answers: StudentQuestionAnswerDto[];
+  multiMarkCount?: number;
 }
 
 export interface ExamAnalysisResponse {
@@ -646,4 +667,44 @@ export interface OfferingOutcomeSetDto {
   outcomeSetId?: number | null;
   versionNo?: number | null;
   latestVersionNo?: number | null;
+}
+
+// ==================== BOLOGNA TERM SETUP ====================
+
+export interface TermSetupCourseDto {
+  bolognaCourseId: string;
+  code: string;
+  name: string;
+  semester?: number | null;
+  classYear?: number | null;
+  ects?: number | null;
+  courseType?: CourseType | null;
+  coordinatorRawName?: string | null;
+  instructorName?: string | null;
+  matchedUserId?: number | null;
+  matchedUserFullName?: string | null;
+  existsInCatalog: boolean;
+  alreadyOffered: boolean;
+}
+
+export interface TermSetupPreviewDto {
+  term: { id: number; academicYear: string; season: TermSeason; status: TermStatus; label: string };
+  courses: TermSetupCourseDto[];
+}
+
+export type TermSetupStatus = 'Created' | 'AlreadyOffered' | 'Failed';
+
+export interface TermSetupResultItemDto {
+  bolognaCourseId: string;
+  code?: string | null;
+  status: TermSetupStatus;
+  offeringId?: number | null;
+  responsibleFullName?: string | null;
+  userCreated: boolean;
+  error?: string | null;
+  warning?: string | null;
+}
+
+export interface TermSetupResultDto {
+  results: TermSetupResultItemDto[];
 }

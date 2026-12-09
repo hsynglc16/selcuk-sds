@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ChevronRight, KeyRound, LogOut, LayoutDashboard, Landmark, Building2, ScrollText } from 'lucide-react';
+import { ChevronRight, KeyRound, LogOut, LayoutDashboard, Landmark, Building2, ScrollText, ArrowLeftRight } from 'lucide-react';
 import { SelcukLogo } from './SelcukLogo';
 import { useAuth } from '../context/AuthContext';
-import { buildNavItems, type NavItem } from '../lib/access';
+import { buildNavItems, hasManagementAccess, landingPath, type NavItem } from '../lib/access';
 import type { BreadcrumbItem, MeProfileDto } from '../types';
 
 const NAV_ICONS: Record<NavItem['key'], React.ReactNode> = {
@@ -64,10 +64,20 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, breadcrumbs }) =
 
   const homePath = '/dashboard';
 
+  // One person can be Dekanlık / department head and an instructor at the same time:
+  // management users land on their panel and switch to their own courses from here.
+  const isManagement = !user?.mustChangePassword && hasManagementAccess(profile);
+  const onManagementPage = ['/faculty', '/department', '/audit-logs'].some((p) =>
+    location.pathname.startsWith(p),
+  );
+  const switchTarget = onManagementPage
+    ? { to: '/dashboard', label: 'Öğretim Elemanı Görünümü' }
+    : { to: landingPath(profile), label: 'Yönetim Paneline Dön' };
+
   return (
     <div className="min-h-screen bg-[#F8F9FA] text-gray-900 flex flex-col">
       {/* ÜST BAR (NAVBAR) */}
-      <header className="bg-white border-b border-gray-200 py-3.5 sticky top-0 z-30">
+      <header className="bg-white border-b border-gray-200 py-3.5 sticky top-0 z-30 print:hidden">
         <div className="max-w-[1600px] w-full px-4 sm:px-6 lg:px-8 mx-auto flex items-center justify-between gap-4">
           {/* Sol: Selçuk Üniversitesi Logosu + Başlık */}
           <Link to={homePath} className="flex items-center gap-3.5 group">
@@ -82,6 +92,15 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, breadcrumbs }) =
 
           {/* Sağ: Admin Yönetimi Butonu + Kullanıcı Açılır Menüsü */}
           <div className="flex items-center gap-4">
+            {isManagement && (
+              <Link
+                to={switchTarget.to}
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold bg-[#F5C518] text-gray-900 hover:bg-[#E0B10F] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900"
+              >
+                <ArrowLeftRight className="w-4 h-4" aria-hidden="true" />
+                <span>{switchTarget.label}</span>
+              </Link>
+            )}
             {navItems.length > 1 && (
               <nav aria-label="Ana menü" className="hidden md:flex items-center gap-1.5">
                 {navItems.map((item) => {
@@ -192,7 +211,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, breadcrumbs }) =
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav
           aria-label="Breadcrumb"
-          className="bg-white border-b border-gray-200/80 py-3"
+          className="bg-white border-b border-gray-200/80 py-3 print:hidden"
         >
           <div className="max-w-[1600px] w-full px-4 sm:px-6 lg:px-8 mx-auto flex items-center flex-wrap gap-2 text-sm">
             {breadcrumbs.map((item, idx) => {

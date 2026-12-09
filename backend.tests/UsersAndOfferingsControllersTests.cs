@@ -135,6 +135,33 @@ public class UsersAndOfferingsControllersTests
     }
 
     [Fact]
+    public async Task Head_replaces_responsible_and_manages_assistants_with_audit()
+    {
+        var f = await OrgFixture.CreateAsync();
+        var oldStaffId = await f.Db.OfferingStaff
+            .Where(s => s.OfferingId == f.ActiveOfferingId && s.Role == StaffRole.Responsible && s.RevokedAt == null)
+            .Select(s => s.Id).SingleAsync();
+
+        // Replace = add the new responsible first, then remove the old one (the last one cannot be removed).
+        var added = await Offerings(f, f.HeadBmId).AddResponsible(f.ActiveOfferingId, new AssignStaffRequest { UserId = f.OutsiderId }, CancellationToken.None);
+        Assert.IsType<OkObjectResult>(added.Result);
+        var removed = await Offerings(f, f.HeadBmId).RemoveResponsible(f.ActiveOfferingId, oldStaffId, CancellationToken.None);
+        var afterReplace = Assert.IsType<OfferingDto>(Assert.IsType<OkObjectResult>(removed.Result).Value);
+        Assert.Equal(new[] { f.OutsiderId }, afterReplace.Staff.Where(s => s.Role == StaffRole.Responsible).Select(s => s.UserId));
+
+        var assistant = await Offerings(f, f.HeadBmId).AddAssistant(f.ActiveOfferingId, new AssignStaffRequest { UserId = f.ResponsibleId }, CancellationToken.None);
+        var withAssistant = Assert.IsType<OfferingDto>(Assert.IsType<OkObjectResult>(assistant.Result).Value);
+        var assistantStaff = withAssistant.Staff.Single(s => s.UserId == f.ResponsibleId);
+        Assert.Equal(StaffRole.Assistant, assistantStaff.Role);
+
+        var revoked = await Offerings(f, f.HeadBmId).RemoveAssistant(f.ActiveOfferingId, assistantStaff.Id, CancellationToken.None);
+        Assert.IsType<OkObjectResult>(revoked.Result);
+
+        Assert.Equal(2, await f.Db.AuditLogs.CountAsync(a => a.Action == AuditActions.StaffAssigned));
+        Assert.Equal(2, await f.Db.AuditLogs.CountAsync(a => a.Action == AuditActions.StaffRevoked));
+    }
+
+    [Fact]
     public async Task Offering_list_mine_returns_only_assigned_offerings()
     {
         var f = await OrgFixture.CreateAsync();

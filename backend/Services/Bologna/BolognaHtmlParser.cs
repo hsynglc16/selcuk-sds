@@ -5,8 +5,10 @@ using SelcukSDS.Api.Domain;
 
 namespace SelcukSDS.Api.Services.Bologna;
 
+/// <param name="CoordinatorName">Raw "Koordinatör Adı" cell incl. academic title; null when the column is missing/empty.</param>
 public sealed record BolognaListedCourse(
-    string Code, string Name, int? Semester, decimal? Ects, CourseType? CourseType, string BolognaCourseId);
+    string Code, string Name, int? Semester, decimal? Ects, CourseType? CourseType, string BolognaCourseId,
+    string? CoordinatorName = null);
 
 public sealed record BolognaCourseDetail(int? TheoryHours, int? PracticeHours, IReadOnlyList<string> Outcomes);
 
@@ -68,7 +70,9 @@ public static partial class BolognaHtmlParser
                     Text(ectsBold.Success ? ectsBold.Groups["v"].Value : cells[2].Groups["c"].Value).Replace(',', '.'),
                     NumberStyles.Number, CultureInfo.InvariantCulture, out var e) ? e : null;
 
-                result.Add(new BolognaListedCourse(code, name, semester, ects, ParseType(Text(cells[3].Groups["c"].Value)), id.Groups["id"].Value));
+                var coordinator = cells.Count >= 5 ? Text(cells[4].Groups["c"].Value) : string.Empty;
+                result.Add(new BolognaListedCourse(code, name, semester, ects, ParseType(Text(cells[3].Groups["c"].Value)), id.Groups["id"].Value,
+                    coordinator.Length == 0 ? null : coordinator));
             }
         }
 

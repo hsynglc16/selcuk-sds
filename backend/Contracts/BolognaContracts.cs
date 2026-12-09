@@ -58,3 +58,33 @@ public sealed class CreateOutcomeSetRequest
 }
 
 public sealed record OfferingOutcomeSetDto(int OfferingId, int? OutcomeSetId, int? VersionNo, int? LatestVersionNo);
+
+// ---- "Dönemi Bologna'dan başlat" (term setup) ----
+
+public sealed record TermSetupTermDto(int Id, string AcademicYear, TermSeason Season, TermStatus Status, string Label);
+
+public sealed record TermSetupCourseDto(
+    string BolognaCourseId, string Code, string Name, int? Semester, int? ClassYear, decimal? Ects, CourseType? CourseType,
+    string? CoordinatorRawName, string? InstructorName, int? MatchedUserId, string? MatchedUserFullName,
+    bool ExistsInCatalog, bool AlreadyOffered);
+
+public sealed record TermSetupPreviewDto(TermSetupTermDto Term, IReadOnlyList<TermSetupCourseDto> Courses);
+
+public sealed class TermSetupRequest
+{
+    public const int MaxCoursesPerRequest = 20;
+
+    [Range(1, int.MaxValue)]
+    public int TermId { get; set; }
+
+    [Required]
+    public List<string> BolognaCourseIds { get; set; } = [];
+}
+
+public enum TermSetupStatus { Created, AlreadyOffered, Failed }
+
+public sealed record TermSetupResultItemDto(
+    string BolognaCourseId, string? Code, TermSetupStatus Status, int? OfferingId, string? ResponsibleFullName,
+    bool UserCreated, string? Error, string? Warning);
+
+public sealed record TermSetupResultDto(IReadOnlyList<TermSetupResultItemDto> Results);

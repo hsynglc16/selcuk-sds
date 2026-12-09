@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  ClipboardList,
   ClipboardCheck,
   GraduationCap,
   RotateCw,
@@ -357,6 +358,18 @@ export const OfferingDetailPage: React.FC = () => {
             <BarChart3 className="w-6 h-6" />
           </div>
           <span className="text-sm font-medium">Dönem Değerlendirme</span>
+        </button>
+
+        {/* 5. Kart: Sürekli İyileştirme (MÜDEK) ve Soru Bankası */}
+        <button
+          type="button"
+          onClick={() => navigate(`/offerings/${offeringId}/improvement`)}
+          className="w-full rounded-2xl p-8 flex flex-col items-center justify-center gap-5 border transition bg-white border-gray-100 hover:border-gray-200 hover:shadow-sm cursor-pointer text-gray-900"
+        >
+          <div className="w-14 h-14 rounded-2xl flex items-center justify-center bg-indigo-50 text-gray-900">
+            <ClipboardList className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <span className="text-sm font-medium text-center">Sürekli İyileştirme ve Soru Bankası</span>
         </button>
       </div>
       )}

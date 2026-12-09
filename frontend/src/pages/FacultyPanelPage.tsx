@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarRange, Building2, ShieldCheck, FileText, ScanLine, Plus, ArrowRight, Pencil } from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
@@ -217,7 +218,11 @@ const TermsSection: React.FC = () => {
                     {new Date(term.endDate).toLocaleDateString('tr-TR')}
                   </td>
                   <td className={tdClass}>{TERM_STATUS_LABELS[term.status]}</td>
-                  <td className={tdClass}>
+                  <td className={`${tdClass} flex flex-wrap items-center gap-2`}>
+                    <Link to={`/reports/faculty/${term.id}`} className={secondaryButtonClass}>
+                      <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                      Fakülte raporu
+                    </Link>
                     {next ? (
                       <button
                         type="button"

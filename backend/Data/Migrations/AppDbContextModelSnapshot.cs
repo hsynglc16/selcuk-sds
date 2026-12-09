@@ -65,6 +65,138 @@ namespace SelcukSDS.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.AiInvocation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int?>("ExamId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Feature")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("InputSummary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ModelVersion")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PromptSummary")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAt");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AiInvocations", (string)null);
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.AssessmentComponent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("OrderNo")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PlanId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ReplacesComponentId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReplacesComponentId");
+
+                    b.HasIndex("PlanId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("AssessmentComponents", (string)null);
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.AssessmentPlan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LetterGradeRangesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("OfferingId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UpdatedById")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OfferingId")
+                        .IsUnique();
+
+                    b.ToTable("AssessmentPlans", (string)null);
+                });
+
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.AuditLog", b =>
                 {
                     b.Property<long>("Id")
@@ -254,6 +386,45 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.ToTable("BolognaImportItems", (string)null);
                 });
 
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ComponentScore", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ComponentId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<decimal?>("Score")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)");
+
+                    b.Property<string>("StudentNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UpdatedById")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComponentId", "StudentNumber")
+                        .IsUnique();
+
+                    b.ToTable("ComponentScores", (string)null);
+                });
+
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.Course", b =>
                 {
                     b.Property<int>("Id")
@@ -380,6 +551,54 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.ToTable("Departments", (string)null);
                 });
 
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ErrorLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ExceptionType")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TraceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAt");
+
+                    b.ToTable("ErrorLogs", (string)null);
+                });
+
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.Exam", b =>
                 {
                     b.Property<int>("Id")
@@ -458,6 +677,9 @@ namespace SelcukSDS.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("QuestionLinksJson")
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("LearningOutcomeId");
@@ -488,6 +710,9 @@ namespace SelcukSDS.Api.Data.Migrations
 
                     b.Property<int>("ExamId")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("IsCancelled")
+                        .HasColumnType("boolean");
 
                     b.Property<decimal>("PointValue")
                         .HasPrecision(8, 3)
@@ -540,6 +765,9 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Property<decimal>("ProjectScore")
                         .HasPrecision(8, 2)
                         .HasColumnType("numeric(8,2)");
+
+                    b.Property<string>("QuestionScoresJson")
+                        .HasColumnType("jsonb");
 
                     b.Property<decimal?>("RawScore")
                         .HasPrecision(8, 2)
@@ -618,6 +846,153 @@ namespace SelcukSDS.Api.Data.Migrations
 
                             t.HasCheckConstraint("CK_GradingRules_WeightSum", "\"MidtermWeight\" + \"FinalWeight\" = 100");
                         });
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ImprovementAction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<decimal?>("BaselineRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EffectNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Finding")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("OfferingId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("OutcomeCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("SourceSuggestionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("OfferingId");
+
+                    b.HasIndex("SourceSuggestionId");
+
+                    b.ToTable("ImprovementActions", (string)null);
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ImprovementSuggestion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("CitedRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ExamId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("InstructorNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Metric")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("OriginalText")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("RelatedOption")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
+                    b.Property<int?>("RelatedOutcomeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RelatedQuestionNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ReviewedById")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("ExamId");
+
+                    b.HasIndex("RelatedOutcomeId");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.ToTable("ImprovementSuggestions", (string)null);
                 });
 
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.LearningOutcome", b =>
@@ -876,6 +1251,136 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.ToTable("PasswordResetRequests", (string)null);
                 });
 
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.QuestionBankItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CorrectAnswer")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("OptionsText")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("OutcomeCodes")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<decimal?>("Points")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
+
+                    b.HasIndex("CreatedById");
+
+                    b.ToTable("QuestionBankItems", (string)null);
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.QuestionBankUsage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ExamId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("QuestionNumber")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExamId");
+
+                    b.HasIndex("ItemId", "ExamId")
+                        .IsUnique();
+
+                    b.ToTable("QuestionBankUsages", (string)null);
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ScoreChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("ChangeGroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ChangedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ExamId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ExamStudentId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal?>("NewValue")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)");
+
+                    b.Property<decimal?>("OldValue")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("RevertsGroupId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExamStudentId");
+
+                    b.HasIndex("ExamId", "ExamStudentId", "ChangedAt");
+
+                    b.ToTable("ScoreChanges", (string)null);
+                });
+
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.User", b =>
                 {
                     b.Property<int>("Id")
@@ -1003,6 +1508,41 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Navigation("Faculty");
                 });
 
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.AiInvocation", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.AssessmentComponent", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.AssessmentPlan", "Plan")
+                        .WithMany("Components")
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.AssessmentComponent", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacesComponentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Plan");
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.AssessmentPlan", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.CourseOffering", "Offering")
+                        .WithMany()
+                        .HasForeignKey("OfferingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Offering");
+                });
+
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.BolognaImportBatch", b =>
                 {
                     b.HasOne("SelcukSDS.Api.Domain.Entities.User", null)
@@ -1039,6 +1579,17 @@ namespace SelcukSDS.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Batch");
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ComponentScore", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.AssessmentComponent", "Component")
+                        .WithMany("Scores")
+                        .HasForeignKey("ComponentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Component");
                 });
 
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.Course", b =>
@@ -1141,6 +1692,61 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Navigation("Exam");
                 });
 
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ImprovementAction", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.CourseOffering", "Offering")
+                        .WithMany()
+                        .HasForeignKey("OfferingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.ImprovementSuggestion", null)
+                        .WithMany()
+                        .HasForeignKey("SourceSuggestionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Course");
+
+                    b.Navigation("Offering");
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ImprovementSuggestion", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.Exam", "Exam")
+                        .WithMany()
+                        .HasForeignKey("ExamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.LearningOutcome", null)
+                        .WithMany()
+                        .HasForeignKey("RelatedOutcomeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Exam");
+                });
+
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.LearningOutcome", b =>
                 {
                     b.HasOne("SelcukSDS.Api.Domain.Entities.LearningOutcomeSet", "Set")
@@ -1228,6 +1834,52 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.QuestionBankItem", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Course");
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.QuestionBankUsage", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.Exam", "Exam")
+                        .WithMany()
+                        .HasForeignKey("ExamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.QuestionBankItem", "Item")
+                        .WithMany("Usages")
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Exam");
+
+                    b.Navigation("Item");
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ScoreChange", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.ExamStudent", "ExamStudent")
+                        .WithMany()
+                        .HasForeignKey("ExamStudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ExamStudent");
+                });
+
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.User", b =>
                 {
                     b.HasOne("SelcukSDS.Api.Domain.Entities.Department", "HomeDepartment")
@@ -1259,6 +1911,16 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Navigation("Department");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.AssessmentComponent", b =>
+                {
+                    b.Navigation("Scores");
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.AssessmentPlan", b =>
+                {
+                    b.Navigation("Components");
                 });
 
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.BolognaImportBatch", b =>
@@ -1307,6 +1969,11 @@ namespace SelcukSDS.Api.Data.Migrations
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.LearningOutcomeSet", b =>
                 {
                     b.Navigation("Outcomes");
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.QuestionBankItem", b =>
+                {
+                    b.Navigation("Usages");
                 });
 
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.User", b =>

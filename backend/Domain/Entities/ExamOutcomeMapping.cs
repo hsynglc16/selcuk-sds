@@ -9,4 +9,10 @@ public class ExamOutcomeMapping
     public int LearningOutcomeId { get; set; }
     public LearningOutcome LearningOutcome { get; set; } = null!;
     public string MappedQuestionNumbersJson { get; set; } = "[]";
+
+    /// <summary>
+    /// Per-question relation and point share for this outcome as JSON {"3": {"relation":"Primary","share":60}};
+    /// null = default (equal split among the outcomes that measure the question).
+    /// </summary>
+    public string? QuestionLinksJson { get; set; }
 }

@@ -165,6 +165,7 @@ public sealed class ExamStudentConfiguration : IEntityTypeConfiguration<ExamStud
         b.Property(x => x.BonusScore).HasPrecision(8, 2);
         b.Property(x => x.ManualAdjustment).HasPrecision(8, 2);
         b.Property(x => x.FinalExamScore).HasPrecision(8, 2);
+        b.Property(x => x.QuestionScoresJson).HasColumnType("jsonb");
 
         b.HasOne(x => x.Exam)
             .WithMany(e => e.Students)
@@ -172,6 +173,27 @@ public sealed class ExamStudentConfiguration : IEntityTypeConfiguration<ExamStud
             .OnDelete(DeleteBehavior.Cascade);
 
         b.HasIndex(x => new { x.ExamId, x.StudentNumber }).IsUnique();
+    }
+}
+
+public sealed class ScoreChangeConfiguration : IEntityTypeConfiguration<ScoreChange>
+{
+    public void Configure(EntityTypeBuilder<ScoreChange> b)
+    {
+        b.ToTable("ScoreChanges");
+        b.HasKey(x => x.Id);
+
+        b.Property(x => x.Field).HasMaxLength(30).IsRequired();
+        b.Property(x => x.OldValue).HasPrecision(8, 2);
+        b.Property(x => x.NewValue).HasPrecision(8, 2);
+        b.Property(x => x.Reason).HasMaxLength(1000).IsRequired();
+
+        b.HasOne(x => x.ExamStudent)
+            .WithMany()
+            .HasForeignKey(x => x.ExamStudentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasIndex(x => new { x.ExamId, x.ExamStudentId, x.ChangedAt });
     }
 }
 

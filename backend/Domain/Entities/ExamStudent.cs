@@ -24,5 +24,8 @@ public class ExamStudent
     /// <summary>Ham + proje + bonus + manuel düzeltme sonrası nihai sınav puanı.</summary>
     public decimal? FinalExamScore { get; set; }
 
+    /// <summary>Open-ended per-question scores as JSON {"1": 8.5, "2": 10}; null when not entered.</summary>
+    public string? QuestionScoresJson { get; set; }
+
     public ICollection<OpticalRecord> OpticalRecords { get; set; } = new List<OpticalRecord>();
 }

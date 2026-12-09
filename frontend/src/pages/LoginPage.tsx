@@ -35,7 +35,8 @@ export const LoginPage: React.FC = () => {
       const response = await authApi.login(email.trim(), password);
       setSession(response);
 
-      navigate(response.mustChangePassword ? '/change-password' : '/dashboard', { replace: true });
+      // The root route waits for the profile and picks the role's landing panel.
+      navigate(response.mustChangePassword ? '/change-password' : '/', { replace: true });
     } catch (err) {
       setError(extractErrorMessage(err, 'E-posta veya şifre hatalı.'));
     } finally {

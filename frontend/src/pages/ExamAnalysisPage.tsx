@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   Award,
   BarChart3,
   Download,
+  FileText,
   Printer,
   TrendingUp,
   UserCheck,
@@ -21,6 +22,7 @@ import {
   YAxis,
 } from 'recharts';
 import { AppLayout } from '../components/AppLayout';
+import { ImprovementSuggestionsPanel } from '../components/ai/ImprovementSuggestionsPanel';
 import { examsApi } from '../api/client';
 import type { ExamType } from '../types';
 
@@ -111,6 +113,13 @@ export const ExamAnalysisPage: React.FC = () => {
               </p>
             </div>
             <div className="flex items-center gap-2.5">
+              <Link
+                to={`/reports/exam/${examId}`}
+                className="px-4 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700 flex items-center gap-1.5"
+              >
+                <FileText className="w-4 h-4" aria-hidden="true" />
+                Rapor (PDF / Word)
+              </Link>
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -260,9 +269,11 @@ export const ExamAnalysisPage: React.FC = () => {
                       </p>
                     </div>
                     <div className="bg-gray-100 rounded-xl p-3">
-                      <span className="text-gray-600 font-medium">Boş</span>
+                      <span className="text-gray-600 font-medium">Boş / Çift İşaret</span>
                       <p className="text-lg font-bold text-gray-900">
-                        {activeStudent.finalExamScore < 0 ? '-' : activeStudent.emptyCount}
+                        {activeStudent.finalExamScore < 0
+                          ? '-'
+                          : `${activeStudent.emptyCount} / ${activeStudent.multiMarkCount ?? 0}`}
                       </p>
                     </div>
                     <div className="bg-amber-50 rounded-xl p-3">
@@ -310,14 +321,14 @@ export const ExamAnalysisPage: React.FC = () => {
                   <XAxis dataKey="label" tick={{ fontSize: 11 }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                   <Tooltip />
-                  <Bar dataKey="count" name="Öğrenci Sayısı" fill="#F5C518" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="count" name="Öğrenci Sayısı" fill="#F5C518" radius={[6, 6, 0, 0]} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          {/* Klasik Sınav: Öğrenme Çıktısı Bazlı Başarı Analizi */}
-          {isOpenEnded && report.learningOutcomes.length > 0 ? (
+          {/* Öğrenme Çıktısı Bazlı Başarı Analizi */}
+          {report.learningOutcomes.length > 0 && (
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                 <h2 className="text-sm font-bold text-gray-900">Öğrenme Çıktısı Bazlı Başarı Analizi</h2>
@@ -328,13 +339,20 @@ export const ExamAnalysisPage: React.FC = () => {
               <div className="space-y-3">
                 {report.learningOutcomes.map((lo, index) => {
                   const rate = Math.max(0, Math.min(100, lo.successRate));
-                  const barColor =
-                    rate >= 70 ? 'bg-emerald-500' : rate >= 50 ? 'bg-[#F5C518]' : 'bg-red-500';
-                  const textColor =
-                    rate >= 70 ? 'text-emerald-600' : rate >= 50 ? 'text-[#E0B10F]' : 'text-red-600';
-                  const mappedPoints = report.questions
-                    .filter((q) => lo.mappedQuestionNumbers.includes(q.questionNumber))
-                    .reduce((sum, q) => sum + q.pointValue, 0);
+                  // An outcome with no mapped questions was not measured; 0% would be misleading.
+                  const measured = lo.mappedQuestionNumbers.length > 0;
+                  const barColor = !measured
+                    ? 'bg-gray-300'
+                    : rate >= 70 ? 'bg-emerald-500' : rate >= 50 ? 'bg-[#F5C518]' : 'bg-red-500';
+                  const textColor = !measured
+                    ? 'text-gray-400'
+                    : rate >= 70 ? 'text-emerald-600' : rate >= 50 ? 'text-[#E0B10F]' : 'text-red-600';
+                  const mappedPoints =
+                    lo.measuredPoints ??
+                    report.questions
+                      .filter((q) => lo.mappedQuestionNumbers.includes(q.questionNumber))
+                      .reduce((sum, q) => sum + q.pointValue, 0);
+                  const linkOf = (qNo: number) => lo.questionLinks?.find((l) => l.questionNumber === qNo);
                   return (
                     <div
                       key={lo.id}
@@ -348,7 +366,7 @@ export const ExamAnalysisPage: React.FC = () => {
                           <p className="text-xs text-gray-800 leading-relaxed">{lo.description}</p>
                         </div>
                         <div className="w-full h-2 rounded-full bg-gray-200 overflow-hidden">
-                          <div className={`h-full ${barColor}`} style={{ width: `${rate}%` }} />
+                          <div className={`h-full ${barColor}`} style={{ width: `${measured ? rate : 0}%` }} />
                         </div>
                         <div className="flex flex-wrap gap-1">
                           {lo.mappedQuestionNumbers.map((qNo) => (
@@ -357,23 +375,28 @@ export const ExamAnalysisPage: React.FC = () => {
                               className="px-1.5 py-0.5 rounded bg-white border border-gray-200 text-[10px] font-semibold text-gray-600"
                             >
                               S{qNo}
+                              {linkOf(qNo) && linkOf(qNo)!.share < 100 && ` · %${Number(linkOf(qNo)!.share.toFixed(2))}`}
+                              {linkOf(qNo)?.relation === 'Secondary' && ' · ikincil'}
                             </span>
                           ))}
                           <span className="text-[10px] text-gray-500 ml-1 self-center">
-                            {lo.mappedQuestionNumbers.length} soru • {Number(mappedPoints.toFixed(2))} puan
+                            {lo.mappedQuestionNumbers.length} soru • {Number(mappedPoints.toFixed(2))} puan (soru puanı × pay)
                           </span>
                         </div>
                       </div>
                       <div className="md:w-28 text-center shrink-0">
-                        <span className={`text-2xl font-extrabold ${textColor}`}>%{rate.toFixed(0)}</span>
-                        <p className="text-[10px] text-gray-500">Başarı</p>
+                        <span className={`text-2xl font-extrabold ${textColor}`}>
+                          {measured ? `%${rate.toFixed(0)}` : '—'}
+                        </span>
+                        <p className="text-[10px] text-gray-500">{measured ? 'Başarı' : 'Ölçülmedi'}</p>
                       </div>
                     </div>
                   );
                 })}
               </div>
             </div>
-          ) : (
+          )}
+          {(!isOpenEnded || report.learningOutcomes.length === 0) && (
           /* Soru Bazlı Başarı Analizi */
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
             <h2 className="text-sm font-bold text-gray-900">Soru Bazlı Başarı Analizi</h2>
@@ -395,7 +418,7 @@ export const ExamAnalysisPage: React.FC = () => {
                     ) : (
                       <>
                         Doğru Şık: <strong>{q.correctOptions}</strong> ({q.correctCount} D /{' '}
-                        {q.incorrectCount} Y / {q.emptyCount} B)
+                        {q.incorrectCount} Y / {q.emptyCount} B / {q.multiMarkCount ?? 0} Ç)
                       </>
                     )}
                   </span>
@@ -421,6 +444,7 @@ export const ExamAnalysisPage: React.FC = () => {
                       <th className="px-3 py-2.5">D</th>
                       <th className="px-3 py-2.5">E</th>
                       <th className="px-3 py-2.5">Boş</th>
+                      <th className="px-3 py-2.5">Çift İşaret</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -447,6 +471,8 @@ export const ExamAnalysisPage: React.FC = () => {
               </div>
             </div>
           )}
+
+          <ImprovementSuggestionsPanel examId={numericExamId} offeringId={numericOfferingId} />
         </div>
       )}
     </AppLayout>

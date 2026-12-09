@@ -14,6 +14,7 @@ public interface IMatchingService
     Task<ServiceResult<MatchingSummaryResponse>> RunAutomaticMatchAsync(int examId, bool preserveManualMatches = false, CancellationToken ct = default);
     Task<ServiceResult<MatchingSummaryResponse>> ApplyManualMatchAsync(int examId, ManualMatchRequest request, CancellationToken ct = default);
     Task<ServiceResult<MatchingSummaryResponse>> MarkUnmatchedStudentsAbsentAsync(int examId, CancellationToken ct = default);
+    Task<ServiceResult<MatchingSummaryResponse>> ConfirmMatchesAsync(int examId, ConfirmMatchesRequest request, CancellationToken ct = default);
 }
 
 public sealed class MatchingService(
@@ -137,6 +138,13 @@ public sealed class MatchingService(
                     $"Optik kayıt bulunamadı (Id: {item.OpticalRecordId}).");
             }
 
+            if (item.ExamStudentId is not null && OpticalMarks.IsAnswerKeyRow(record))
+            {
+                return ServiceResult<MatchingSummaryResponse>.Fail(
+                    ServiceErrorType.Validation,
+                    "Bu optik satır cevap anahtarı satırıdır; bir öğrenciyle eşleştirilemez.");
+            }
+
             if (item.ExamStudentId is null)
             {
                 record.MatchedExamStudentId = null;
@@ -227,6 +235,65 @@ public sealed class MatchingService(
         return ServiceResult<MatchingSummaryResponse>.Ok(BuildSummary(exam, students, records));
     }
 
+    public async Task<ServiceResult<MatchingSummaryResponse>> ConfirmMatchesAsync(
+        int examId, ConfirmMatchesRequest request, CancellationToken ct = default)
+    {
+        var exam = await db.Exams.FirstOrDefaultAsync(e => e.Id == examId, ct);
+        if (exam is null)
+        {
+            return ServiceResult<MatchingSummaryResponse>.Fail(ServiceErrorType.NotFound, "Sınav bulunamadı.");
+        }
+
+        var students = await db.ExamStudents
+            .Where(s => s.ExamId == examId)
+            .OrderBy(s => s.StudentNumber)
+            .ToListAsync(ct);
+
+        var records = await db.OpticalRecords
+            .Where(r => r.ExamId == examId)
+            .OrderBy(r => r.Id)
+            .ToListAsync(ct);
+
+        var (approved, rejected) = ApplyConfirmations(records, request);
+        if (approved == 0 && rejected == 0)
+        {
+            return ServiceResult<MatchingSummaryResponse>.Fail(
+                ServiceErrorType.Validation, "Onaylanacak veya reddedilecek bekleyen eşleşme bulunamadı.");
+        }
+
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation(
+            "Sınav {ExamId}: {Approved} şüpheli eşleşme onaylandı, {Rejected} reddedildi.", examId, approved, rejected);
+
+        return ServiceResult<MatchingSummaryResponse>.Ok(BuildSummary(exam, students, records));
+    }
+
+    /// <summary>Approves (→ Fuzzy) or rejects (→ Unmatched) pending proposals. Only FuzzyPending rows are touched.</summary>
+    public static (int Approved, int Rejected) ApplyConfirmations(
+        IReadOnlyList<OpticalRecord> records, ConfirmMatchesRequest request)
+    {
+        var approveIds = (request.ApproveIds ?? []).ToHashSet();
+        var rejectIds = (request.RejectIds ?? []).ToHashSet();
+        int approved = 0, rejected = 0;
+
+        foreach (var record in records.Where(r => r.MatchType == MatchType.FuzzyPending))
+        {
+            if (rejectIds.Contains(record.Id))
+            {
+                record.MatchedExamStudentId = null;
+                record.MatchType = MatchType.Unmatched;
+                rejected++;
+            }
+            else if (request.ApproveAll || approveIds.Contains(record.Id))
+            {
+                record.MatchType = record.MatchedExamStudentId.HasValue ? MatchType.Fuzzy : MatchType.Unmatched;
+                approved++;
+            }
+        }
+
+        return (approved, rejected);
+    }
+
     /// <summary>
     /// Saf bellek içi eşleştirme algoritması:
     /// 1) Exact Match: StudentNumber.Trim() == ParsedStudentNumber.Trim()
@@ -263,6 +330,9 @@ public sealed class MatchingService(
             record.MatchType = MatchType.Unmatched;
         }
 
+        // Answer-key rows (all-zero number, no name) are never student rows.
+        var keyRowIds = records.Where(OpticalMarks.IsAnswerKeyRow).Select(r => r.Id).ToHashSet();
+
         var studentByExactNo = students
             .Where(s => !matchedStudentIds.Contains(s.Id) && !string.IsNullOrWhiteSpace(s.StudentNumber))
             .GroupBy(s => s.StudentNumber.Trim(), StringComparer.OrdinalIgnoreCase)
@@ -271,7 +341,7 @@ public sealed class MatchingService(
         // 1. AŞAMA: EXACT MATCH
         foreach (var record in records)
         {
-            if (record.MatchedExamStudentId.HasValue)
+            if (record.MatchedExamStudentId.HasValue || keyRowIds.Contains(record.Id))
             {
                 continue;
             }
@@ -294,7 +364,7 @@ public sealed class MatchingService(
         // 2. AŞAMA: FUZZY MATCH (Numara mesafesi <= 1 VEYA normalize Türkçe ad-soyad eşleşmesi)
         foreach (var record in records)
         {
-            if (record.MatchedExamStudentId.HasValue)
+            if (record.MatchedExamStudentId.HasValue || keyRowIds.Contains(record.Id))
             {
                 continue;
             }
@@ -336,8 +406,9 @@ public sealed class MatchingService(
 
             if (bestCandidate is not null)
             {
+                // Suspicious match: proposed only, never merged without user approval.
                 record.MatchedExamStudentId = bestCandidate.Id;
-                record.MatchType = MatchType.Fuzzy;
+                record.MatchType = MatchType.FuzzyPending;
                 matchedStudentIds.Add(bestCandidate.Id);
             }
         }
@@ -558,7 +629,8 @@ public sealed class MatchingService(
                     r.MatchedExamStudentId,
                     matched?.StudentNumber,
                     matched?.FullName,
-                    r.MatchType);
+                    r.MatchType,
+                    OpticalMarks.IsAnswerKeyRow(r));
             })
             .ToList();
 
@@ -583,7 +655,10 @@ public sealed class MatchingService(
         int exactCount = records.Count(r => r.MatchType == MatchType.Exact && r.MatchedExamStudentId.HasValue);
         int fuzzyCount = records.Count(r => r.MatchType == MatchType.Fuzzy && r.MatchedExamStudentId.HasValue);
         int manualCount = records.Count(r => r.MatchType == MatchType.Manual && r.MatchedExamStudentId.HasValue);
-        int unmatchedOptical = records.Count(r => !r.MatchedExamStudentId.HasValue || r.MatchType == MatchType.Unmatched);
+        int pendingCount = records.Count(r => r.MatchType == MatchType.FuzzyPending && r.MatchedExamStudentId.HasValue);
+        int keyRowCount = records.Count(OpticalMarks.IsAnswerKeyRow);
+        int unmatchedOptical = records.Count(r =>
+            (!r.MatchedExamStudentId.HasValue || r.MatchType == MatchType.Unmatched) && !OpticalMarks.IsAnswerKeyRow(r));
         int unmatchedStudents = students.Count(s => !recordByStudentId.ContainsKey(s.Id));
 
         return new MatchingSummaryResponse(
@@ -597,6 +672,8 @@ public sealed class MatchingService(
             unmatchedOptical,
             unmatchedStudents,
             opticalDtos,
-            studentDtos);
+            studentDtos,
+            pendingCount,
+            keyRowCount);
     }
 }

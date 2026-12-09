@@ -1,5 +1,6 @@
 import React from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { landingPath } from './lib/access';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginPage } from './pages/LoginPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
@@ -8,10 +9,13 @@ import { OfferingDetailPage } from './pages/OfferingDetailPage';
 import { FacultyPanelPage } from './pages/FacultyPanelPage';
 import { DepartmentPanelPage } from './pages/DepartmentPanelPage';
 import { BolognaImportPage } from './pages/BolognaImportPage';
+import { BolognaTermSetupPage } from './pages/BolognaTermSetupPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 import { ExamWizardPage } from './pages/ExamWizardPage';
 import { ExamAnalysisPage } from './pages/ExamAnalysisPage';
 import { TermEvaluationPage } from './pages/TermEvaluationPage';
+import { ReportPage } from './pages/ReportPage';
+import { ContinuousImprovementPage } from './pages/ContinuousImprovementPage';
 
 type RouteRequirement = 'faculty' | 'management';
 
@@ -56,9 +60,9 @@ const ProtectedRoute: React.FC<{
 };
 
 const RootRedirect: React.FC = () => {
-  const { isAuthenticated, user, isLoading } = useAuth();
+  const { isAuthenticated, user, isLoading, profile, profileLoading } = useAuth();
 
-  if (isLoading) {
+  if (isLoading || (isAuthenticated && !user?.mustChangePassword && profileLoading && !profile)) {
     return <FullScreenMessage text="Yükleniyor..." />;
   }
 
@@ -66,7 +70,7 @@ const RootRedirect: React.FC = () => {
     return <Navigate to="/login" replace />;
   }
 
-  return <Navigate to={user.mustChangePassword ? '/change-password' : '/dashboard'} replace />;
+  return <Navigate to={user.mustChangePassword ? '/change-password' : landingPath(profile)} replace />;
 };
 
 export default function App() {
@@ -124,6 +128,22 @@ export default function App() {
           }
         />
         <Route
+          path="/offerings/:offeringId/improvement"
+          element={
+            <ProtectedRoute>
+              <ContinuousImprovementPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reports/:kind/:id"
+          element={
+            <ProtectedRoute>
+              <ReportPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/faculty"
           element={
             <ProtectedRoute require="faculty">
@@ -136,6 +156,14 @@ export default function App() {
           element={
             <ProtectedRoute require="management">
               <DepartmentPanelPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/department/bologna-term-setup"
+          element={
+            <ProtectedRoute require="management">
+              <BolognaTermSetupPage />
             </ProtectedRoute>
           }
         />

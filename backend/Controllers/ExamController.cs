@@ -176,6 +176,28 @@ public sealed class ExamController(
         return FromResult(result);
     }
 
+    /// <summary>
+    /// Adım 3: Şüpheli (esnek) eşleşme önerilerini onaylar veya reddeder. Onaylanmayan öneriler puanlamaya girmez.
+    /// </summary>
+    [HttpPost("{examId:int}/match/confirm")]
+    public async Task<ActionResult<MatchingSummaryResponse>> ConfirmMatches(
+        int examId, [FromBody] ConfirmMatchesRequest request, CancellationToken ct)
+    {
+        var result = await matchingService.ConfirmMatchesAsync(examId, request, ct);
+        if (!result.IsSuccess)
+        {
+            return Failure(result.ErrorType!.Value, result.Error!);
+        }
+
+        if (await db.ExamQuestions.AnyAsync(q => q.ExamId == examId, ct))
+        {
+            await scoringService.CalculateScoresAsync(examId, ct);
+            result = await matchingService.GetMatchingSummaryAsync(examId, ct);
+        }
+
+        return FromResult(result);
+    }
+
     /// <summary>Tüm manuel eşleştirmeleri sıfırlayarak varsayılan otomatik eşleştirmeye döner.</summary>
     [HttpPost("{examId:int}/reset-matches")]
     public Task<ActionResult<MatchingSummaryResponse>> ResetMatches(int examId, CancellationToken ct) =>
@@ -213,6 +235,11 @@ public sealed class ExamController(
     [HttpPost("{examId:int}/calculate-scores")]
     public async Task<ActionResult<ScoresOverviewResponse>> CalculateScores(int examId, CancellationToken ct)
     {
+        if (await db.OpticalRecords.AnyAsync(r => r.ExamId == examId && r.MatchType == MatchType.FuzzyPending, ct))
+        {
+            return Failure(ServiceErrorType.Validation, ScoringService.PendingMatchesMessage);
+        }
+
         return FromResult(await scoringService.CalculateScoresAsync(examId, ct));
     }
 
@@ -220,7 +247,7 @@ public sealed class ExamController(
     [HttpPost("{examId:int}/project-scores")]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<ScoresOverviewResponse>> UploadProjectScores(
-        int examId, IFormFile? file, CancellationToken ct)
+        int examId, IFormFile? file, [FromForm] string? reason, CancellationToken ct)
     {
         file ??= Request.Form.Files.FirstOrDefault();
         if (file is null || file.Length == 0)
@@ -229,7 +256,7 @@ public sealed class ExamController(
         }
 
         await using var stream = file.OpenReadStream();
-        return FromResult(await scoringService.UploadProjectScoresAsync(examId, stream, ct));
+        return FromResult(await scoringService.UploadProjectScoresAsync(examId, stream, ct, reason));
     }
 
     /// <summary>Adım 4: Tüm sınıfa veya seçili öğrencilere bonus puan ekler / atar.</summary>
@@ -237,6 +264,11 @@ public sealed class ExamController(
     public async Task<ActionResult<ScoresOverviewResponse>> ApplyBonus(
         int examId, [FromBody] BonusScoreRequest request, CancellationToken ct)
     {
+        if (ReasonError(request.Reason) is { } reasonError)
+        {
+            return reasonError;
+        }
+
         return FromResult(await scoringService.ApplyBonusAsync(examId, request, ct));
     }
 
@@ -246,7 +278,7 @@ public sealed class ExamController(
     public async Task<ActionResult<ExamStudentDto>> UpdateStudentScore(
         int examId, int studentId, [FromBody] UpdateStudentScoreRequest request, CancellationToken ct)
     {
-        if (ClosedTermReasonError(request.Reason) is { } reasonError)
+        if (ReasonError(request.Reason) is { } reasonError)
         {
             return reasonError;
         }
@@ -264,7 +296,7 @@ public sealed class ExamController(
     public async Task<ActionResult<ScoresOverviewResponse>> BatchUpdateScores(
         int examId, [FromBody] BatchUpdateStudentScoresRequest request, CancellationToken ct)
     {
-        if (ClosedTermReasonError(request.Reason) is { } reasonError)
+        if (ReasonError(request.Reason) is { } reasonError)
         {
             return reasonError;
         }
@@ -276,9 +308,10 @@ public sealed class ExamController(
     private OfferingContext? ScopeContext =>
         HttpContext?.Items[ScopeAuthorizationFilter.ContextItemKey] as OfferingContext;
 
-    private ActionResult? ClosedTermReasonError(string? reason) =>
-        ScopeContext is { TermStatus: TermStatus.Closed } && string.IsNullOrWhiteSpace(reason)
-            ? Failure(ServiceErrorType.Validation, "Kapalı dönemde not düzeltmesi için gerekçe zorunludur.", ErrorCodes.ReasonRequired)
+    /// <summary>Every score change needs a reason (yönerge §3 "Not düzenleme"), not only in closed terms.</summary>
+    private ActionResult? ReasonError(string? reason) =>
+        string.IsNullOrWhiteSpace(reason)
+            ? Failure(ServiceErrorType.Validation, ScoringService.ReasonRequiredMessage, ErrorCodes.ReasonRequired)
             : null;
 
     /// <summary>Audit row is added before the service call so the service's SaveChanges persists both together.</summary>
@@ -289,6 +322,29 @@ public sealed class ExamController(
             audit.Record(AuditActions.ScoreCorrectedInClosedTerm, nameof(Exam), examId,
                 newValues: payload, reason: reason, departmentId: scope.DepartmentId);
         }
+    }
+
+    /// <summary>Not değişiklik geçmişi (kim, ne zaman, eski → yeni, gerekçe). studentId verilirse yalnızca o öğrenci.</summary>
+    [HttpGet("{examId:int}/score-changes")]
+    public async Task<ActionResult<IReadOnlyList<ScoreChangeDto>>> GetScoreChanges(
+        int examId, [FromQuery] int? studentId, CancellationToken ct)
+    {
+        return FromResult(await scoringService.GetScoreChangesAsync(examId, studentId, ct));
+    }
+
+    /// <summary>Öğrencinin son not değişikliğini gerekçeyle geri alır (geri alma da kaydedilir).</summary>
+    [HttpPost("{examId:int}/students/{studentId:int}/score-changes/revert")]
+    [AllowClosedTermCorrection]
+    public async Task<ActionResult<ExamStudentDto>> RevertLastScoreChange(
+        int examId, int studentId, [FromBody] RevertScoreChangeRequest request, CancellationToken ct)
+    {
+        if (ReasonError(request.Reason) is { } reasonError)
+        {
+            return reasonError;
+        }
+
+        RecordClosedTermCorrection(examId, new { studentId, revert = true }, request.Reason);
+        return FromResult(await scoringService.RevertLastScoreChangeAsync(examId, studentId, request.Reason, ct));
     }
 
     // ==================== ADIM 5: ÖĞRENME ÇIKTILARI VE TAMAMLAMA ====================

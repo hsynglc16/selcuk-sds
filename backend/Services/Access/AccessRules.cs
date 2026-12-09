@@ -40,7 +40,8 @@ public static class AccessRules
             Permission.CreateOffering or
             Permission.AssignResponsible => (faculty || headOfTarget) && termWritable,
 
-            Permission.AssignAssistant => staff == StaffRole.Responsible && termWritable,
+            // The department head / faculty manage the whole team; the responsible manages assistants.
+            Permission.AssignAssistant => (faculty || headOfTarget || staff == StaffRole.Responsible) && termWritable,
 
             Permission.ViewOffering => faculty || headOfTarget || staff is not null,
 
@@ -50,6 +51,9 @@ public static class AccessRules
 
             Permission.UpgradeOfferingOutcomeSet =>
                 (faculty || headOfTarget || staff == StaffRole.Responsible) && target.TermStatus == TermStatus.Active,
+
+            Permission.EditAssessmentPlan =>
+                (faculty || headOfTarget || staff == StaffRole.Responsible) && termWritable,
 
             _ => false
         };

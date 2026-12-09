@@ -27,6 +27,26 @@ public class BolognaHtmlParserTests
     }
 
     [Fact]
+    public void Course_list_reads_the_coordinator_and_every_title_is_stripped()
+    {
+        var courses = BolognaHtmlParser.ParseCourseList(Fixture("bm-course-list.html"));
+
+        var math = courses.Single(c => c.Code == "3301151");
+        Assert.Equal("DR. ÖĞRETİM ÜYESİ SEMA SERVİ", math.CoordinatorName);
+        var sema = InstructorNames.Parse(math.CoordinatorName)!;
+        Assert.Equal("Sema Servi", sema.FullName);
+        Assert.Equal("Dr. Öğretim Üyesi", sema.Title);
+
+        Assert.All(courses, c =>
+        {
+            var parsed = InstructorNames.Parse(c.CoordinatorName);
+            Assert.NotNull(parsed);
+            Assert.DoesNotContain(".", parsed!.FullName);
+            Assert.DoesNotMatch(@"^(Dr|Prof|Doç|Öğr|Arş)", parsed.FullName);
+        });
+    }
+
+    [Fact]
     public void Course_detail_reads_hours_and_the_six_outcomes_of_matematik_1()
     {
         var detail = BolognaHtmlParser.ParseCourseDetail(Fixture("bm-detail-38467-matematik1.html"));
