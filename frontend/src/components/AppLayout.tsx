@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ChevronRight, KeyRound, LogOut, LayoutDashboard, Landmark, Building2, ScrollText, ArrowLeftRight } from 'lucide-react';
+import { ChevronRight, KeyRound, LogOut, LayoutDashboard, Landmark, Building2, ScrollText, GraduationCap, ShieldCheck } from 'lucide-react';
 import { SelcukLogo } from './SelcukLogo';
-import { useAuth } from '../context/AuthContext';
-import { buildNavItems, hasManagementAccess, landingPath, type NavItem } from '../lib/access';
+import { useAuth, type ViewMode } from '../context/AuthContext';
+import { buildNavItems, type NavItem } from '../lib/access';
 import type { BreadcrumbItem, MeProfileDto } from '../types';
 
 const NAV_ICONS: Record<NavItem['key'], React.ReactNode> = {
@@ -37,7 +37,8 @@ interface AppLayoutProps {
 }
 
 export const AppLayout: React.FC<AppLayoutProps> = ({ children, breadcrumbs }) => {
-  const { user, profile, logout } = useAuth();
+  const { user, profile, logout, viewMode, setViewMode, canSwitchToManagement, isFacultyManagementAccount } =
+    useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -64,15 +65,19 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, breadcrumbs }) =
 
   const homePath = '/dashboard';
 
-  // One person can be Dekanlık / department head and an instructor at the same time:
-  // management users land on their panel and switch to their own courses from here.
-  const isManagement = !user?.mustChangePassword && hasManagementAccess(profile);
-  const onManagementPage = ['/faculty', '/department', '/audit-logs'].some((p) =>
-    location.pathname.startsWith(p),
-  );
-  const switchTarget = onManagementPage
-    ? { to: '/dashboard', label: 'Öğretim Elemanı Görünümü' }
-    : { to: landingPath(profile), label: 'Yönetim Paneline Dön' };
+  // One person can be Dekanlık / department head and an instructor at the same time. The instructor
+  // view hides every institutional panel; switching to the management view opens them.
+  const showSwitch = !user?.mustChangePassword && canSwitchToManagement;
+  const managementLabel = isFacultyManagementAccount ? 'Dekanlık / Bölüm Başkanı' : 'Bölüm Başkanı';
+  const switchView = (mode: ViewMode) => {
+    if (mode === viewMode) return;
+    setViewMode(mode);
+    navigate(mode === 'management' ? (isFacultyManagementAccount ? '/faculty' : '/department') : '/dashboard');
+  };
+  const viewOptions: { mode: ViewMode; label: string; icon: React.ReactNode }[] = [
+    { mode: 'instructor', label: 'Öğretim Elemanı', icon: <GraduationCap className="w-4 h-4" aria-hidden="true" /> },
+    { mode: 'management', label: managementLabel, icon: <ShieldCheck className="w-4 h-4" aria-hidden="true" /> },
+  ];
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] text-gray-900 flex flex-col">
@@ -92,14 +97,35 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, breadcrumbs }) =
 
           {/* Sağ: Admin Yönetimi Butonu + Kullanıcı Açılır Menüsü */}
           <div className="flex items-center gap-4">
-            {isManagement && (
-              <Link
-                to={switchTarget.to}
-                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold bg-[#F5C518] text-gray-900 hover:bg-[#E0B10F] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900"
+            {showSwitch && (
+              <div
+                role="radiogroup"
+                aria-label="Görünüm"
+                className="flex rounded-xl border-2 border-gray-900 bg-white p-1 shadow-sm"
               >
-                <ArrowLeftRight className="w-4 h-4" aria-hidden="true" />
-                <span>{switchTarget.label}</span>
-              </Link>
+                {viewOptions.map((option) => {
+                  const active = viewMode === option.mode;
+                  return (
+                    <button
+                      key={option.mode}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => switchView(option.mode)}
+                      className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C518] ${
+                        active
+                          ? option.mode === 'management'
+                            ? 'bg-gray-900 text-white'
+                            : 'bg-[#FFD600] text-gray-900'
+                          : 'text-gray-600 hover:bg-gray-100'
+                      }`}
+                    >
+                      {option.icon}
+                      <span>{option.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             )}
             {navItems.length > 1 && (
               <nav aria-label="Ana menü" className="hidden md:flex items-center gap-1.5">
@@ -206,6 +232,33 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, breadcrumbs }) =
           </div>
         </div>
       </header>
+
+      {showSwitch && (
+        <div
+          role="status"
+          className={`print:hidden border-b text-sm ${
+            viewMode === 'management'
+              ? 'bg-gray-900 text-white border-gray-900'
+              : 'bg-[#FFF6BF] text-gray-900 border-[#E0B10F]/40'
+          }`}
+        >
+          <div className="max-w-[1600px] w-full px-4 sm:px-6 lg:px-8 mx-auto py-2 flex items-center gap-2">
+            {viewMode === 'management' ? (
+              <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <GraduationCap className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
+            <span className="font-semibold">
+              {viewMode === 'management' ? `${managementLabel} görünümü` : 'Öğretim elemanı görünümü'}
+            </span>
+            <span className={viewMode === 'management' ? 'text-gray-300' : 'text-gray-600'}>
+              {viewMode === 'management'
+                ? '· Yönetim panelleri, kapsamdaki tüm dersler ve denetim kayıtları açık.'
+                : '· Yalnızca size atanmış dersler gösterilir.'}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* BREADCRUMB BARI */}
       {breadcrumbs && breadcrumbs.length > 0 && (
