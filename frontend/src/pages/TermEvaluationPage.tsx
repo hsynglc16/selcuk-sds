@@ -300,7 +300,7 @@ export const TermEvaluationPage: React.FC = () => {
                         <td className="px-3 py-2 font-bold">{s.letterGrade}</td>
                         <td
                           className={`px-3 py-2 font-semibold ${
-                            s.status === 'Kaldı' ? 'text-red-600' : s.status === 'Şartlı Geçti' ? 'text-amber-600' : 'text-emerald-600'
+                            s.status === 'Kaldı' ? 'text-red-600' : s.status === 'Şartlı Geçer' ? 'text-amber-600' : 'text-emerald-600'
                           }`}
                         >
                           {s.status}

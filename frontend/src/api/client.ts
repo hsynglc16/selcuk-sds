@@ -227,7 +227,7 @@ export function calculateTermScoreAndGrade(
   usedMakeup: boolean;
   termScore: number;
   letterGrade: string;
-  status: 'Geçti' | 'Şartlı Geçti' | 'Kaldı';
+  status: 'Geçti' | 'Şartlı Geçer' | 'Kaldı';
 } {
   const mid = midtermScore !== null && midtermScore !== undefined && midtermScore > 0 ? midtermScore : 0;
   const fin = finalScore !== null && finalScore !== undefined && finalScore > 0 ? finalScore : 0;
@@ -242,7 +242,7 @@ export function calculateTermScoreAndGrade(
   const matched = ranges.find((r) => roundedForGrade >= r.min && roundedForGrade <= r.max);
   const letterGrade = matched?.letter ?? 'FF';
   const status =
-    letterGrade === 'FF' ? 'Kaldı' : letterGrade === 'DC' ? 'Şartlı Geçti' : 'Geçti';
+    letterGrade === 'FF' ? 'Kaldı' : letterGrade === 'DC' ? 'Şartlı Geçer' : 'Geçti';
 
   return {
     effectiveFinalScore,

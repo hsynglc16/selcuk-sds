@@ -68,7 +68,7 @@ public static class TermScoreCalculator
         var status = letter switch
         {
             "FF" => "Kaldı",
-            "DC" => "Şartlı Geçti",
+            "DC" => "Şartlı Geçer",
             _ => "Geçti"
         };
 

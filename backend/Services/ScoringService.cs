@@ -2093,7 +2093,7 @@ public sealed class ScoringService(
             var status = letterGrade switch
             {
                 "FF" => "Kaldı",
-                "DC" => "Şartlı Geçti",
+                "DC" => "Şartlı Geçer",
                 _ => "Geçti"
             };
 

@@ -230,7 +230,7 @@ describe('3. Dönem Sonu Puanı, Bütünleme Kuralı ve Harf Notu Dönüşümü'
     [80, 80, 'BB', 'Geçti'],
     [70, 72, 'CB', 'Geçti'],
     [60, 65, 'CC', 'Geçti'],
-    [50, 55, 'DC', 'Şartlı Geçti'],
+    [50, 55, 'DC', 'Şartlı Geçer'],
     [30, 40, 'FF', 'Kaldı'],
     [0, 0, 'FF', 'Kaldı'],
   ])(
