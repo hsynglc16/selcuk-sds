@@ -54,7 +54,7 @@ public class AcceptanceCriteriaTests
         Assert.Equal(404, FilterHarness.StatusOf(await FilterHarness.RunAsync(access, Action("OfferingsController", "Get"), f.EemOfferingId)));
 
         var users = new UsersController(f.Db, access, new TemporaryPasswordService(new BCryptPasswordHasher(4)),
-            new AuditLogger(f.Db, new FakeCurrentUser(f.HeadBmId)), new FakeCurrentUser(f.HeadBmId));
+            new AuditLogger(f.Db, new FakeCurrentUser(f.HeadBmId)), new FakeCurrentUser(f.HeadBmId), new FakeStaffDirectory());
         var list = Assert.IsType<OkObjectResult>((await users.List(CancellationToken.None)).Result);
         var visible = Assert.IsAssignableFrom<IReadOnlyList<UserDto>>(list.Value);
         Assert.DoesNotContain(visible, u => u.HomeDepartmentId == f.EemId);

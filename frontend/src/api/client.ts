@@ -343,7 +343,22 @@ export const roleAssignmentsApi = {
   },
 };
 
+/** Result of refreshing Bologna-created accounts' e-mails from the university staff directory. */
+export interface SyncDirectoryEmailsResult {
+  updated: number;
+  alreadyCorrect: number;
+  notFound: string[];
+  conflicts: string[];
+}
+
 export const usersApi = {
+  syncDirectoryEmails: async (departmentId: number): Promise<SyncDirectoryEmailsResult> => {
+    const { data } = await apiClient.post<SyncDirectoryEmailsResult>('/users/sync-directory-emails', null, {
+      params: { departmentId },
+      timeout: 120000,
+    });
+    return data;
+  },
   directory: async (): Promise<UserDirectoryItemDto[]> => {
     const { data } = await apiClient.get<UserDirectoryItemDto[]>('/users/directory');
     return data;

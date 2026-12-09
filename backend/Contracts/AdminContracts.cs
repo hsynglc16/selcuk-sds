@@ -174,3 +174,6 @@ public sealed class UpdateOpticalFormSettingsRequest
     [Range(1, MaxIndex, ErrorMessage = RangeMessage)] public int AnswersStart { get; set; } = 42;
     public int? QuestionCount { get; set; }
 }
+
+/// <summary>Result of refreshing Bologna-created accounts' e-mails from the university staff directory.</summary>
+public sealed record SyncDirectoryEmailsResultDto(int Updated, int AlreadyCorrect, IReadOnlyList<string> NotFound, IReadOnlyList<string> Conflicts);

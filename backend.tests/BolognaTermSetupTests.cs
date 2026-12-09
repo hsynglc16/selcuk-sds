@@ -8,18 +8,47 @@ using SelcukSDS.Api.Services;
 using SelcukSDS.Api.Services.Access;
 using SelcukSDS.Api.Services.Audit;
 using SelcukSDS.Api.Services.Bologna;
+using Microsoft.Extensions.Logging.Abstractions;
 using SelcukSDS.Tests.TestSupport;
 
 namespace SelcukSDS.Tests;
 
 public class BolognaTermSetupTests
 {
-    private static BolognaTermSetupController Controller(OrgFixture f, int actorId, FakeBolognaClient client)
+    private static BolognaTermSetupController Controller(OrgFixture f, int actorId, FakeBolognaClient client, IStaffDirectory? directory = null)
     {
         var user = new FakeCurrentUser(actorId);
         var audit = new AuditLogger(f.Db, user);
         return new BolognaTermSetupController(f.Db, new AccessScopeService(f.Db, user),
-            new BolognaTermSetupService(f.Db, client, audit, user, new OutcomeSetService(f.Db, audit, user), new BCryptPasswordHasher(workFactor: 4)));
+            new BolognaTermSetupService(f.Db, client, audit, user, new OutcomeSetService(f.Db, audit, user), new BCryptPasswordHasher(workFactor: 4),
+                directory ?? new FakeStaffDirectory(), NullLogger<BolognaTermSetupService>.Instance));
+    }
+
+    [Fact]
+    public async Task New_coordinator_gets_the_email_from_the_university_staff_directory()
+    {
+        var (f, client, _) = await ArrangeAsync();
+        var directory = new FakeStaffDirectory(new StaffDirectoryEntry(
+            "Dr. Öğr. Üyesi", "Sema Servi", "sservi@selcuk.edu.tr", "https://selcuk.edu.tr/icerik/personelbilgi/sservi", "Matematik", "Fen Fakültesi"));
+
+        var result = Ok(await Controller(f, f.HeadBmId, client, directory).Setup(f.BmId,
+            new TermSetupRequest { TermId = f.ActiveTermId, BolognaCourseIds = ["38467"] }, default));
+
+        var item = Assert.Single(result.Results);
+        Assert.True(item.UserCreated);
+        Assert.True(item.Warning is null || !item.Warning.Contains("rehber"));
+        Assert.Equal("sservi@selcuk.edu.tr", (await f.Db.Users.SingleAsync(u => u.FullName == "Sema Servi")).Email);
+    }
+
+    [Fact]
+    public async Task Coordinator_missing_from_the_directory_gets_a_placeholder_and_a_warning()
+    {
+        var (f, client, _) = await ArrangeAsync();
+
+        var result = Ok(await Controller(f, f.HeadBmId, client).Setup(f.BmId,
+            new TermSetupRequest { TermId = f.ActiveTermId, BolognaCourseIds = ["38467"] }, default));
+
+        Assert.Contains("personel rehberinde bulunamadı", Assert.Single(result.Results).Warning);
     }
 
     private static (int Status, string? Code) Problem<T>(ActionResult<T> result)

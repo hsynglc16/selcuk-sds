@@ -23,6 +23,9 @@ Tüm öğrenci verileri sentetiktir (KVKK). Gerçek örnek dosyaları (`ornek_op
 | ogretim@selcuk.edu.tr | Bilgisayar Mühendisliği bölüm başkanı |
 | ahmet@selcuk.edu.tr | Öğretim elemanı (FİZİK-1 sorumlusu) |
 | zeynep@selcuk.edu.tr | Öğretim elemanı (MATEMATİK-1 yardımcısı) |
+| eem.baskan@ / mm.baskan@ / mek.baskan@ / mmm.baskan@selcuk.edu.tr | Elektrik-Elektronik, Makine, Mekatronik, Metalurji ve Malzeme bölüm başkanları (demo); her biri Bölüm Paneli → Ders Açılışları → "Dönemi Bologna'dan Başlat" ile kendi bölümünün derslerini çeker |
+
+Bologna'dan açılan öğretim elemanı hesaplarının e-postası, selcuk.edu.tr personel rehberindeki profilinden alınır. Rehberde bulunamayan kişiye geçici adres verilir ve dönem başlatma sonucunda uyarı gösterilir. Mevcut hesaplar için: Bölüm Paneli → Kullanıcılar → "E-postaları Personel Rehberinden Güncelle".
 
 ## 3. Tıklama sırası
 
@@ -65,7 +68,7 @@ Sentetik yükleme dosyaları: `C:\Users\hsyng\OneDrive\Masaüstü\selcuk-sds\.pl
 |---|---|
 | Değerlendirme planı (§3: ağırlıklar, bütünleme, proje, ödev, quiz) | Dönem Değerlendirme sayfası → plan düzenleyici |
 | Dönemi Bologna'dan başlatma, hoca/yardımcı atama | Bölüm Paneli → Bologna dönem kurulumu, Ders Açılışları |
-| Rol geçişi | Üst çubuktaki "Öğretim Elemanı Görünümü" / "Yönetim Paneline Dön" düğmesi |
+| Rol geçişi | Üst çubuktaki "Öğretim Elemanı / Bölüm Başkanı (Dekanlık)" anahtarı; öğretim elemanı görünümünde yalnızca kişinin kendi dersleri görünür, yönetim panelleri ve denetim kayıtları gizlenir |
 | Yapay zekâ ile cevap anahtarı (§3, §4) | Sınavı Düzenle → Cevap Anahtarı → "Soru dosyasından yapay zekâ ile anahtar çıkar". Okunamayan sorular sarı işaretlenir; "Taslağı anahtara aktar" → kontrol → "Cevap anahtarını kaydet". |
 | Soru–çıktı eşleştirmesi (§4) | Sınavı Düzenle → Öğrenme Çıktıları → "Yapay zekâ ile öner". Her soru için Birincil/İkincil ilişki ve % pay seçilir; bir sorunun payları toplamı %100'ü aşamaz (çift sayım yok). |
 | İyileştirme önerileri (§4) | Sınav Analizi sayfasının altı: "Yapay zekâ ile öneri üret". Öneriler kabul edilir, düzenlenir veya reddedilir; öğretim elemanı kendi değerlendirmesini de yazar. Analizle tutarsız öneriler sunucuda elenir. |

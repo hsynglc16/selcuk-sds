@@ -33,7 +33,9 @@ public sealed class BolognaTermSetupService(
     IAuditLogger audit,
     ICurrentUser currentUser,
     IOutcomeSetService outcomeSets,
-    IPasswordHasher hasher) : IBolognaTermSetupService
+    IPasswordHasher hasher,
+    IStaffDirectory staffDirectory,
+    ILogger<BolognaTermSetupService> logger) : IBolognaTermSetupService
 {
     private const int MaxParallelRequests = 4;
     private const string EmailDomain = "selcuk.edu.tr";
@@ -97,6 +99,7 @@ public sealed class BolognaTermSetupService(
         var users = await ActiveUsersByKeyAsync(ct);
         var actorId = currentUser.RequireUserId();
         var results = new List<TermSetupResultItemDto>();
+        IReadOnlyDictionary<string, StaffDirectoryEntry>? directory = null;
 
         await using var tx = await db.BeginTransactionIfRelationalAsync(ct);
         try
@@ -167,9 +170,16 @@ public sealed class BolognaTermSetupService(
                     var key = instructor.FullName.ToUpper(TrCulture);
                     if (!users.TryGetValue(key, out var user))
                     {
-                        user = await CreateStaffUserAsync(instructor, departmentId, ct);
+                        directory ??= await LoadDirectoryAsync(ct);
+                        var entry = directory.GetValueOrDefault(InstructorNames.MatchKey(instructor.FullName));
+                        (user, var emailFromDirectory) = await CreateStaffUserAsync(instructor, departmentId, entry, ct);
                         users[key] = user;
                         userCreated = true;
+                        if (!emailFromDirectory)
+                        {
+                            warning = AppendWarning(warning,
+                                "Öğretim elemanı üniversite personel rehberinde bulunamadı; geçici e-posta atandı, Kullanıcılar'dan düzeltin.");
+                        }
                     }
 
                     var staff = new OfferingStaff
@@ -319,13 +329,24 @@ public sealed class BolognaTermSetupService(
     /// Staff account for an unmatched coordinator. Its password is an unusable random secret; the head issues a
     /// temporary password later through the normal reset flow.
     /// </summary>
-    private async Task<UserRef> CreateStaffUserAsync(InstructorName instructor, int departmentId, CancellationToken ct)
+    private async Task<(UserRef User, bool EmailFromDirectory)> CreateStaffUserAsync(
+        InstructorName instructor, int departmentId, StaffDirectoryEntry? entry, CancellationToken ct)
     {
-        var local = InstructorNames.EmailLocalPart(instructor.FullName);
-        var email = $"{local}@{EmailDomain}";
-        for (var n = 2; await db.Users.AnyAsync(u => u.Email == email, ct) || db.Users.Local.Any(u => u.Email == email); n++)
+        string email;
+        var emailFromDirectory = entry is not null && !await EmailTakenAsync(EmailNormalizer.Normalize(entry.Email), ct);
+        if (emailFromDirectory)
         {
-            email = $"{local}{n}@{EmailDomain}";
+            email = entry!.Email;
+        }
+        else
+        {
+            // Not in the directory: a placeholder the head corrects later (the warning says so).
+            var local = InstructorNames.EmailLocalPart(instructor.FullName);
+            email = $"{local}@{EmailDomain}";
+            for (var n = 2; await EmailTakenAsync(email, ct); n++)
+            {
+                email = $"{local}{n}@{EmailDomain}";
+            }
         }
 
         string personnelId;
@@ -349,9 +370,27 @@ public sealed class BolognaTermSetupService(
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
         audit.Record(AuditActions.UserCreated, nameof(User), user.Id,
-            newValues: new { user.Email, user.PersonnelId, user.FullName, user.HomeDepartmentId, Source = "BolognaTermSetup" },
+            newValues: new { user.Email, user.PersonnelId, user.FullName, user.HomeDepartmentId, Source = "BolognaTermSetup",
+                EmailSource = emailFromDirectory ? entry!.ProfileUrl : null },
             departmentId: departmentId);
-        return new UserRef(user.Id, user.FullName);
+        return (new UserRef(user.Id, user.FullName), emailFromDirectory);
+    }
+
+    private async Task<bool> EmailTakenAsync(string email, CancellationToken ct) =>
+        await db.Users.AnyAsync(u => u.Email == email, ct) || db.Users.Local.Any(u => u.Email == email);
+
+    /// <summary>The directory is optional: when it cannot be read, accounts get placeholder e-mails and a warning.</summary>
+    private async Task<IReadOnlyDictionary<string, StaffDirectoryEntry>> LoadDirectoryAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await staffDirectory.LoadAsync(ct);
+        }
+        catch (BolognaUnavailableException ex)
+        {
+            logger.LogWarning(ex, "Staff directory unavailable during term setup.");
+            return new Dictionary<string, StaffDirectoryEntry>();
+        }
     }
 
     private async Task<Dictionary<string, Course>> CatalogByCodeAsync(int departmentId, CancellationToken ct)

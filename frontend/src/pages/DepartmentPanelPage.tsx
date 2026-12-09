@@ -194,6 +194,7 @@ const UsersSection: React.FC<
   const { user: currentUser } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [editing, setEditing] = useState<UserDto | 'new' | null>(null);
   const [form, setForm] = useState<SaveUserRequest>(emptyUserForm(departmentId));
 
@@ -242,6 +243,23 @@ const UsersSection: React.FC<
     onError: (err) => setError(extractErrorMessage(err, 'Kullanıcı kaydedilemedi.')),
   });
 
+  const syncMutation = useMutation({
+    mutationFn: () => usersApi.syncDirectoryEmails(departmentId as number),
+    onSuccess: (res) => {
+      setError(null);
+      invalidate();
+      const parts = [`${res.updated} hesabın e-postası personel rehberindeki profilinden güncellendi`];
+      if (res.alreadyCorrect > 0) parts.push(`${res.alreadyCorrect} hesap zaten doğru`);
+      if (res.notFound.length > 0) parts.push(`rehberde bulunamayanlar: ${res.notFound.join(', ')}`);
+      if (res.conflicts.length > 0) parts.push(`e-postası başka hesapta kayıtlı olanlar: ${res.conflicts.join(', ')}`);
+      setSyncMessage(`${parts.join('; ')}.`);
+    },
+    onError: (err) => {
+      setSyncMessage(null);
+      setError(extractErrorMessage(err, 'Personel rehberine ulaşılamadı.'));
+    },
+  });
+
   const activeMutation = useMutation({
     mutationFn: (u: UserDto) => (u.isActive ? usersApi.deactivate(u.id) : usersApi.activate(u.id)),
     onSuccess: () => {
@@ -284,13 +302,28 @@ const UsersSection: React.FC<
         title="Kullanıcılar"
         description="Yeni hesaplara tek kullanımlık, 72 saat geçerli geçici şifre verilir."
         actions={
-          <button type="button" onClick={() => openEditor('new')} className={primaryButtonClass}>
-            <UserPlus className="w-4 h-4" />
-            Yeni Kullanıcı
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {departmentId !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => syncMutation.mutate()}
+                disabled={syncMutation.isPending}
+                title="Bologna'dan açılan hesapların e-postalarını selcuk.edu.tr personel rehberindeki profillerinden alır."
+                className={secondaryButtonClass}
+              >
+                <RefreshCw className={`w-4 h-4 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
+                {syncMutation.isPending ? 'Rehber okunuyor…' : 'E-postaları Personel Rehberinden Güncelle'}
+              </button>
+            )}
+            <button type="button" onClick={() => openEditor('new')} className={primaryButtonClass}>
+              <UserPlus className="w-4 h-4" />
+              Yeni Kullanıcı
+            </button>
+          </div>
         }
       />
       {!editing && <Alert kind="error" message={error} onClose={() => setError(null)} />}
+      {!editing && <Alert kind="success" message={syncMessage} onClose={() => setSyncMessage(null)} />}
 
       <input
         type="search"

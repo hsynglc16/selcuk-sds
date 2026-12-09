@@ -230,11 +230,10 @@ const AddStaffForm: React.FC<{
   onAdd: (userId: number) => void;
 }> = ({ role, candidates, pending, onAdd }) => {
   const [selected, setSelected] = useState<number | ''>('');
-  const [filter, setFilter] = useState('');
-  const visible = useMemo(() => {
-    const q = filter.trim().toLocaleLowerCase('tr-TR');
-    return q ? candidates.filter((c) => c.fullName.toLocaleLowerCase('tr-TR').includes(q)) : candidates;
-  }, [candidates, filter]);
+  const visible = useMemo(
+    () => [...candidates].sort((a, b) => a.fullName.localeCompare(b.fullName, 'tr-TR')),
+    [candidates]
+  );
   const label = role === 'Responsible' ? 'Sorumlu ekle' : 'Yardımcı ekle';
 
   return (
@@ -249,18 +248,11 @@ const AddStaffForm: React.FC<{
       }}
     >
       <div className="flex-1 min-w-[180px]">
-        <label className="block text-[11px] font-semibold text-gray-700 mb-1" htmlFor={`filter-${role}`}>
+        <label className="block text-[11px] font-semibold text-gray-700 mb-1" htmlFor={`staff-${role}`}>
           {label}
         </label>
-        <input
-          id={`filter-${role}`}
-          type="search"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          placeholder="İsimle ara"
-          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-xs mb-1.5 focus:outline-none focus:ring-2 focus:ring-[#F5C518]"
-        />
         <select
+          id={`staff-${role}`}
           aria-label={`${label} — öğretim elemanı`}
           value={selected}
           onChange={(e) => setSelected(e.target.value === '' ? '' : Number(e.target.value))}

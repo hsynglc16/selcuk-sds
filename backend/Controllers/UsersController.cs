@@ -8,6 +8,7 @@ using SelcukSDS.Api.Domain.Entities;
 using SelcukSDS.Api.Services;
 using SelcukSDS.Api.Services.Access;
 using SelcukSDS.Api.Services.Audit;
+using SelcukSDS.Api.Services.Bologna;
 
 namespace SelcukSDS.Api.Controllers;
 
@@ -18,8 +19,74 @@ public sealed class UsersController(
     IAccessScopeService access,
     ITemporaryPasswordService temporaryPasswords,
     IAuditLogger audit,
-    ICurrentUser currentUser) : ApiControllerBase
+    ICurrentUser currentUser,
+    IStaffDirectory staffDirectory) : ApiControllerBase
 {
+    /// <summary>Prefix of personnel numbers generated for accounts opened from Bologna (no real number is published).</summary>
+    public const string BolognaPersonnelPrefix = "BLG";
+
+    /// <summary>
+    /// Replaces the e-mails of a department's Bologna-created accounts with the ones on their profile in the
+    /// university staff directory (selcuk.edu.tr telefon rehberi). Manually created accounts are never touched.
+    /// </summary>
+    [HttpPost("sync-directory-emails")]
+    public async Task<ActionResult<SyncDirectoryEmailsResultDto>> SyncDirectoryEmails([FromQuery] int departmentId, CancellationToken ct)
+    {
+        if (await EnsureAsync(access, Permission.ManageUsers, new AccessTarget(DepartmentId: departmentId), ct) is { } denied)
+        {
+            return denied;
+        }
+
+        IReadOnlyDictionary<string, StaffDirectoryEntry> directory;
+        try
+        {
+            directory = await staffDirectory.LoadAsync(ct);
+        }
+        catch (BolognaUnavailableException ex)
+        {
+            return Failure(ServiceErrorType.Upstream, ex.Message, ErrorCodes.BolognaUnavailable);
+        }
+
+        var users = await db.Users
+            .Where(u => u.HomeDepartmentId == departmentId && u.PersonnelId.StartsWith(BolognaPersonnelPrefix))
+            .OrderBy(u => u.FullName)
+            .ToListAsync(ct);
+
+        int updated = 0, alreadyCorrect = 0;
+        var notFound = new List<string>();
+        var conflicts = new List<string>();
+        foreach (var user in users)
+        {
+            if (!directory.TryGetValue(InstructorNames.MatchKey(user.FullName), out var entry))
+            {
+                notFound.Add(user.FullName);
+                continue;
+            }
+
+            var email = EmailNormalizer.Normalize(entry.Email);
+            if (email == user.Email)
+            {
+                alreadyCorrect++;
+                continue;
+            }
+
+            if (await db.Users.AnyAsync(u => u.Id != user.Id && u.Email == email, ct))
+            {
+                conflicts.Add(user.FullName);
+                continue;
+            }
+
+            var old = new { user.Email };
+            user.Email = email;
+            audit.Record(AuditActions.UserUpdated, nameof(User), user.Id, oldValues: old,
+                newValues: new { user.Email, Source = "StaffDirectory", entry.ProfileUrl }, departmentId: departmentId);
+            updated++;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Ok(new SyncDirectoryEmailsResultDto(updated, alreadyCorrect, notFound, conflicts));
+    }
+
     /// <summary>Atama ekranları için aktif personel listesi (öğrenci verisi içermez).</summary>
     [HttpGet("directory")]
     public async Task<ActionResult<IReadOnlyList<UserDirectoryItemDto>>> Directory(CancellationToken ct) =>

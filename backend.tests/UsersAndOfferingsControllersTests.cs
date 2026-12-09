@@ -20,7 +20,7 @@ public class UsersAndOfferingsControllersTests
 
     private UsersController Users(OrgFixture f, int actorId) => new(
         f.Db, new AccessScopeService(f.Db, new FakeCurrentUser(actorId)), new TemporaryPasswordService(_hasher),
-        new AuditLogger(f.Db, new FakeCurrentUser(actorId)), new FakeCurrentUser(actorId));
+        new AuditLogger(f.Db, new FakeCurrentUser(actorId)), new FakeCurrentUser(actorId), new FakeStaffDirectory());
 
     private PasswordResetsController Resets(OrgFixture f, int actorId) => new(
         f.Db,

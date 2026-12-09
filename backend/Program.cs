@@ -57,6 +57,16 @@ builder.Services.AddHttpClient<IBolognaClient, BolognaClient>(client =>
         AutomaticDecompression = System.Net.DecompressionMethods.All,
         AllowAutoRedirect = true
     });
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<IStaffDirectory, StaffDirectoryClient>(client =>
+    {
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("SelcukSDS-StaffDirectory/1.0");
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    {
+        AutomaticDecompression = System.Net.DecompressionMethods.All,
+        AllowAutoRedirect = true
+    });
 builder.Services.AddScoped<IBolognaImportService, BolognaImportService>();
 builder.Services.AddScoped<IBolognaTermSetupService, BolognaTermSetupService>();
 builder.Services.AddScoped<IOutcomeSetService, OutcomeSetService>();
@@ -71,7 +81,7 @@ builder.Services.AddScoped<IAuditLogger, AuditLogger>();
 // AI (Gemini REST). The key is read from user-secrets/env (Gemini:ApiKey); without it AI endpoints return 503.
 builder.Services.Configure<SelcukSDS.Api.Services.Ai.GeminiOptions>(configuration.GetSection(SelcukSDS.Api.Services.Ai.GeminiOptions.SectionName));
 builder.Services.AddHttpClient<SelcukSDS.Api.Services.Ai.IGeminiClient, SelcukSDS.Api.Services.Ai.GeminiClient>(client =>
-    client.Timeout = TimeSpan.FromSeconds(Math.Max(5, configuration.GetValue("Gemini:TimeoutSeconds", 60)) + 5));
+    client.Timeout = TimeSpan.FromSeconds(Math.Max(5, configuration.GetValue("Gemini:TimeoutSeconds", 170)) + 5));
 builder.Services.AddScoped<SelcukSDS.Api.Services.Ai.IAiGateway, SelcukSDS.Api.Services.Ai.AiGateway>();
 builder.Services.AddScoped<SelcukSDS.Api.Services.Ai.IAiExamDataSource, SelcukSDS.Api.Services.Ai.AiExamDataSource>();
 builder.Services.AddScoped<SelcukSDS.Api.Services.Ai.IAiAnswerKeyService, SelcukSDS.Api.Services.Ai.AiAnswerKeyService>();

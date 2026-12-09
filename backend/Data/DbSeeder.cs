@@ -32,9 +32,12 @@ public static class DbSeeder
             await db.SaveChangesAsync(ct);
         }
 
-        var bm = await EnsureDepartmentAsync(db, faculty.Id, "BM", "Bilgisayar Mühendisliği", ct);
-        await EnsureDepartmentAsync(db, faculty.Id, "EEM", "Elektrik-Elektronik Mühendisliği", ct);
-        await EnsureDepartmentAsync(db, faculty.Id, "MM", "Makine Mühendisliği", ct);
+        Department bm = null!;
+        foreach (var (code, name, programId) in TechnologyDepartments)
+        {
+            var dept = await EnsureDepartmentAsync(db, faculty.Id, code, name, programId, ct);
+            if (code == "BM") bm = dept;
+        }
 
         var dean = await db.Users.FirstOrDefaultAsync(u => u.Email == DeanEmail, ct);
         if (dean is null)
@@ -130,6 +133,22 @@ public static class DbSeeder
             });
         }
 
+        // One demo head per other Technology department, so each can start its own term from Bologna.
+        var personnelNo = 12346;
+        foreach (var (code, name, _) in TechnologyDepartments.Where(d => d.Code != "BM"))
+        {
+            var dept = await db.Departments.FirstAsync(d => d.FacultyId == faculty.Id && d.Code == code, ct);
+            var deptHead = await EnsureDemoUserAsync(db, hasher, password, $"{code.ToLowerInvariant()}.baskan@selcuk.edu.tr",
+                (personnelNo++).ToString(System.Globalization.CultureInfo.InvariantCulture), $"Demo Bölüm Başkanı ({name})", "Prof. Dr.", dept.Id, ct);
+            if (!await db.UserRoleAssignments.AnyAsync(a => a.DepartmentId == dept.Id && a.Role == OrgRole.DepartmentHead && a.RevokedAt == null, ct))
+            {
+                db.UserRoleAssignments.Add(new UserRoleAssignment
+                {
+                    UserId = deptHead.Id, Role = OrgRole.DepartmentHead, DepartmentId = dept.Id, AssignedById = dean.Id
+                });
+            }
+        }
+
         var bil301 = await EnsureCourseAsync(db, bm.Id, "BIL301", "Veri Yapıları ve Algoritmalar", 5, ct);
         var bil202 = await EnsureCourseAsync(db, bm.Id, "BIL202", "Nesne Yönelimli Programlama", 3, ct);
 
@@ -145,15 +164,33 @@ public static class DbSeeder
         logger.LogInformation("Seed: demo dönem, bölüm başkanı, öğretim elemanları ve ders açılışları hazır.");
     }
 
-    private static async Task<Department> EnsureDepartmentAsync(AppDbContext db, int facultyId, string code, string name, CancellationToken ct)
+    /// <summary>Technology Faculty departments and their program ids on bologna.selcuk.edu.tr (/tr/Dersler/{id}).</summary>
+    internal static readonly (string Code, string Name, string BolognaProgramId)[] TechnologyDepartments =
+    [
+        ("BM", "Bilgisayar Mühendisliği", "teknoloji-bilgisayar_muhendisligi-bilgisayar_muhendisligi-lisans"),
+        ("EEM", "Elektrik-Elektronik Mühendisliği", "teknoloji-elektrik_elektronik_muhendisligi-elektrik_elektronik_muhendisligi-lisans"),
+        ("MM", "Makine Mühendisliği", "teknoloji-makine_muhendisligi-makine_muhendisligi-lisans"),
+        ("MEK", "Mekatronik Mühendisliği", "teknoloji-mekatronik_muhendisligi-mekatronik_muhendisligi-lisans"),
+        ("MMM", "Metalurji ve Malzeme Mühendisliği", "teknoloji-metalurji_ve_malzeme_muhendisligi-metalurji_ve_malzeme_muhendisligi-lisans")
+    ];
+
+    private static async Task<Department> EnsureDepartmentAsync(
+        AppDbContext db, int facultyId, string code, string name, string bolognaProgramId, CancellationToken ct)
     {
         var dept = await db.Departments.FirstOrDefaultAsync(d => d.FacultyId == facultyId && d.Code == code, ct);
         if (dept is not null)
         {
+            // Fill a missing program id only; one set by Dekanlık is never overwritten.
+            if (string.IsNullOrWhiteSpace(dept.BolognaProgramId))
+            {
+                dept.BolognaProgramId = bolognaProgramId;
+                await db.SaveChangesAsync(ct);
+            }
+
             return dept;
         }
 
-        dept = new Department { FacultyId = facultyId, Code = code, Name = name };
+        dept = new Department { FacultyId = facultyId, Code = code, Name = name, BolognaProgramId = bolognaProgramId };
         db.Departments.Add(dept);
         await db.SaveChangesAsync(ct);
         return dept;
