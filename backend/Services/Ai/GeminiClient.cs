@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -21,7 +22,7 @@ public sealed class GeminiOptions
     /// <summary>"low" keeps latency well under the timeout. Leave empty for models without thinking levels.</summary>
     public string? ThinkingLevel { get; set; } = "low";
 
-    public int TimeoutSeconds { get; set; } = 60;
+    public int TimeoutSeconds { get; set; } = 170;
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
 }
@@ -100,54 +101,76 @@ public sealed class GeminiClient(HttpClient http, IOptions<GeminiOptions> option
         };
 
         var baseUrl = _options.BaseUrl.EndsWith('/') ? _options.BaseUrl : _options.BaseUrl + "/";
-        using var message = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}models/{Uri.EscapeDataString(Model)}:generateContent")
-        {
-            Content = new StringContent(body.ToJsonString(RequestJson), Encoding.UTF8, "application/json")
-        };
-        message.Headers.Add("x-goog-api-key", _options.ApiKey);
+        var url = $"{baseUrl}models/{Uri.EscapeDataString(Model)}:generateContent";
+        var payload = body.ToJsonString(RequestJson);
 
+        // One overall deadline covers every attempt, so a retry never extends the caller's wait.
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, _options.TimeoutSeconds)));
 
-        HttpResponseMessage response;
         var watch = Stopwatch.StartNew();
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            response = await http.SendAsync(message, timeout.Token);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            throw new AiUpstreamException($"Yapay zekâ servisi {_options.TimeoutSeconds} saniye içinde yanıt vermedi.");
-        }
-        catch (HttpRequestException ex)
-        {
-            throw new AiUpstreamException("Yapay zekâ servisine ulaşılamadı.", ex);
-        }
+            using var message = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent(payload, Encoding.UTF8, "application/json")
+            };
+            message.Headers.Add("x-goog-api-key", _options.ApiKey);
 
-        using (response)
-        {
             string raw;
+            HttpStatusCode status;
             try
             {
+                using var response = await http.SendAsync(message, timeout.Token);
+                status = response.StatusCode;
                 raw = await response.Content.ReadAsStringAsync(timeout.Token);
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
                 throw new AiUpstreamException($"Yapay zekâ servisi {_options.TimeoutSeconds} saniye içinde yanıt vermedi.");
             }
-
-            if (!response.IsSuccessStatusCode)
+            catch (HttpRequestException ex)
             {
-                // Log only the status and the provider's error message; the request body is never logged.
-                var providerMessage = TryReadErrorMessage(raw);
-                logger.LogWarning("Gemini call failed: {Status} {Message}", (int)response.StatusCode, providerMessage);
-                throw new AiUpstreamException($"Yapay zekâ servisi hata döndü ({(int)response.StatusCode}).");
+                throw new AiUpstreamException("Yapay zekâ servisine ulaşılamadı.", ex);
             }
 
-            logger.LogInformation("Gemini call succeeded in {Elapsed} ms.", watch.ElapsedMilliseconds);
-            return ParseResponse(raw, Model);
+            if ((int)status is >= 200 and < 300)
+            {
+                logger.LogInformation("Gemini call succeeded in {Elapsed} ms (attempt {Attempt}).", watch.ElapsedMilliseconds, attempt);
+                return ParseResponse(raw, Model);
+            }
+
+            // Log only the status and the provider's error message; the request body is never logged.
+            var providerMessage = TryReadErrorMessage(raw);
+            logger.LogWarning("Gemini call failed: {Status} {Message} (attempt {Attempt})", (int)status, providerMessage, attempt);
+
+            if (attempt < MaxAttempts && IsTransient(status))
+            {
+                try
+                {
+                    await Task.Delay(RetryDelay(attempt), timeout.Token);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    throw new AiUpstreamException($"Yapay zekâ servisi {_options.TimeoutSeconds} saniye içinde yanıt vermedi.");
+                }
+                continue;
+            }
+
+            throw new AiUpstreamException(status == HttpStatusCode.ServiceUnavailable
+                ? "Yapay zekâ servisi şu an yoğun (503); birkaç dakika sonra tekrar deneyin."
+                : $"Yapay zekâ servisi hata döndü ({(int)status}).");
         }
     }
+
+    /// <summary>Attempts per call; overload answers (429/500/503) are retried with a short backoff.</summary>
+    internal const int MaxAttempts = 3;
+
+    internal static bool IsTransient(HttpStatusCode status) =>
+        status is HttpStatusCode.TooManyRequests or HttpStatusCode.InternalServerError
+            or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
+
+    internal static TimeSpan RetryDelay(int attempt) => TimeSpan.FromSeconds(attempt * 3);
 
     internal static GeminiResponse ParseResponse(string raw, string model)
     {
