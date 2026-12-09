@@ -1,4 +1,5 @@
 import React from 'react';
+import { CourseTypeBadge } from './CourseTypeBadge';
 import { thClass, tdClass } from '../PanelShell';
 import { groupTermSetupCourses } from '../../lib/termSetup';
 import type { TermSetupCourseDto } from '../../types';
@@ -53,7 +54,7 @@ export const TermSetupTable: React.FC<TermSetupTableProps> = ({ courses, selecte
                   </th>
                   <th className={thClass}>Kod</th>
                   <th className={thClass}>Ders</th>
-                  <th className={thClass}>Z/S</th>
+                  <th className={thClass}>Tür</th>
                   <th className={thClass}>AKTS</th>
                   <th className={thClass}>Öğretim elemanı</th>
                   <th className={thClass}>Durum</th>
@@ -74,7 +75,9 @@ export const TermSetupTable: React.FC<TermSetupTableProps> = ({ courses, selecte
                     </td>
                     <td className={`${tdClass} font-semibold whitespace-nowrap`}>{c.code}</td>
                     <td className={tdClass}>{c.name}</td>
-                    <td className={tdClass}>{c.courseType === 'Compulsory' ? 'Z' : c.courseType === 'Elective' ? 'S' : '—'}</td>
+                    <td className={tdClass}>
+                      <CourseTypeBadge name={c.name} type={c.courseType} />
+                    </td>
                     <td className={tdClass}>{c.ects ?? '—'}</td>
                     <td className={tdClass}>
                       {c.matchedUserFullName ? (

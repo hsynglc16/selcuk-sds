@@ -19,6 +19,36 @@ export const COURSE_TYPE_LABELS: Record<CourseType, string> = {
   Elective: 'S',
 };
 
+export type CourseKind = 'Common' | 'Compulsory' | 'Elective' | 'Unknown';
+
+/**
+ * YÖK common compulsory courses (ortak zorunlu: Türk Dili, Atatürk İlkeleri ve İnkılap Tarihi, Yabancı Dil).
+ * Bologna lists them as "Normal Ders (Zorunlu)" without a separate marker, so they are recognised by name.
+ */
+const COMMON_COURSE_PATTERN = /T[ÜU]RK D[İI]L[İI]|ATAT[ÜU]RK [İI]LKELER[İI]|YABANCI D[İI]L/;
+
+export function courseKind(name: string | null | undefined, type: CourseType | null | undefined): CourseKind {
+  if (type === 'Elective') return 'Elective';
+  if (type === 'Compulsory') {
+    return COMMON_COURSE_PATTERN.test((name ?? '').toLocaleUpperCase('tr-TR')) ? 'Common' : 'Compulsory';
+  }
+  return 'Unknown';
+}
+
+export const COURSE_KIND_LABELS: Record<CourseKind, string> = {
+  Common: 'Ortak zorunlu',
+  Compulsory: 'Zorunlu',
+  Elective: 'Seçmeli',
+  Unknown: '—',
+};
+
+export const COURSE_KIND_CLASSES: Record<CourseKind, string> = {
+  Common: 'bg-sky-50 text-sky-800 border-sky-200',
+  Compulsory: 'bg-gray-900 text-white border-gray-900',
+  Elective: 'bg-amber-50 text-amber-800 border-amber-200',
+  Unknown: 'bg-white text-gray-400 border-gray-200',
+};
+
 export const OUTCOME_SOURCE_LABELS: Record<OutcomeSetSource, string> = {
   Bologna: 'Bologna',
   Manual: 'Elle',

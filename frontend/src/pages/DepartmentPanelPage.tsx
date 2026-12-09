@@ -47,7 +47,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { OutcomeSetHistory } from '../components/bologna/OutcomeSetHistory';
 import { OfferingTeamPanel } from '../components/OfferingTeamPanel';
-import { COURSE_TYPE_LABELS, outcomeVersionLabel } from '../lib/bologna';
+import { outcomeVersionLabel } from '../lib/bologna';
+import { CourseTypeBadge } from '../components/bologna/CourseTypeBadge';
 import { TERM_STATUS_LABELS, getOfferingCapabilities, pickDefaultTerm } from '../lib/access';
 import type {
   CatalogCourseDto,
@@ -782,7 +783,7 @@ export const CatalogSection: React.FC<SectionProps & { departments: DepartmentRe
               <th className={thClass}>Bölüm</th>
               <th className={thClass}>Yarıyıl</th>
               <th className={thClass}>Kredi / AKTS</th>
-              <th className={thClass}>Z/S</th>
+              <th className={thClass}>Tür</th>
               <th className={thClass}>Çıktı sürümü</th>
               <th className={thClass}>Açılış</th>
               <th className={thClass}>
@@ -827,7 +828,9 @@ export const CatalogSection: React.FC<SectionProps & { departments: DepartmentRe
                   <td className={tdClass}>
                     {c.credit ?? '—'} / {c.ects ?? '—'}
                   </td>
-                  <td className={tdClass}>{c.courseType ? COURSE_TYPE_LABELS[c.courseType] : '—'}</td>
+                  <td className={tdClass}>
+                    <CourseTypeBadge name={c.courseName} type={c.courseType} />
+                  </td>
                   <td className={tdClass}>{outcomeVersionLabel(c.latestOutcomeVersionNo, c.latestOutcomeSource)}</td>
                   <td className={tdClass}>{c.offeringCount}</td>
                   <td className={tdClass}>
