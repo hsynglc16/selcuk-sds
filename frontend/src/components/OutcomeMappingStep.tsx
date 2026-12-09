@@ -1,6 +1,6 @@
 // src/components/OutcomeMappingStep.tsx
 import React, { useState } from 'react';
-import { Bot } from 'lucide-react';
+import { AlertTriangle, Bot, Upload } from 'lucide-react';
 import {
   shareTotals,
   toggleQuestion,
@@ -22,6 +22,8 @@ interface Props {
   /** Enables the AI suggestion (yönerge §4); question texts come from a parsed question file, if any. */
   examId?: number;
   questionTexts?: Record<number, string>;
+  /** When given, the step offers its own question-paper upload (PDF/Word) to fill the question texts. */
+  onQuestionTextsChange?: (next: Record<number, string>) => void;
 }
 
 /**
@@ -38,10 +40,15 @@ export const OutcomeMappingStep: React.FC<Props> = ({
   onLinksChange,
   examId,
   questionTexts = {},
+  onQuestionTextsChange,
 }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<SuggestOutcomeMappingResponse | null>(null);
+  const [paper, setPaper] = useState<File | null>(null);
+  const [parsing, setParsing] = useState(false);
+  const [parsedCount, setParsedCount] = useState<number | null>(null);
+  const [parseWarnings, setParseWarnings] = useState<string[]>([]);
 
   if (outcomes.length === 0) {
     return (
@@ -91,6 +98,27 @@ export const OutcomeMappingStep: React.FC<Props> = ({
     }
   };
 
+  /** Reads question texts from the uploaded exam paper; only the texts are kept, nothing is saved. */
+  const parsePaper = async () => {
+    if (!examId || !paper || !onQuestionTextsChange) return;
+    setParsing(true);
+    setError(null);
+    try {
+      const res = await aiApi.parseQuestionFile(examId, paper);
+      onQuestionTextsChange(
+        Object.fromEntries(res.questions.filter((q) => q.text).map((q) => [q.number, q.text as string]))
+      );
+      setParsedCount(res.questions.length);
+      setParseWarnings(res.warnings);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Sınav kağıdı okunamadı.'));
+    } finally {
+      setParsing(false);
+    }
+  };
+
+  const textCount = Object.keys(questionTexts).length;
+
   const rationale = (outcomeId: number, q: number) =>
     suggestion?.suggestions.find((s) => s.questionNumber === q)?.outcomes.find((o) => o.learningOutcomeId === outcomeId)
       ?.rationale;
@@ -106,18 +134,59 @@ export const OutcomeMappingStep: React.FC<Props> = ({
             </p>
             <button
               type="button"
-              disabled={busy || Object.keys(questionTexts).length === 0}
+              disabled={busy || parsing || textCount === 0}
               onClick={suggest}
               className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold disabled:opacity-50"
             >
               {busy ? 'Öneri hazırlanıyor…' : 'Yapay zekâ ile öner'}
             </button>
           </div>
+          {onQuestionTextsChange && (
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs cursor-pointer flex items-center gap-1.5">
+                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="max-w-[220px] truncate">{paper ? paper.name : 'Sınav kağıdı seç (PDF / Word)'}</span>
+                <input
+                  type="file"
+                  aria-label="Sınav kağıdı"
+                  accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  className="sr-only"
+                  onChange={(e) => setPaper(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              <button
+                type="button"
+                disabled={!paper || parsing || busy}
+                onClick={parsePaper}
+                className="px-3 py-1.5 rounded-lg border border-indigo-300 bg-white text-indigo-700 text-xs font-semibold disabled:opacity-50"
+              >
+                {parsing ? 'Okunuyor…' : 'Soruları oku'}
+              </button>
+              {textCount > 0 && (
+                <span role="status" className="text-[11px] text-green-700">
+                  {textCount} soru metni hazır.
+                </span>
+              )}
+            </div>
+          )}
+          {parsedCount !== null && parsedCount !== questionCount && (
+            <p className="text-[11px] text-amber-800 flex gap-1">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              Kağıtta {parsedCount} soru bulundu, soru sayısı {questionCount}. Gerekirse soru sayısını düzeltin.
+            </p>
+          )}
+          {parseWarnings.map((w) => (
+            <p key={w} className="text-[11px] text-amber-800 flex gap-1">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {w}
+            </p>
+          ))}
           <p className="text-[11px] text-gray-600">
             Öneri aşağıdaki eşleştirmeye taslak olarak yazılır; ilişkiyi, puan payını değiştirebilir veya soruyu
             kaldırabilirsiniz. Sınavı tamamlayana kadar hiçbir şey kaydedilmez.
-            {Object.keys(questionTexts).length === 0 &&
-              ' Öneri için soru metinleri gerekir: önce Cevap Anahtarı adımında soru dosyasını yapay zekâ ile ayrıştırıp taslağı aktarın.'}
+            {textCount === 0 &&
+              (onQuestionTextsChange
+                ? ' Öneri için önce sınav kağıdını yükleyip soruları okutun.'
+                : ' Öneri için soru metinleri gerekir: önce Cevap Anahtarı adımında soru dosyasını yapay zekâ ile ayrıştırıp taslağı aktarın.')}
           </p>
           {suggestion && (
             <p className="text-[11px] text-gray-500">

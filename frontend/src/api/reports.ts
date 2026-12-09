@@ -1,4 +1,5 @@
 import { apiClient } from './client';
+import { saveBlob } from '../lib/download';
 
 export interface ReportField {
   label: string;
@@ -46,11 +47,6 @@ export const reportsApi = {
     (await apiClient.get<ReportDocument>(reportUrl(kind, id, termId))).data,
   download: async (kind: ReportKind, id: number, format: 'docx' | 'xlsx', fileBaseName: string, termId?: number) => {
     const { data } = await apiClient.get(withFormat(reportUrl(kind, id, termId), format), { responseType: 'blob' });
-    const url = window.URL.createObjectURL(data as Blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${fileBaseName}.${format}`;
-    a.click();
-    window.URL.revokeObjectURL(url);
+    saveBlob(data as Blob, `${fileBaseName}.${format}`);
   },
 };

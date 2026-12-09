@@ -1,11 +1,14 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using SelcukSDS.Api.Domain.Entities;
 
 namespace SelcukSDS.Api.Services;
 
-public sealed record ParsedClassStudent(string StudentNumber, string FullName, decimal? InitialScore = null);
+/// <param name="QuestionScores">Open-ended per-question points read from "Soru 1".."Soru N" columns; null when the list has none.</param>
+public sealed record ParsedClassStudent(
+    string StudentNumber, string FullName, decimal? InitialScore = null, IReadOnlyDictionary<int, decimal>? QuestionScores = null);
 
 public sealed record ParsedProjectScore(string StudentNumber, decimal ProjectScore);
 
@@ -25,7 +28,7 @@ public interface IFileParsingService
     string DecodeTurkishText(ReadOnlySpan<byte> bytes);
 }
 
-public sealed class FileParsingService : IFileParsingService
+public sealed partial class FileParsingService : IFileParsingService
 {
     static FileParsingService()
     {
@@ -54,6 +57,7 @@ public sealed class FileParsingService : IFileParsingService
         int fullNameCol = 2;
         int? lastNameCol = null;
         int? scoreCol = null;
+        var questionCols = new SortedDictionary<int, int>();
         int startRowIndex = 0;
 
         // İlk satırları tarayarak başlık satırını tespit et
@@ -64,13 +68,18 @@ public sealed class FileParsingService : IFileParsingService
             int? detectedNameCol = null;
             int? detectedSurnameCol = null;
             int? detectedScoreCol = null;
+            var detectedQuestionCols = new SortedDictionary<int, int>();
 
             foreach (var cell in row.CellsUsed())
             {
                 var header = NormalizeHeader(cell.GetString());
                 var colNumber = cell.Address.ColumnNumber;
 
-                if (detectedNoCol is null && IsStudentNumberHeader(header))
+                if (TryQuestionHeader(header, out var questionNumber))
+                {
+                    detectedQuestionCols.TryAdd(questionNumber, colNumber);
+                }
+                else if (detectedNoCol is null && IsStudentNumberHeader(header))
                 {
                     detectedNoCol = colNumber;
                 }
@@ -98,6 +107,7 @@ public sealed class FileParsingService : IFileParsingService
                 fullNameCol = detectedNameCol.Value;
                 lastNameCol = detectedSurnameCol;
                 scoreCol = detectedScoreCol;
+                questionCols = detectedQuestionCols;
                 startRowIndex = r + 1;
                 break;
             }
@@ -142,10 +152,26 @@ public sealed class FileParsingService : IFileParsingService
                 continue;
             }
 
+            Dictionary<int, decimal>? questionScores = null;
+            if (questionCols.Count > 0)
+            {
+                questionScores = [];
+                foreach (var (questionNumber, col) in questionCols)
+                {
+                    // An empty cell counts as 0 points; the student still sat the exam.
+                    questionScores[questionNumber] = TryReadDecimal(row.Cell(col), out var points) ? Math.Max(0m, points) : 0m;
+                }
+            }
+
             decimal? initialScore = null;
             if (scoreCol.HasValue && TryReadDecimal(row.Cell(scoreCol.Value), out var parsedScore))
             {
                 initialScore = parsedScore;
+            }
+            else if (questionScores is not null)
+            {
+                // No total column: the total is the sum of the question points.
+                initialScore = questionScores.Values.Sum();
             }
             else if (scoreCol is null)
             {
@@ -159,9 +185,15 @@ public sealed class FileParsingService : IFileParsingService
                 }
             }
 
+            // -1 in the total column marks an absent student: no per-question points are kept.
+            if (initialScore is < 0m)
+            {
+                questionScores = null;
+            }
+
             if (seenStudentNumbers.Add(studentNo))
             {
-                results.Add(new ParsedClassStudent(studentNo, CollapseWhitespace(fullName), initialScore));
+                results.Add(new ParsedClassStudent(studentNo, CollapseWhitespace(fullName), initialScore, questionScores));
             }
         }
 
@@ -471,5 +503,19 @@ public sealed class FileParsingService : IFileParsingService
             or "SINAVPUANI" or "SINAVNOTU" or "KLASIK" or "KLASIKPUAN" or "KLASIKNOTU" or "ACIKUCLU" or "HAMPUAN"
             or "VIZE" or "VIZENOTU" or "VIZEPUANI" or "FINAL" or "FINALNOTU" or "FINALPUANI"
             or "BUTUNLEME" or "BUTUNLEMENOTU" or "BUTUNLEMEPUANI"
-            or "PROJECT" or "PROJECTSCORE" or "SCORE";
+            or "PROJECT" or "PROJECTSCORE" or "SCORE"
+            or "TOPLAM" or "TOPLAMPUAN" or "TOPLAMPUANI" or "TOPLAMNOT" or "TOTAL";
+
+    [GeneratedRegex(@"^(?:SORU|S|Q)(?<n>\d{1,3})(?:PUAN|PUANI)?$|^(?<n>\d{1,3})SORU$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex QuestionHeaderRx();
+
+    /// <summary>"Soru 1", "S1", "Q1", "1. Soru" (after <see cref="NormalizeHeader"/>) → 1.</summary>
+    internal static bool TryQuestionHeader(string normalized, out int questionNumber)
+    {
+        questionNumber = 0;
+        var match = QuestionHeaderRx().Match(normalized);
+        return match.Success
+               && int.TryParse(match.Groups["n"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out questionNumber)
+               && questionNumber is >= 1 and <= 200;
+    }
 }

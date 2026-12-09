@@ -45,6 +45,7 @@ import {
 } from '../lib/outcomeMapping';
 import { AiAnswerKeyImport } from '../components/ai/AiAnswerKeyImport';
 import type { ParsedQuestionDto } from '../api/ai';
+import { saveBlob } from '../lib/download';
 
 const EXAM_TYPE_LABELS: Record<ExamType, string> = {
   Midterm: 'Vize',
@@ -347,12 +348,21 @@ export const ExamWizardPage: React.FC = () => {
         classListFile,
         opticalFile: isOpenEnded ? null : opticalFile,
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
       setErrorMsg(null);
+      if (res.detectedQuestionCount) {
+        // Classic exam list with "Soru 1..N" columns: question count and per-question points come from the file.
+        setQuestionCount(res.detectedQuestionCount);
+        setMappings((prev) => clampMappings(prev, res.detectedQuestionCount!));
+      }
+      const detected = res.detectedQuestionCount
+        ? ` Listeden ${res.detectedQuestionCount} soru ve her öğrencinin soru bazlı puanları okundu.`
+        : '';
+      const warnings = res.warnings?.length ? ` Uyarı: ${res.warnings.join(' ')}` : '';
       setSuccessMsg(
-        isOpenEnded
+        (isOpenEnded
           ? 'Sınıf listesi ve klasik sınav puanları başarıyla yüklendi.'
-          : 'Dosyalar başarıyla yüklendi ve ayrıştırıldı.'
+          : 'Dosyalar başarıyla yüklendi ve ayrıştırıldı.') + detected + warnings
       );
       invalidateAll();
       setActiveStep(isOpenEnded ? 4 : 2);
@@ -949,7 +959,7 @@ export const ExamWizardPage: React.FC = () => {
                 </h2>
                 <p className="text-xs text-gray-500 mt-1">
                   {isOpenEnded
-                    ? 'Öğrenci numarası, ad soyad ve klasik sınavdan alınan puanları (sınava girmeyenler için -1) içeren tek bir Excel (.xlsx) listesi yükleyin.'
+                    ? 'Öğrenci numarası, ad soyad, her sorudan alınan puan (Soru 1, Soru 2, …) ve toplam puanı içeren tek bir Excel (.xlsx) listesi yükleyin. Soru sayısı ve soru bazlı puanlar listeden otomatik okunur.'
                     : 'Optik okuyucu çıktısını (.txt) ve öğrenci sınıf listesini (.xlsx) yükleyin.'}
                 </p>
               </div>
@@ -1003,8 +1013,9 @@ export const ExamWizardPage: React.FC = () => {
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-900">
                 {isOpenEnded ? (
                   <>
-                    <strong>Not:</strong> Açık uçlu (klasik) sınavlarda optik form veya öğrenci eşleştirme işlemi yapılmaz. Yüklediğiniz Excel listesinde{' '}
-                    <strong>Öğrenci No</strong>, <strong>Ad Soyad</strong> ve <strong>Puan</strong> sütunlarının yer alması yeterlidir. Sınava girmeyen öğrencilerin puan sütununa{' '}
+                    <strong>Not:</strong> Açık uçlu (klasik) sınavlarda optik form veya öğrenci eşleştirme işlemi yapılmaz. Excel listesinde{' '}
+                    <strong>Öğrenci No</strong>, <strong>Ad Soyad</strong>, <strong>Soru 1…Soru N</strong> ve <strong>Toplam</strong> sütunları bulunur;
+                    soru sayısı ve her öğrencinin hangi sorudan kaç puan aldığı otomatik atanır. Sınava girmeyen öğrencinin Toplam hücresine{' '}
                     <strong>-1</strong> yazınız.
                   </>
                 ) : (
@@ -1039,38 +1050,46 @@ export const ExamWizardPage: React.FC = () => {
                     {isOpenEnded ? (
                       <>
                         <p>
-                          Excel dosyasında <strong>Öğrenci No</strong>, <strong>Ad Soyad</strong> ve{' '}
-                          <strong>Puan</strong> sütunları bulunmalıdır (sınava girmeyen öğrencilerin yanına{' '}
-                          <strong>-1</strong> yazılır):
+                          İlk satır başlık olmalı: <strong>Öğrenci No</strong>, <strong>Ad Soyad</strong>, her soru için
+                          bir sütun (<strong>Soru 1</strong>, <strong>Soru 2</strong>, …) ve en sonda{' '}
+                          <strong>Toplam</strong>. Soru sütunlarından soru sayısı ve her öğrencinin soru bazlı puanı
+                          otomatik okunur; soru sütunu yoksa yalnızca <strong>Puan</strong>/<strong>Toplam</strong>{' '}
+                          sütunu da yeterlidir. Sınava girmeyen öğrencinin Toplam hücresine <strong>-1</strong> yazılır.
                         </p>
                         <table className="w-full border border-gray-200 text-left text-xs">
                           <thead className="bg-gray-50">
                             <tr>
-                              <th className="border border-gray-200 px-3 py-1.5">Öğrenci No</th>
-                              <th className="border border-gray-200 px-3 py-1.5">Ad Soyad</th>
-                              <th className="border border-gray-200 px-3 py-1.5">Puan</th>
+                              {['Öğrenci No', 'Ad Soyad', 'Soru 1', 'Soru 2', 'Soru 3', 'Soru 4', 'Soru 5', 'Toplam'].map((h) => (
+                                <th key={h} className="border border-gray-200 px-2 py-1.5">
+                                  {h}
+                                </th>
+                              ))}
                             </tr>
                           </thead>
                           <tbody>
-                            <tr>
-                              <td className="border border-gray-200 px-3 py-1">233311070</td>
-                              <td className="border border-gray-200 px-3 py-1">HÜSEYİN GÜLCAN</td>
-                              <td className="border border-gray-200 px-3 py-1 font-semibold">85</td>
-                            </tr>
-                            <tr>
-                              <td className="border border-gray-200 px-3 py-1">20210002</td>
-                              <td className="border border-gray-200 px-3 py-1">AYŞE KAYA</td>
-                              <td className="border border-gray-200 px-3 py-1 font-semibold">70</td>
-                            </tr>
-                            <tr>
-                              <td className="border border-gray-200 px-3 py-1">20210003</td>
-                              <td className="border border-gray-200 px-3 py-1">MEHMET DEMİR</td>
-                              <td className="border border-gray-200 px-3 py-1 font-semibold text-gray-500">
-                                -1 (Sınava Girmedi)
-                              </td>
-                            </tr>
+                            {[
+                              ['20210001', 'AHMET YILMAZ', '18', '15', '20', '12', '20', '85'],
+                              ['20210002', 'AYŞE KAYA', '20', '10', '14', '16', '10', '70'],
+                              ['20210003', 'MEHMET DEMİR', '', '', '', '', '', '-1 (Girmedi)'],
+                            ].map((row) => (
+                              <tr key={row[0]}>
+                                {row.map((cell, i) => (
+                                  <td
+                                    key={i}
+                                    className={`border border-gray-200 px-2 py-1 ${i === row.length - 1 ? 'font-semibold' : ''}`}
+                                  >
+                                    {cell}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
                           </tbody>
                         </table>
+                        <p className="text-gray-500">
+                          Puanlama yüzdesi için sorular eşit ağırlıklı kabul edilir (ör. 100 puanlık 5 soruda her soru 20
+                          puan). Toplam sütunu soru puanlarının toplamıyla uyuşmazsa soru puanları esas alınır ve uyarı
+                          gösterilir.
+                        </p>
                       </>
                     ) : (
                       <>
@@ -1815,12 +1834,7 @@ export const ExamWizardPage: React.FC = () => {
                     onClick={async () => {
                       try {
                         const blob = await examsApi.exportExcel(numericExamId);
-                        const url = window.URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = `${exam?.courseCode || 'Ders'}_${exam?.examType || 'Sinav'}_Sinav_Basarisi_Analiz_ve_Degerlendirme_Formu.xlsx`;
-                        a.click();
-                        window.URL.revokeObjectURL(url);
+                        saveBlob(blob, `${exam?.courseCode || 'Ders'}_${exam?.examType || 'Sinav'}_Sinav_Basarisi_Analiz_ve_Degerlendirme_Formu.xlsx`);
                       } catch (err) {
                         setErrorMsg(extractErrorMessage(err, 'Excel dosyası indirilemedi.'));
                       }
@@ -2281,6 +2295,7 @@ export const ExamWizardPage: React.FC = () => {
                 onLinksChange={setLinks}
                 examId={numericExamId}
                 questionTexts={questionTexts}
+                onQuestionTextsChange={setQuestionTexts}
               />
 
               <div className="flex justify-between pt-2">

@@ -434,6 +434,9 @@ export const offeringsApi = {
     const { data } = await apiClient.get<OfferingDto[]>('/offerings', { params });
     return data;
   },
+  remove: async (id: number): Promise<void> => {
+    await apiClient.delete(`/offerings/${id}`);
+  },
   get: async (id: number): Promise<OfferingDto> => {
     const { data } = await apiClient.get<OfferingDto>(`/offerings/${id}`);
     return data;

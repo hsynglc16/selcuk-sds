@@ -100,6 +100,9 @@ public sealed class ScoringService(
             return ServiceResult<UploadFilesResponse>.Fail(ServiceErrorType.NotFound, "Sınav bulunamadı.");
         }
 
+        int? detectedQuestionCount = null;
+        var warnings = new List<string>();
+
         if (classListStream is not null)
         {
             IReadOnlyList<ParsedClassStudent> parsedStudents;
@@ -134,14 +137,40 @@ public sealed class ScoringService(
             db.ExamStudents.RemoveRange(existingStudents);
             await db.SaveChangesAsync(ct);
 
+            // Classic exam lists may carry "Soru 1".."Soru N" columns: the question count comes from the list.
+            var questionNumbers = exam.EvaluationType == EvaluationType.OpenEnded
+                ? parsedStudents.Where(p => p.QuestionScores is not null).SelectMany(p => p.QuestionScores!.Keys).ToHashSet()
+                : [];
+            if (questionNumbers.Count > 0)
+            {
+                detectedQuestionCount = questionNumbers.Max();
+                exam.QuestionCount = detectedQuestionCount.Value;
+                var perQuestionMax = Math.Round(exam.MaxScore / detectedQuestionCount.Value, 2, MidpointRounding.AwayFromZero);
+                if (parsedStudents.Any(p => p.QuestionScores?.Values.Any(v => v > perQuestionMax) == true))
+                {
+                    warnings.Add($"Bazı soru puanları soru başına {perQuestionMax:0.##} puanı aşıyor; analizde sorular eşit ağırlıklı ({exam.MaxScore:0.##} / {detectedQuestionCount}) kabul edilir.");
+                }
+            }
+
+            var totalMismatches = 0;
             var newStudents = parsedStudents.Select(p =>
             {
-                decimal? raw = null;
-                if (p.InitialScore.HasValue)
+                var questionScores = exam.EvaluationType == EvaluationType.OpenEnded ? p.QuestionScores : null;
+                decimal? initial = p.InitialScore;
+                if (questionScores is not null && initial is >= 0m)
                 {
-                    raw = p.InitialScore.Value < 0m
+                    // The per-question points are the source of truth; a differing total column is reported.
+                    var sum = questionScores.Values.Sum();
+                    if (Math.Abs(sum - initial.Value) > 0.01m) totalMismatches++;
+                    initial = sum;
+                }
+
+                decimal? raw = null;
+                if (initial.HasValue)
+                {
+                    raw = initial.Value < 0m
                         ? -1m
-                        : ClampScore(p.InitialScore.Value, exam.MaxScore);
+                        : ClampScore(initial.Value, exam.MaxScore);
                 }
                 else if (exam.EvaluationType == EvaluationType.OpenEnded)
                 {
@@ -157,9 +186,15 @@ public sealed class ScoringService(
                     ProjectScore = 0m,
                     BonusScore = 0m,
                     ManualAdjustment = 0m,
-                    FinalExamScore = raw
+                    FinalExamScore = raw,
+                    QuestionScoresJson = questionScores is null || raw is < 0m ? null : QuestionScoreMath.Serialize(questionScores)
                 };
             }).ToList();
+
+            if (totalMismatches > 0)
+            {
+                warnings.Add($"{totalMismatches} öğrencide Toplam sütunu soru puanlarının toplamıyla uyuşmuyor; soru puanlarının toplamı kullanıldı.");
+            }
 
             db.ExamStudents.AddRange(newStudents);
             await db.SaveChangesAsync(ct);
@@ -276,7 +311,9 @@ public sealed class ScoringService(
             allStudents.Count,
             allOpticals.Count,
             studentDtos,
-            previewDtos));
+            previewDtos,
+            detectedQuestionCount,
+            warnings.Count > 0 ? warnings : null));
     }
 
     public async Task<ServiceResult<IReadOnlyList<OpticalPreviewItemDto>>> GetOpticalPreviewAsync(
@@ -1682,6 +1719,9 @@ public sealed class ScoringService(
             }
 
             var studentQuestionByNo = studentQuestions.ToDictionary(q => q.QuestionNumber);
+            var studentQuestionScores = exam.EvaluationType == EvaluationType.OpenEnded
+                ? QuestionScoreMath.Parse(student.QuestionScoresJson)
+                : [];
             var answerDtos = new List<StudentQuestionAnswerDto>(exam.QuestionCount);
             int correctCount = 0;
             int incorrectCount = 0;
@@ -1711,12 +1751,24 @@ public sealed class ScoringService(
                     }
                     else
                     {
-                        decimal stFinal = ClampScore(
-                            student.FinalExamScore ?? ((student.RawScore ?? 0m) + student.ProjectScore + student.BonusScore + student.ManualAdjustment),
-                            exam.MaxScore);
-                        decimal ratio = exam.MaxScore > 0m ? stFinal / exam.MaxScore : 0m;
-                        decimal qEarned = Math.Round(maxPoints * ratio, 2, MidpointRounding.AwayFromZero);
-                        bool qPass = ratio >= 0.5m;
+                        decimal qEarned;
+                        bool qPass;
+                        if (studentQuestionScores.TryGetValue(qNo, out var entered))
+                        {
+                            // Real per-question points from the classic exam list.
+                            qEarned = Math.Round(entered, 2, MidpointRounding.AwayFromZero);
+                            qPass = maxPoints > 0m && entered >= maxPoints * 0.5m;
+                        }
+                        else
+                        {
+                            // Only a total is known: each question is estimated from the student's overall ratio.
+                            decimal stFinal = ClampScore(
+                                student.FinalExamScore ?? ((student.RawScore ?? 0m) + student.ProjectScore + student.BonusScore + student.ManualAdjustment),
+                                exam.MaxScore);
+                            decimal ratio = exam.MaxScore > 0m ? stFinal / exam.MaxScore : 0m;
+                            qEarned = Math.Round(maxPoints * ratio, 2, MidpointRounding.AwayFromZero);
+                            qPass = ratio >= 0.5m;
+                        }
                         if (qPass)
                         {
                             correctCount++;

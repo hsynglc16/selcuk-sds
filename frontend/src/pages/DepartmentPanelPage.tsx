@@ -14,6 +14,7 @@ import {
   RefreshCw,
   CalendarCheck,
   FileText,
+  Trash2,
 } from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
 import { TemporaryPasswordModal, type TemporaryPasswordInfo } from '../components/TemporaryPasswordModal';
@@ -53,6 +54,7 @@ import { TERM_STATUS_LABELS, getOfferingCapabilities, pickDefaultTerm } from '..
 import type {
   CatalogCourseDto,
   DepartmentRefDto,
+  OfferingDto,
   PasswordResetStatus,
   SaveCatalogCourseRequest,
   SaveUserRequest,
@@ -987,7 +989,7 @@ export const CatalogSection: React.FC<SectionProps & { departments: DepartmentRe
 
 // ==================== DERS AÇILIŞLARI ====================
 
-const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[] }> = ({ departments, departmentId }) => {
+export const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[] }> = ({ departments, departmentId }) => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
@@ -997,6 +999,10 @@ const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[
   const [responsibleFor, setResponsibleFor] = useState<Record<number, number | ''>>({});
   // Only the id is kept so the panel always renders the live offering from the list query.
   const [teamOfferingId, setTeamOfferingId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<OfferingDto | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkConfirm, setBulkConfirm] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
   const { profile } = useAuth();
 
   const { data: terms = [] } = useQuery({ queryKey: ['terms'], queryFn: () => termsApi.list() });
@@ -1023,6 +1029,22 @@ const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[
   );
   const teamOffering = teamOfferingId === null ? undefined : offerings.find((o) => o.id === teamOfferingId);
 
+  // Only offerings of an open term without exams can be deleted (student results are never removed this way).
+  const deletable = termWritable ? visible.filter((o) => o.examCount === 0) : [];
+  const selected = deletable.filter((o) => selectedIds.has(o.id));
+  const allSelected = deletable.length > 0 && selected.length === deletable.length;
+  const toggleSelected = (id: number) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [termId, departmentId]);
+
   const { data: catalog = [] } = useQuery({
     queryKey: ['catalog-courses', departmentId],
     queryFn: () => catalogCoursesApi.list(departmentId === 'ALL' ? undefined : { departmentId }),
@@ -1043,6 +1065,54 @@ const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[
       queryClient.invalidateQueries({ queryKey: ['catalog-courses'] });
     },
     onError: (err) => setError(extractErrorMessage(err, 'Ders açılamadı.')),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (o: OfferingDto) => offeringsApi.remove(o.id),
+    onSuccess: (_, o) => {
+      setError(null);
+      setDeleteTarget(null);
+      setSuccess(`${o.courseCode} ${o.courseName} açılışı silindi. Ders katalogda kalır; gerekirse yeniden açabilirsiniz.`);
+      queryClient.invalidateQueries({ queryKey: ['offerings'] });
+      queryClient.invalidateQueries({ queryKey: ['catalog-courses'] });
+    },
+    onError: (err) => {
+      setDeleteTarget(null);
+      setError(extractErrorMessage(err, 'Ders açılışı silinemedi.'));
+    },
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (targets: OfferingDto[]) => {
+      // One request per offering, so each passes the same authorization and exam checks as a single delete.
+      const failed: string[] = [];
+      let deleted = 0;
+      setBulkProgress({ done: 0, total: targets.length });
+      for (const [index, o] of targets.entries()) {
+        try {
+          await offeringsApi.remove(o.id);
+          deleted++;
+        } catch (err) {
+          failed.push(`${o.courseCode}: ${extractErrorMessage(err, 'silinemedi')}`);
+        }
+        setBulkProgress({ done: index + 1, total: targets.length });
+      }
+      return { deleted, failed };
+    },
+    onSuccess: ({ deleted, failed }) => {
+      setBulkConfirm(false);
+      setBulkProgress(null);
+      setSelectedIds(new Set());
+      queryClient.invalidateQueries({ queryKey: ['offerings'] });
+      queryClient.invalidateQueries({ queryKey: ['catalog-courses'] });
+      setSuccess(deleted > 0 ? `${deleted} ders açılışı silindi. Dersler katalogda kalır.` : null);
+      setError(failed.length > 0 ? `Silinemeyenler — ${failed.join(' · ')}` : null);
+    },
+    onError: (err) => {
+      setBulkConfirm(false);
+      setBulkProgress(null);
+      setError(extractErrorMessage(err, 'Toplu silme tamamlanamadı.'));
+    },
   });
 
   const responsibleMutation = useMutation({
@@ -1139,10 +1209,39 @@ const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[
         )
       )}
 
+      {termWritable && deletable.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setBulkConfirm(true)}
+            disabled={selected.length === 0 || bulkDeleteMutation.isPending}
+            className={`${dangerButtonClass} disabled:opacity-40 disabled:cursor-not-allowed`}
+          >
+            <Trash2 className="w-4 h-4" />
+            Seçilenleri Sil ({selected.length})
+          </button>
+          <span className="text-xs text-gray-500">
+            Yalnızca sınavı olmayan dersler seçilebilir; seçilen her ders ayrı ayrı kontrol edilerek silinir.
+          </span>
+        </div>
+      )}
+
       <Card className="overflow-x-auto">
         <table className="w-full">
           <thead className="bg-gray-50/80 border-b border-gray-100">
             <tr>
+              {termWritable && (
+                <th className={`${thClass} w-10`}>
+                  <input
+                    type="checkbox"
+                    aria-label="Silinebilecek tüm dersleri seç"
+                    checked={allSelected}
+                    disabled={deletable.length === 0}
+                    onChange={() => setSelectedIds(allSelected ? new Set() : new Set(deletable.map((o) => o.id)))}
+                    className="h-4 w-4 accent-red-600"
+                  />
+                </th>
+              )}
               <th className={thClass}>Ders</th>
               <th className={thClass}>Sorumlu</th>
               <th className={thClass}>Yardımcı</th>
@@ -1153,14 +1252,14 @@ const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[
           <tbody className="divide-y divide-gray-100">
             {isLoading && (
               <tr>
-                <td className={tdClass} colSpan={5}>
+                <td className={tdClass} colSpan={termWritable ? 6 : 5}>
                   Yükleniyor...
                 </td>
               </tr>
             )}
             {!isLoading && visible.length === 0 && (
               <tr>
-                <td className={`${tdClass} text-gray-500`} colSpan={5}>
+                <td className={`${tdClass} text-gray-500`} colSpan={termWritable ? 6 : 5}>
                   Bu dönemde açılmış ders yok.
                 </td>
               </tr>
@@ -1170,7 +1269,20 @@ const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[
               const assistants = o.staff.filter((s) => s.role === 'Assistant');
               const pick = responsibleFor[o.id] ?? '';
               return (
-                <tr key={o.id}>
+                <tr key={o.id} className={selectedIds.has(o.id) ? 'bg-red-50/40' : undefined}>
+                  {termWritable && (
+                    <td className={`${tdClass} w-10`}>
+                      <input
+                        type="checkbox"
+                        aria-label={`${o.courseCode} dersini seç`}
+                        checked={selectedIds.has(o.id) && o.examCount === 0}
+                        disabled={o.examCount > 0}
+                        title={o.examCount > 0 ? 'Sınavı olan ders silinemez.' : undefined}
+                        onChange={() => toggleSelected(o.id)}
+                        className="h-4 w-4 accent-red-600 disabled:opacity-30"
+                      />
+                    </td>
+                  )}
                   <td className={tdClass}>
                     <div className="font-semibold">{o.courseCode}</div>
                     <div className="text-gray-500">{o.courseName}</div>
@@ -1229,6 +1341,22 @@ const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[
                       <button type="button" onClick={() => navigate(`/offerings/${o.id}`)} className={secondaryButtonClass}>
                         Görüntüle
                       </button>
+                      {termWritable && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(o)}
+                          disabled={o.examCount > 0}
+                          title={
+                            o.examCount > 0
+                              ? 'Sınavı olan ders silinemez; öğrenci sonuçları korunur. Önce sınavları silin.'
+                              : 'Yanlışlıkla açılan dersi bu dönemden kaldırır.'
+                          }
+                          className={`${dangerButtonClass} disabled:opacity-40 disabled:cursor-not-allowed`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Sil
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -1237,6 +1365,72 @@ const OfferingsSection: React.FC<SectionProps & { departments: DepartmentRefDto[
           </tbody>
         </table>
       </Card>
+
+      {bulkConfirm && (
+        <Modal title="Seçilen ders açılışlarını sil" onClose={() => !bulkDeleteMutation.isPending && setBulkConfirm(false)}>
+          <p className="text-sm text-gray-700">
+            <span className="font-semibold">{selected.length} ders açılışı</span> silinecek. Ders ekipleri ve
+            değerlendirme planları da kaldırılır; dersler katalogda kalır. Her silme denetim kaydına yazılır.
+          </p>
+          <ul className="mt-3 max-h-48 overflow-y-auto rounded-lg border border-gray-100 bg-gray-50 p-2 text-xs text-gray-700">
+            {selected.map((o) => (
+              <li key={o.id}>
+                {o.courseCode} — {o.courseName}
+              </li>
+            ))}
+          </ul>
+          {bulkProgress && (
+            <p className="mt-3 text-xs text-gray-600" role="status">
+              Siliniyor: {bulkProgress.done} / {bulkProgress.total}
+            </p>
+          )}
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setBulkConfirm(false)}
+              disabled={bulkDeleteMutation.isPending}
+              className={secondaryButtonClass}
+            >
+              Vazgeç
+            </button>
+            <button
+              type="button"
+              onClick={() => bulkDeleteMutation.mutate(selected)}
+              disabled={bulkDeleteMutation.isPending || selected.length === 0}
+              className={dangerButtonClass}
+            >
+              <Trash2 className="w-4 h-4" />
+              {bulkDeleteMutation.isPending ? 'Siliniyor…' : `Evet, ${selected.length} dersi sil`}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {deleteTarget && (
+        <Modal title="Ders açılışını sil" onClose={() => setDeleteTarget(null)}>
+          <p className="text-sm text-gray-700">
+            <span className="font-semibold">
+              {deleteTarget.courseCode} {deleteTarget.courseName}
+            </span>{' '}
+            dersinin {deleteTarget.academicYear} açılışı silinecek. Ders ekibi ve değerlendirme planı da kaldırılır; ders
+            katalogda kalır. Bu işlem denetim kaydına yazılır.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" onClick={() => setDeleteTarget(null)} className={secondaryButtonClass}>
+              Vazgeç
+            </button>
+            <button
+              type="button"
+              onClick={() => deleteMutation.mutate(deleteTarget)}
+              disabled={deleteMutation.isPending}
+              className={dangerButtonClass}
+            >
+              <Trash2 className="w-4 h-4" />
+              {deleteMutation.isPending ? 'Siliniyor…' : 'Evet, sil'}
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {teamOffering && (
         <Modal title={`${teamOffering.courseCode} — Ders Ekibi`} onClose={() => setTeamOfferingId(null)}>

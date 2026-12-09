@@ -1,7 +1,8 @@
 // src/__tests__/outcomeMappingStep.test.tsx
-import { describe, expect, it } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { OutcomeMappingStep } from '../components/OutcomeMappingStep';
+import { aiApi } from '../api/ai';
 import type { LearningOutcomeDto } from '../types';
 
 describe('Sınav sihirbazı 5. adım (OutcomeMappingStep)', () => {
@@ -49,6 +50,40 @@ describe('Sınav sihirbazı 5. adım (OutcomeMappingStep)', () => {
     expect(screen.getByRole('button', { name: 'DÖÇ1 – S3' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: 'DÖÇ2 – S3' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'DÖÇ2 – S1' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('Yüklenen sınav kağıdından soru metinlerini okur ve yapay zekâ önerisini etkinleştirir', async () => {
+    const spy = vi.spyOn(aiApi, 'parseQuestionFile').mockResolvedValue({
+      examId: 7,
+      fileName: 'final.pdf',
+      model: 'test',
+      questions: [
+        { number: 1, text: 'Limiti hesaplayın.', options: {}, unreadable: false },
+        { number: 2, text: null, options: {}, unreadable: true },
+      ],
+      warnings: [],
+    });
+    let texts: Record<number, string> = {};
+    const { rerender } = render(
+      <OutcomeMappingStep outcomes={outcomes} mappings={{}} questionCount={3} onChange={() => {}} examId={7}
+        questionTexts={texts} onQuestionTextsChange={(t) => (texts = t)} />
+    );
+    expect(screen.getByRole('button', { name: 'Yapay zekâ ile öner' })).toBeDisabled();
+
+    const file = new File(['%PDF'], 'final.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText('Sınav kağıdı'), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Soruları oku' }));
+
+    await waitFor(() => expect(texts).toEqual({ 1: 'Limiti hesaplayın.' }));
+    expect(spy).toHaveBeenCalledWith(7, file);
+    expect(await screen.findByText(/Kağıtta 2 soru bulundu, soru sayısı 3/)).toBeInTheDocument();
+
+    rerender(
+      <OutcomeMappingStep outcomes={outcomes} mappings={{}} questionCount={3} onChange={() => {}} examId={7}
+        questionTexts={texts} onQuestionTextsChange={(t) => (texts = t)} />
+    );
+    expect(screen.getByRole('button', { name: 'Yapay zekâ ile öner' })).toBeEnabled();
+    spy.mockRestore();
   });
 
   it('Çıktı yoksa bölüm başkanına yönlendiren mesaj görünür', () => {

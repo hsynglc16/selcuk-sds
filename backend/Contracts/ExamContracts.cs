@@ -61,7 +61,9 @@ public sealed record UploadFilesResponse(
     int ImportedStudentCount,
     int ImportedOpticalCount,
     IReadOnlyList<ExamStudentDto> Students,
-    IReadOnlyList<OpticalPreviewItemDto> OpticalPreview);
+    IReadOnlyList<OpticalPreviewItemDto> OpticalPreview,
+    int? DetectedQuestionCount = null,
+    IReadOnlyList<string>? Warnings = null);
 
 public sealed record ExamStudentDto(
     int Id,

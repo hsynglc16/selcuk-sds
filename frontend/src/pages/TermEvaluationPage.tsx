@@ -9,6 +9,7 @@ import { AssessmentPlanEditor } from '../components/assessment/AssessmentPlanEdi
 import { DirectScoresPanel } from '../components/assessment/DirectScoresPanel';
 import { useAuth } from '../context/AuthContext';
 import { getOfferingCapabilities } from '../lib/access';
+import { saveBlob } from '../lib/download';
 
 const WRITABLE = ['Draft', 'Active'];
 
@@ -53,12 +54,7 @@ export const TermEvaluationPage: React.FC = () => {
     try {
       setDownloading(true);
       const blob = await assessmentApi.exportExcel(id);
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${evalData?.courseCode || 'Ders'}_Donem_Degerlendirme.xlsx`;
-      a.click();
-      window.URL.revokeObjectURL(url);
+      saveBlob(blob, `${evalData?.courseCode || 'Ders'}_Donem_Degerlendirme.xlsx`);
     } finally {
       setDownloading(false);
     }

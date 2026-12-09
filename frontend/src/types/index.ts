@@ -91,6 +91,9 @@ export interface UploadFilesResponse {
   importedOpticalCount: number;
   students: ExamStudentDto[];
   opticalPreview: OpticalPreviewItemDto[];
+  /** Classic exam: number of "Soru N" columns read from the list (per-question points are stored). */
+  detectedQuestionCount?: number | null;
+  warnings?: string[] | null;
 }
 
 export interface ExamQuestionDto {

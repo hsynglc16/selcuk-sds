@@ -69,6 +69,7 @@ Sentetik yükleme dosyaları: `C:\Users\hsyng\OneDrive\Masaüstü\selcuk-sds\.pl
 | Değerlendirme planı (§3: ağırlıklar, bütünleme, proje, ödev, quiz) | Dönem Değerlendirme sayfası → plan düzenleyici |
 | Dönemi Bologna'dan başlatma, hoca/yardımcı atama | Bölüm Paneli → Bologna dönem kurulumu, Ders Açılışları |
 | Rol geçişi | Üst çubuktaki "Öğretim Elemanı / Bölüm Başkanı (Dekanlık)" anahtarı; öğretim elemanı görünümünde yalnızca kişinin kendi dersleri görünür, yönetim panelleri ve denetim kayıtları gizlenir |
+| Yanlış açılan dersi silme | Bölüm Paneli → Ders Açılışları → "Sil" ya da kutucuklarla seçip "Seçilenleri Sil" (onaylı). Yalnızca bölüm başkanı/Dekanlık, açık dönemde ve sınavı olmayan derste; ders katalogda kalır, işlem denetim kaydına yazılır |
 | Yapay zekâ ile cevap anahtarı (§3, §4) | Sınavı Düzenle → Cevap Anahtarı → "Soru dosyasından yapay zekâ ile anahtar çıkar". Okunamayan sorular sarı işaretlenir; "Taslağı anahtara aktar" → kontrol → "Cevap anahtarını kaydet". |
 | Soru–çıktı eşleştirmesi (§4) | Sınavı Düzenle → Öğrenme Çıktıları → "Yapay zekâ ile öner". Her soru için Birincil/İkincil ilişki ve % pay seçilir; bir sorunun payları toplamı %100'ü aşamaz (çift sayım yok). |
 | İyileştirme önerileri (§4) | Sınav Analizi sayfasının altı: "Yapay zekâ ile öneri üret". Öneriler kabul edilir, düzenlenir veya reddedilir; öğretim elemanı kendi değerlendirmesini de yazar. Analizle tutarsız öneriler sunucuda elenir. |

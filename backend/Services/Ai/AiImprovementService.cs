@@ -315,16 +315,18 @@ public sealed class AiImprovementService(
                 standartSapma = a.StandardDeviation,
                 basariOrani = a.ClassSuccessRate
             },
-            sorular = a.Questions.Select(q => new
-            {
-                soru = q.Number,
-                dogruSik = q.CorrectOptions,
-                basariOrani = q.SuccessRate,
-                bosOrani = q.EmptyRate,
-                enCokSecilenYanlisSik = q.MostChosenWrongOption,
-                enCokSecilenYanlisSikOrani = q.MostChosenWrongOptionRate,
-                yanlisSikOranlari = q.WrongOptionRates
-            }),
+            sorular = a.IsClassic
+                ? a.Questions.Select(q => (object)new { soru = q.Number, basariOrani = q.SuccessRate })
+                : a.Questions.Select(q => (object)new
+                {
+                    soru = q.Number,
+                    dogruSik = q.CorrectOptions,
+                    basariOrani = q.SuccessRate,
+                    bosOrani = q.EmptyRate,
+                    enCokSecilenYanlisSik = q.MostChosenWrongOption,
+                    enCokSecilenYanlisSikOrani = q.MostChosenWrongOptionRate,
+                    yanlisSikOranlari = q.WrongOptionRates
+                }),
             ciktilar = a.Outcomes.Select(o => new
             {
                 kod = o.Code,
@@ -334,15 +336,25 @@ public sealed class AiImprovementService(
             })
         };
 
+        var examKind = a.IsClassic
+            ? """
+              Sınav açık uçlu (klasik) bir sınavdır; şık verisi yoktur. Bir sorunun basariOrani, o sorudan puanının
+              en az yarısını alan katılımcıların yüzdesidir. Şıklara dayalı öneri yazma.
+              """
+            : "Sınav çoktan seçmelidir.";
+        var wrongOptionRule = a.IsClassic
+            ? string.Empty
+            : "\n              * metric = \"WrongOptionRate\": questionNumber ve option zorunlu, citedRate = o şıkkın yanlisSikOranlari değeri.";
+
         return $"""
             Bir üniversite sınavının toplu (kimliksizleştirilmiş) başarı verileri aşağıdadır. Öğretim elemanına
             3–8 adet somut iyileştirme önerisi yaz (ör. düşük başarılı konuya daha fazla süre ayırmak, örnek soru
             çözümünü artırmak, çok sayıda öğrencinin aynı yanlış şıkkı seçtiği sorunun ifadesini incelemek).
+            {examKind}
             Kurallar:
             - Tüm oranlar 0–100 arası yüzdedir (ör. 45.5 = %45,5). citedRate alanına veriyi AYNEN yaz; 0–1 arası oran yazma.
             - Her öneri tek bir ölçüte dayanmalı:
-              * metric = "QuestionSuccessRate": questionNumber zorunlu, citedRate = o sorunun basariOrani.
-              * metric = "WrongOptionRate": questionNumber ve option zorunlu, citedRate = o şıkkın yanlisSikOranlari değeri.
+              * metric = "QuestionSuccessRate": questionNumber zorunlu, citedRate = o sorunun basariOrani.{wrongOptionRule}
               * metric = "OutcomeSuccessRate": outcomeCode zorunlu, citedRate = o çıktının basariOrani.
             - İsteğe bağlı olarak soru önerisine ilgili çıktı kodunu (outcomeCode) ekleyebilirsin; yalnızca verideki kodları kullan.
             - Veride olmayan soru, çıktı veya sayı uydurma. Metin Türkçe, 1–3 cümle olsun ve dayandığı oranı içersin.

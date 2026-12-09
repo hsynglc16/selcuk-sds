@@ -25,6 +25,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   CatalogCourseCreated: 'Katalog dersi eklendi',
   CatalogCourseUpdated: 'Katalog dersi güncellendi',
   OfferingCreated: 'Ders açıldı',
+  OfferingDeleted: 'Ders açılışı silindi',
   ScoreCorrectedInClosedTerm: 'Kapalı dönemde not düzeltmesi',
   ScoreChanged: 'Not değişikliği',
   ScoreChangeReverted: 'Not değişikliği geri alındı',

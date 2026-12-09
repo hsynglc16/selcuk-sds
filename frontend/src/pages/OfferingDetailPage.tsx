@@ -94,6 +94,17 @@ export const OfferingDetailPage: React.FC = () => {
     return acc;
   }, {});
 
+  // Sınavlar sırayla girilir: Final için Vize, Bütünleme için Final girişi tamamlanmış olmalı (backend de zorlar).
+  const lockReasonFor = (examType: ExamType): string | null => {
+    if (examType === 'Final' && !examByType.Midterm?.isCompleted) {
+      return 'Vize sınavının girişi tamamlanmadan Final girişi yapılamaz.';
+    }
+    if (examType === 'Makeup' && !examByType.Final?.isCompleted) {
+      return 'Final sınavının girişi tamamlanmadan Bütünleme girişi yapılamaz.';
+    }
+    return null;
+  };
+
   // Dönem değerlendirme kuralı: Derste en az 2 sınav (örn. Vize + Final veya Vize + Bütünleme) girilmiş olmalı
   const enteredExamsCount = Object.values(examByType).filter(Boolean).length;
   const canOpenTermEvaluation = enteredExamsCount >= 2;
@@ -234,7 +245,8 @@ export const OfferingDetailPage: React.FC = () => {
         {EXAM_CARDS.map((card) => {
           const isOpen = openExamType === card.examType;
           const existingExam = examByType[card.examType];
-          const canCreate = !existingExam && capabilities.canEditExams;
+          const lockReason = existingExam ? null : lockReasonFor(card.examType);
+          const canCreate = !existingExam && capabilities.canEditExams && !lockReason;
           const canEdit = Boolean(existingExam) && capabilities.canEditScores;
 
           return (
@@ -283,9 +295,16 @@ export const OfferingDetailPage: React.FC = () => {
                         : 'bg-white hover:bg-gray-50 text-gray-900 cursor-pointer'
                     }`}
                   >
-                    <Plus className={`w-4 h-4 ${!canCreate ? 'text-gray-400' : 'text-gray-800'}`} />
+                    {lockReason ? (
+                      <Lock className="w-4 h-4 text-gray-400" aria-hidden="true" />
+                    ) : (
+                      <Plus className={`w-4 h-4 ${!canCreate ? 'text-gray-400' : 'text-gray-800'}`} />
+                    )}
                     <span>Yeni Sınav Girişi</span>
                   </button>
+                  {lockReason && capabilities.canEditExams && (
+                    <p className="text-[11px] text-gray-500 px-1">{lockReason}</p>
+                  )}
 
                   {/* 2. Sınavı Düzenle: Sınav yoksa PASİF, sınav varsa AKTİF */}
                   <button

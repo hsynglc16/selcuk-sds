@@ -419,6 +419,43 @@ public sealed class AiFeatureTests
     }
 
     [Fact]
+    public async Task Classic_exam_generates_without_an_answer_key_and_sends_no_option_data()
+    {
+        var f = await OrgFixture.CreateAsync();
+        var exam = await f.Db.Exams.SingleAsync(e => e.Id == f.ActiveExamId);
+        exam.EvaluationType = EvaluationType.OpenEnded;
+        await f.Db.SaveChangesAsync();
+
+        var student = new StudentExamDetailDto(7, "203011099", "Ayşe Yılmazoğlu", "A", null, 1, 1, 0, 50, 0, 0, 0, 50, []);
+        var analysis = new ExamAnalysisResponse(f.ActiveExamId, f.ActiveOfferingId, "BIL301", "Veri Yapıları", "2026-2027",
+            ExamType.Final, 100, 2, false, 2, 2, 50, 50, 50, 0, 50, 50, [],
+            [
+                // The analysis puts a placeholder "A" key on classic questions; it must not reach the model.
+                new QuestionAnalysisDto(1, 50, "A", 2, 0, 0, 100, [new("A", 0, 0, true), new("Boş", 0, 0, false)]),
+                new QuestionAnalysisDto(2, 50, "A", 0, 2, 0, 0, [new("A", 0, 0, true), new("Boş", 0, 0, false)])
+            ],
+            [new LearningOutcomeAnalysisDto(11, "Yığınları açıklar", [1, 2], 50)],
+            student, [student]);
+        var scoring = PartialFake<IScoringService>.Create(new()
+        {
+            ["GetLearningOutcomesAsync"] = _ => Task.FromResult(ServiceResult<IReadOnlyList<LearningOutcomeDto>>.Ok(
+                [new LearningOutcomeDto(11, "ÖÇ1", 1, "Yığınları açıklar", [1, 2])])),
+            ["GetExamAnalysisAsync"] = _ => Task.FromResult(ServiceResult<ExamAnalysisResponse>.Ok(analysis))
+        });
+        var handler = new FakeGeminiHandler { Responder = _ => FakeGeminiHandler.Ok("{\"suggestions\":[]}") };
+        var controller = Controller(f, handler, f.ResponsibleId, data: new AiExamDataSource(scoring, f.Db));
+
+        var result = await controller.GenerateImprovementSuggestions(f.ActiveExamId, CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(result.Result);
+        var body = handler.LastBody;
+        Assert.Contains("açık uçlu (klasik)", body);
+        Assert.DoesNotContain("dogruSik", body);
+        Assert.DoesNotContain("yanlisSikOranlari", body);
+        Assert.DoesNotContain("Ayşe", body);
+    }
+
+    [Fact]
     public async Task Instructor_accepts_edits_rejects_and_adds_own_evaluation_with_audit()
     {
         var f = await OrgFixture.CreateAsync();

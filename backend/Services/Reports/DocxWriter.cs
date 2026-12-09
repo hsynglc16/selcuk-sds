@@ -81,38 +81,65 @@ public static class DocxWriter
     private static string Paragraph(string text, bool bold = false, int size = 22) =>
         $"<w:p>{Run(text, bold, size)}</w:p>";
 
+    /// <summary>Usable width of a landscape A4 page with 0.5" margins, in twentieths of a point.</summary>
+    private const int TableWidthTwips = 16838 - 2 * 720;
+
     private static string Table(ReportTable table)
     {
+        var columns = table.Columns.Count;
+        if (columns == 0) return string.Empty;
+        var cellWidth = TableWidthTwips / columns;
+
         var sb = new StringBuilder();
-        sb.Append("""<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="0" w:type="auto"/><w:tblBorders>""");
+        // Word requires w:tblGrid; the table style is omitted because the package has no styles part.
+        sb.Append($"""<w:tbl><w:tblPr><w:tblW w:w="{cellWidth * columns}" w:type="dxa"/><w:tblBorders>""");
         foreach (var side in new[] { "top", "left", "bottom", "right", "insideH", "insideV" })
         {
             sb.Append($"""<w:{side} w:val="single" w:sz="4" w:space="0" w:color="999999"/>""");
         }
 
-        sb.Append("</w:tblBorders></w:tblPr>");
-        sb.Append(Row(table.Columns, header: true));
+        sb.Append("""</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>""");
+        for (var c = 0; c < columns; c++)
+        {
+            sb.Append($"""<w:gridCol w:w="{cellWidth}"/>""");
+        }
+
+        sb.Append("</w:tblGrid>");
+        sb.Append(Row(table.Columns, columns, cellWidth, header: true));
         foreach (var row in table.Rows)
         {
-            sb.Append(Row(row, header: false));
+            sb.Append(Row(row, columns, cellWidth, header: false));
         }
 
         sb.Append("</w:tbl>");
         return sb.ToString();
     }
 
-    private static string Row(IReadOnlyList<string> cells, bool header)
+    /// <summary>Exactly <paramref name="columns"/> cells per row: a row must match the table grid.</summary>
+    private static string Row(IReadOnlyList<string> cells, int columns, int cellWidth, bool header)
     {
         var sb = new StringBuilder("<w:tr>");
-        foreach (var cell in cells)
+        for (var c = 0; c < columns; c++)
         {
+            var cell = c < cells.Count ? cells[c] : string.Empty;
             var shading = header ? """<w:shd w:val="clear" w:color="auto" w:fill="F5C518"/>""" : string.Empty;
-            sb.Append($"<w:tc><w:tcPr>{shading}</w:tcPr><w:p>{Run(cell, header, 18)}</w:p></w:tc>");
+            sb.Append($"""<w:tc><w:tcPr><w:tcW w:w="{cellWidth}" w:type="dxa"/>{shading}</w:tcPr><w:p>{Run(cell, header, 18)}</w:p></w:tc>""");
         }
 
         sb.Append("</w:tr>");
         return sb.ToString();
     }
 
-    private static string Escape(string text) => SecurityElement.Escape(text) ?? string.Empty;
+    /// <summary>XML-escapes and drops characters XML 1.0 forbids (control characters would make Word reject the file).</summary>
+    internal static string Escape(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        var clean = new StringBuilder(text.Length);
+        foreach (var ch in text)
+        {
+            if (ch is '\t' or '\n' or '\r' || ch >= 0x20 && ch != 0xFFFE && ch != 0xFFFF) clean.Append(ch);
+        }
+
+        return SecurityElement.Escape(clean.ToString()) ?? string.Empty;
+    }
 }

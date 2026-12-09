@@ -25,6 +25,7 @@ import { AppLayout } from '../components/AppLayout';
 import { ImprovementSuggestionsPanel } from '../components/ai/ImprovementSuggestionsPanel';
 import { examsApi } from '../api/client';
 import type { ExamType } from '../types';
+import { saveBlob } from '../lib/download';
 
 const EXAM_TYPE_LABELS: Record<ExamType, string> = {
   Midterm: 'Vize',
@@ -73,12 +74,7 @@ export const ExamAnalysisPage: React.FC = () => {
     try {
       setDownloading(true);
       const blob = await examsApi.exportExcel(numericExamId);
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${report?.courseCode || 'Ders'}_${report?.examType || 'Sinav'}_Sinav_Basarisi_Analiz_ve_Degerlendirme_Formu.xlsx`;
-      a.click();
-      window.URL.revokeObjectURL(url);
+      saveBlob(blob, `${report?.courseCode || 'Ders'}_${report?.examType || 'Sinav'}_Sinav_Basarisi_Analiz_ve_Degerlendirme_Formu.xlsx`);
     } finally {
       setDownloading(false);
     }

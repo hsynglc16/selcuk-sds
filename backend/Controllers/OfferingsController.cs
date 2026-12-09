@@ -82,6 +82,49 @@ public sealed class OfferingsController(
         return Ok(await Project(db.CourseOfferings.AsNoTracking().Where(o => o.Id == offering.Id)).FirstAsync(ct));
     }
 
+    /// <summary>
+    /// Deletes an offering opened by mistake (department head / Dekanlık, term not closed). Refused while it has exams
+    /// or MÜDEK actions, so no student result is ever deleted this way. The catalog course is kept.
+    /// </summary>
+    [HttpDelete("{offeringId:int}")]
+    [ScopePermission(Permission.CreateOffering)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Delete(int offeringId, CancellationToken ct)
+    {
+        var offering = await db.CourseOfferings.Include(o => o.Course).Include(o => o.Staff)
+            .FirstOrDefaultAsync(o => o.Id == offeringId, ct);
+        if (offering is null)
+        {
+            return Failure(ServiceErrorType.NotFound, "Ders açılışı bulunamadı.");
+        }
+
+        var examCount = await db.Exams.CountAsync(e => e.OfferingId == offeringId, ct);
+        if (examCount > 0)
+        {
+            return Failure(ServiceErrorType.Conflict,
+                $"{offering.Course.CourseCode} açılışında {examCount} sınav var; öğrenci sonuçlarını korumak için ders silinemez. Önce sınavları silin.");
+        }
+
+        if (await db.ImprovementActions.AnyAsync(a => a.OfferingId == offeringId, ct))
+        {
+            return Failure(ServiceErrorType.Conflict,
+                $"{offering.Course.CourseCode} açılışında MÜDEK iyileştirme kaydı var; ders silinemez.");
+        }
+
+        var old = new
+        {
+            offering.CourseId,
+            offering.Course.CourseCode,
+            offering.TermId,
+            Staff = offering.Staff.Select(s => new { s.UserId, s.Role }).ToList()
+        };
+        db.CourseOfferings.Remove(offering);
+        audit.Record(AuditActions.OfferingDeleted, nameof(CourseOffering), offeringId, oldValues: old,
+            departmentId: offering.Course.DepartmentId);
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     /// <summary>Moves an Active-term offering to the course's latest outcome set (clears its exam mappings).</summary>
     [HttpPost("{offeringId:int}/outcome-set/upgrade")]
     [ScopePermission(Permission.UpgradeOfferingOutcomeSet)]
@@ -146,6 +189,15 @@ public sealed class OfferingsController(
             return Ok(await ExamProjections.Summary(db.Exams.AsNoTracking().Where(e => e.Id == existing.Id)).FirstAsync(ct));
         }
 
+        // Exams are entered in order: Final needs a completed Midterm, Makeup needs a completed Final.
+        if (PrerequisiteOf(request.ExamType) is { } prerequisite &&
+            !await db.Exams.AnyAsync(e => e.OfferingId == offeringId && e.ExamType == prerequisite && e.IsCompleted, ct))
+        {
+            return Failure(ServiceErrorType.Conflict, prerequisite == ExamType.Midterm
+                ? "Vize sınavının girişi tamamlanmadan Final sınavı girilemez."
+                : "Final sınavının girişi tamamlanmadan Bütünleme sınavı girilemez.");
+        }
+
         var exam = new Exam
         {
             OfferingId = offeringId,
@@ -166,6 +218,14 @@ public sealed class OfferingsController(
 
         return Ok(await ExamProjections.Summary(db.Exams.AsNoTracking().Where(e => e.Id == exam.Id)).FirstAsync(ct));
     }
+
+    /// <summary>The exam whose entry must be completed before an exam of the given type can be started.</summary>
+    private static ExamType? PrerequisiteOf(ExamType type) => type switch
+    {
+        ExamType.Final => ExamType.Midterm,
+        ExamType.Makeup => ExamType.Final,
+        _ => null
+    };
 
     [HttpGet("{offeringId:int}/term-evaluation")]
     public async Task<ActionResult<TermEvaluationResponse>> GetTermEvaluation(int offeringId, CancellationToken ct) =>

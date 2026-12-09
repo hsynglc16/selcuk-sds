@@ -19,6 +19,7 @@ public static class AuditActions
     public const string CatalogCourseCreated = "CatalogCourseCreated";
     public const string CatalogCourseUpdated = "CatalogCourseUpdated";
     public const string OfferingCreated = "OfferingCreated";
+    public const string OfferingDeleted = "OfferingDeleted";
     public const string ScoreCorrectedInClosedTerm = "ScoreCorrectedInClosedTerm";
     public const string ScoreChanged = "ScoreChanged";
     public const string ScoreChangeReverted = "ScoreChangeReverted";

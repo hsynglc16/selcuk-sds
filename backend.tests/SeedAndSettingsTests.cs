@@ -35,8 +35,12 @@ public class SeedAndSettingsTests : IDisposable
         await DbSeeder.SeedAsync(_db, _hasher, NullLogger.Instance, options);
 
         Assert.Single(await _db.Faculties.ToListAsync());
-        Assert.Equal(3, await _db.Departments.CountAsync());
-        Assert.Equal(4, await _db.Users.CountAsync());
+        // All five Technology Faculty departments, each with its Bologna program id.
+        Assert.Equal(5, await _db.Departments.CountAsync());
+        Assert.False(await _db.Departments.AnyAsync(d => d.BolognaProgramId == null));
+        // Dean, BM head, two instructors and one demo head for each of the other four departments.
+        Assert.Equal(8, await _db.Users.CountAsync());
+        Assert.Equal(5, await _db.UserRoleAssignments.CountAsync(a => a.Role == OrgRole.DepartmentHead && a.RevokedAt == null));
         Assert.Single(await _db.AcademicTerms.Where(t => t.Status == TermStatus.Active).ToListAsync());
 
         var dean = await _db.Users.SingleAsync(u => u.Email == DbSeeder.DeanEmail);
