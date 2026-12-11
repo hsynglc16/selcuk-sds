@@ -2221,7 +2221,7 @@ public sealed class ScoringService(
         }
 
         var parts = options
-            .Split([',', ';', ' ', '/'], StringSplitOptions.RemoveEmptyEntries)
+            .Split(new[] { ',', ';', ' ', '/' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(p => p.Trim().ToUpperInvariant())
             .Where(p => p is "A" or "B" or "C" or "D" or "E")
             .Distinct(StringComparer.OrdinalIgnoreCase)

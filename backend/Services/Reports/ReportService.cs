@@ -139,7 +139,13 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
         var e = result.Value!;
         var offering = (await LoadOfferingAsync(offeringId, ct))!;
         var columns = new List<string> { "Öğrenci No", "Ad Soyad" };
-        columns.AddRange(e.Components.Select(c => c.ReplacesComponentId is null ? $"{c.Name} (%{c.Weight})" : $"{c.Name} (yerine)"));
+        columns.AddRange(e.Components.Select(c => PlanText.ColumnLabel(c, e.BonusMaxPoints)));
+        var hasBonus = e.Components.Any(c => c.Type == AssessmentComponentType.Bonus);
+        if (hasBonus)
+        {
+            columns.Add("Eklenen bonus");
+        }
+
         columns.AddRange(["Dönem puanı", "Harf", "Durum"]);
 
         var rows = e.Students.Select(s =>
@@ -148,7 +154,12 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
             foreach (var c in e.Components)
             {
                 s.ComponentScores.TryGetValue(c.Id, out var v);
-                row.Add(v is null or < 0m ? (c.ReplacesComponentId is null ? "Girmedi" : "—") : N(v.Value));
+                row.Add(v is null or < 0m ? (c.ReplacesComponentId is null && c.Type != AssessmentComponentType.Bonus ? "Girmedi" : "—") : N(v.Value));
+            }
+
+            if (hasBonus)
+            {
+                row.Add(N(s.BonusApplied));
             }
 
             row.AddRange([N(s.TermScore), s.LetterGrade, s.Status]);
@@ -157,12 +168,7 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
 
         var sections = new List<ReportSection>
         {
-            new("Değerlendirme planı", Paragraphs:
-            [
-                string.Join(" + ", e.Components.Select(c => c.ReplacesComponentId is null
-                    ? $"{c.Name} %{c.Weight}"
-                    : $"{c.Name} ({e.Components.FirstOrDefault(x => x.Id == c.ReplacesComponentId)?.Name} yerine geçer)"))
-            ]),
+            new("Değerlendirme planı", Paragraphs: PlanText.Describe(e.Components, e.BonusMaxPoints)),
             new("Özet", Fields:
             [
                 new("Öğrenci sayısı", e.TotalStudents.ToString(Tr)),

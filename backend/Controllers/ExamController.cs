@@ -243,34 +243,22 @@ public sealed class ExamController(
         return FromResult(await scoringService.CalculateScoresAsync(examId, ct));
     }
 
-    /// <summary>Adım 4: Excel (.xlsx) dosyasından proje notlarını yükler ve nihai puanları günceller.</summary>
+    /// <summary>
+    /// Proje, ödev, kısa sınav ve bonus artık sınav puanına eklenmez; değerlendirme planında ilgili sınav grubunun
+    /// (Vize/Final) içinde grup içi ağırlıkla veya ayrı bonus bileşeni olarak tanımlanır. Bu uç noktalar geriye dönük
+    /// uyumluluk için durur ve açıklayıcı bir hata döndürür.
+    /// </summary>
+    public const string ComponentsMovedMessage =
+        "Proje, ödev, kısa sınav ve bonus puanları sınav puanına eklenmez. Bunları dersin Değerlendirme Planı'nda " +
+        "ilgili sınav grubuna (Vize/Final) grup içi ağırlıkla veya ayrı bir Bonus bileşeni olarak tanımlayıp girin.";
+
     [HttpPost("{examId:int}/project-scores")]
-    [Consumes("multipart/form-data")]
-    public async Task<ActionResult<ScoresOverviewResponse>> UploadProjectScores(
-        int examId, IFormFile? file, [FromForm] string? reason, CancellationToken ct)
-    {
-        file ??= Request.Form.Files.FirstOrDefault();
-        if (file is null || file.Length == 0)
-        {
-            return Failure(ServiceErrorType.Validation, "Proje notlarını içeren Excel (.xlsx) dosyası yüklenmelidir.");
-        }
+    public ActionResult UploadProjectScores(int examId) =>
+        Failure(ServiceErrorType.Validation, ComponentsMovedMessage, "COMPONENTS_MOVED_TO_PLAN");
 
-        await using var stream = file.OpenReadStream();
-        return FromResult(await scoringService.UploadProjectScoresAsync(examId, stream, ct, reason));
-    }
-
-    /// <summary>Adım 4: Tüm sınıfa veya seçili öğrencilere bonus puan ekler / atar.</summary>
     [HttpPost("{examId:int}/bonus")]
-    public async Task<ActionResult<ScoresOverviewResponse>> ApplyBonus(
-        int examId, [FromBody] BonusScoreRequest request, CancellationToken ct)
-    {
-        if (ReasonError(request.Reason) is { } reasonError)
-        {
-            return reasonError;
-        }
-
-        return FromResult(await scoringService.ApplyBonusAsync(examId, request, ct));
-    }
+    public ActionResult ApplyBonus(int examId) =>
+        Failure(ServiceErrorType.Validation, ComponentsMovedMessage, "COMPONENTS_MOVED_TO_PLAN");
 
     /// <summary>Adım 4: Tek bir öğrencinin düzeltilmiş sınav puanını günceller. Kapalı dönemde yalnızca sorumlu, gerekçeyle.</summary>
     [HttpPut("{examId:int}/students/{studentId:int}/score")]
@@ -281,6 +269,11 @@ public sealed class ExamController(
         if (ReasonError(request.Reason) is { } reasonError)
         {
             return reasonError;
+        }
+
+        if (request.ProjectScore is not null and not 0m || request.BonusScore is not null and not 0m)
+        {
+            return Failure(ServiceErrorType.Validation, ComponentsMovedMessage, "COMPONENTS_MOVED_TO_PLAN");
         }
 
         RecordClosedTermCorrection(examId, new
@@ -299,6 +292,11 @@ public sealed class ExamController(
         if (ReasonError(request.Reason) is { } reasonError)
         {
             return reasonError;
+        }
+
+        if (request.Items.Any(i => i.ProjectScore is not null and not 0m || i.BonusScore is not null and not 0m))
+        {
+            return Failure(ServiceErrorType.Validation, ComponentsMovedMessage, "COMPONENTS_MOVED_TO_PLAN");
         }
 
         RecordClosedTermCorrection(examId, new { request.Items }, request.Reason);

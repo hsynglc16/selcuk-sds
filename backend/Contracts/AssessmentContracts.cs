@@ -13,7 +13,9 @@ public sealed record AssessmentComponentDto(
     bool IsExamBacked,
     int? ExamId,
     bool ExamCompleted,
-    bool HasScores);
+    bool HasScores,
+    int? ParentComponentId = null,
+    int GroupWeight = 0);
 
 public sealed record LetterRangeDto(string Letter, int Min, int Max);
 
@@ -21,16 +23,21 @@ public sealed record AssessmentPlanDto(
     int OfferingId,
     IReadOnlyList<AssessmentComponentDto> Components,
     IReadOnlyList<LetterRangeDto> LetterGradeRanges,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    decimal BonusMaxPoints = 0m);
 
 public sealed record SaveAssessmentComponentRequest(
     int? Id,
     [Required, MaxLength(60)] string Name,
     AssessmentComponentType Type,
     [Range(0, 100)] int Weight,
-    int? ReplacesIndex);
+    int? ReplacesIndex,
+    int? ParentIndex = null,
+    [Range(0, 100)] int GroupWeight = 0);
 
-public sealed record SaveAssessmentPlanRequest([Required] List<SaveAssessmentComponentRequest> Components);
+public sealed record SaveAssessmentPlanRequest(
+    [Required] List<SaveAssessmentComponentRequest> Components,
+    [Range(0, 20)] decimal? BonusMaxPoints = null);
 
 public sealed record DirectScoreRowDto(string StudentNumber, string FullName, decimal? Score);
 
@@ -49,7 +56,9 @@ public sealed record TermComponentColumnDto(
     AssessmentComponentType Type,
     int Weight,
     int? ReplacesComponentId,
-    bool IsComplete);
+    bool IsComplete,
+    int? ParentComponentId = null,
+    int GroupWeight = 0);
 
 public sealed record PlanTermStudentDto(
     string StudentNumber,
@@ -59,7 +68,9 @@ public sealed record PlanTermStudentDto(
     IReadOnlyList<int> ReplacedComponentIds,
     decimal TermScore,
     string LetterGrade,
-    string Status);
+    string Status,
+    IReadOnlyDictionary<int, decimal>? GroupScores = null,
+    decimal BonusApplied = 0m);
 
 public sealed record PreviousTermSummaryDto(
     int OfferingId,
@@ -85,4 +96,5 @@ public sealed record PlanTermEvaluationResponse(
     decimal PassRate,
     IReadOnlyList<LetterGradeDistributionDto> LetterGradeDistribution,
     IReadOnlyList<PlanTermStudentDto> Students,
-    IReadOnlyList<PreviousTermSummaryDto> PreviousTerms);
+    IReadOnlyList<PreviousTermSummaryDto> PreviousTerms,
+    decimal BonusMaxPoints = 0m);

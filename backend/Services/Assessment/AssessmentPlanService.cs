@@ -78,9 +78,12 @@ public sealed class AssessmentPlanService(AppDbContext db, ICurrentUser currentU
         int offeringId, SaveAssessmentPlanRequest request, CancellationToken ct = default)
     {
         var inputs = request.Components
-            .Select(c => new PlanComponentInput(c.Id, c.Name?.Trim() ?? string.Empty, c.Type, c.Weight, c.ReplacesIndex))
+            .Select(c => new PlanComponentInput(c.Id, c.Name?.Trim() ?? string.Empty, c.Type, c.Weight, c.ReplacesIndex,
+                c.ParentIndex, c.GroupWeight))
             .ToList();
-        var errors = AssessmentPlanRules.Validate(inputs);
+        var existingPlan = await db.AssessmentPlans.AsNoTracking().FirstOrDefaultAsync(p => p.OfferingId == offeringId, ct);
+        var bonusMax = request.BonusMaxPoints ?? existingPlan?.BonusMaxPoints ?? 5m;
+        var errors = AssessmentPlanRules.Validate(inputs, bonusMax);
         if (errors.Count > 0)
         {
             return ServiceResult<AssessmentPlanDto>.Fail(ServiceErrorType.Validation, string.Join(" ", errors), InvalidPlan);
@@ -120,6 +123,7 @@ public sealed class AssessmentPlanService(AppDbContext db, ICurrentUser currentU
         foreach (var c in plan.Components)
         {
             c.ReplacesComponentId = null;
+            c.ParentComponentId = null;
         }
 
         await db.SaveChangesAsync(ct);
@@ -147,7 +151,9 @@ public sealed class AssessmentPlanService(AppDbContext db, ICurrentUser currentU
             var entity = input.Id is int id ? plan.Components.First(c => c.Id == id) : new AssessmentComponent();
             entity.Name = input.Name;
             entity.Type = input.Type;
-            entity.Weight = input.ReplacesIndex is null ? input.Weight : 0;
+            entity.Weight = AssessmentPlanRules.IsTopLevel(input) ? input.Weight : 0;
+            var hasChildren = inputs.Any(x => x.ParentIndex == i);
+            entity.GroupWeight = input.ParentIndex is not null || hasChildren ? input.GroupWeight : 0;
             entity.OrderNo = i + 1;
             if (input.Id is null)
             {
@@ -157,6 +163,7 @@ public sealed class AssessmentPlanService(AppDbContext db, ICurrentUser currentU
             entities.Add(entity);
         }
 
+        plan.BonusMaxPoints = bonusMax;
         plan.UpdatedAt = DateTime.UtcNow;
         plan.UpdatedById = currentUser.UserId;
         await db.SaveChangesAsync(ct);
@@ -166,6 +173,11 @@ public sealed class AssessmentPlanService(AppDbContext db, ICurrentUser currentU
             if (inputs[i].ReplacesIndex is int target)
             {
                 entities[i].ReplacesComponentId = entities[target].Id;
+            }
+
+            if (inputs[i].ParentIndex is int parent)
+            {
+                entities[i].ParentComponentId = entities[parent].Id;
             }
         }
 
@@ -212,6 +224,13 @@ public sealed class AssessmentPlanService(AppDbContext db, ICurrentUser currentU
         if (component is null || AssessmentPlanRules.ExamBacked.Contains(component.Type))
         {
             return ServiceResult<DirectScoresDto>.Fail(ServiceErrorType.NotFound, "Doğrudan not girilen bir bileşen bulunamadı.");
+        }
+
+        if (component.Type == AssessmentComponentType.Bonus &&
+            request.Rows.Any(r => r.Score is not null && (r.Score < 0m || r.Score > plan.BonusMaxPoints)))
+        {
+            return ServiceResult<DirectScoresDto>.Fail(ServiceErrorType.Validation,
+                $"Bonus puanı 0 ile plandaki üst sınır ({plan.BonusMaxPoints:0.##}) arasında olmalıdır.");
         }
 
         if (request.Rows.Select(r => r.StudentNumber.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != request.Rows.Count)
@@ -334,17 +353,18 @@ public sealed class AssessmentPlanService(AppDbContext db, ICurrentUser currentU
                 var examType = ExamTypeOf(c.Type);
                 var exam = examType is null ? null : exams.FirstOrDefault(e => e.ExamType == examType);
                 return new AssessmentComponentDto(c.Id, c.Name, c.Type, c.Weight, c.ReplacesComponentId, c.OrderNo,
-                    examType is not null, exam?.Id, exam?.IsCompleted ?? false, scored.Contains(c.Id));
+                    examType is not null, exam?.Id, exam?.IsCompleted ?? false, scored.Contains(c.Id),
+                    c.ParentComponentId, c.GroupWeight);
             })
             .ToList();
         var ranges = GradingDefaults.Deserialize(plan.LetterGradeRangesJson)
             .Select(r => new LetterRangeDto(r.Letter, r.Min, r.Max))
             .ToList();
-        return new AssessmentPlanDto(plan.OfferingId, components, ranges, plan.UpdatedAt);
+        return new AssessmentPlanDto(plan.OfferingId, components, ranges, plan.UpdatedAt, plan.BonusMaxPoints);
     }
 
     private static List<object> Describe(IEnumerable<AssessmentComponent> components) =>
         components.OrderBy(c => c.OrderNo)
-            .Select(c => (object)new { c.Name, Type = c.Type.ToString(), c.Weight, replaces = c.ReplacesComponentId })
+            .Select(c => (object)new { c.Name, Type = c.Type.ToString(), c.Weight, replaces = c.ReplacesComponentId, group = c.ParentComponentId, c.GroupWeight })
             .ToList();
 }

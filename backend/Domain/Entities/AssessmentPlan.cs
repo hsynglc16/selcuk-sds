@@ -9,7 +9,10 @@ public enum AssessmentComponentType
     Project,
     Homework,
     Lab,
-    Quiz
+    Quiz,
+
+    /// <summary>Ek (bonus) puan: ağırlığa girmez, dönem puanına ayrı eklenir ve plan sınırıyla kısıtlanır.</summary>
+    Bonus
 }
 
 /// <summary>
@@ -22,6 +25,9 @@ public class AssessmentPlan
     public int OfferingId { get; set; }
     public CourseOffering Offering { get; set; } = null!;
     public string LetterGradeRangesJson { get; set; } = "[]";
+
+    /// <summary>Bir öğrenciye verilebilecek en yüksek bonus puanı (dönem puanına eklenir, sonuç 100'ü aşamaz).</summary>
+    public decimal BonusMaxPoints { get; set; } = 5;
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public int? UpdatedById { get; set; }
@@ -38,6 +44,16 @@ public class AssessmentComponent
     /// <summary>Percent of the term score. A replacing component (Bütünleme) stores 0 and uses its target's weight.</summary>
     public int Weight { get; set; }
     public int? ReplacesComponentId { get; set; }
+
+    /// <summary>
+    /// Değerlendirme grubu: proje/ödev/kısa sınav gibi bir alt bileşen, ait olduğu sınav grubunun (Vize veya Final) Id'sini taşır.
+    /// Alt bileşenlerin <see cref="Weight"/> değeri 0'dır; katkıları <see cref="GroupWeight"/> ile grup içinde tanımlanır.
+    /// </summary>
+    public int? ParentComponentId { get; set; }
+
+    /// <summary>Grup içi ağırlık (%). Alt bileşeni olan grup başı ile alt bileşenlerinin grup içi ağırlıkları toplamı 100'dür.</summary>
+    public int GroupWeight { get; set; }
+
     public int OrderNo { get; set; }
     public ICollection<ComponentScore> Scores { get; set; } = new List<ComponentScore>();
 }

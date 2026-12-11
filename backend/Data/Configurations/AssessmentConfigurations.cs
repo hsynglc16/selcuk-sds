@@ -11,6 +11,7 @@ public sealed class AssessmentPlanConfiguration : IEntityTypeConfiguration<Asses
         b.ToTable("AssessmentPlans");
         b.HasIndex(x => x.OfferingId).IsUnique();
         b.Property(x => x.LetterGradeRangesJson).HasColumnType("jsonb").IsRequired();
+        b.Property(x => x.BonusMaxPoints).HasPrecision(5, 2).HasDefaultValue(5m);
         b.HasOne(x => x.Offering).WithMany().HasForeignKey(x => x.OfferingId).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -25,6 +26,7 @@ public sealed class AssessmentComponentConfiguration : IEntityTypeConfiguration<
         b.HasIndex(x => new { x.PlanId, x.Name }).IsUnique();
         b.HasOne(x => x.Plan).WithMany(p => p.Components).HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne<AssessmentComponent>().WithMany().HasForeignKey(x => x.ReplacesComponentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AssessmentComponent>().WithMany().HasForeignKey(x => x.ParentComponentId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

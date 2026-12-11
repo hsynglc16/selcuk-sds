@@ -46,7 +46,8 @@ public sealed class TermEvaluationService(AppDbContext db, IAssessmentPlanServic
             core.PassRate,
             core.Distribution,
             core.Students,
-            previous));
+            previous,
+            core.BonusMaxPoints));
     }
 
     public async Task<ServiceResult<(byte[] Content, string FileName)>> ExportExcelAsync(int offeringId, CancellationToken ct = default)
@@ -62,13 +63,19 @@ public sealed class TermEvaluationService(AppDbContext db, IAssessmentPlanServic
         var sheet = workbook.Worksheets.Add("Dönem Değerlendirme");
         sheet.Cell(1, 1).Value = $"{eval.CourseCode} {eval.CourseName} — {eval.AcademicYear} {eval.Season} — Dönem Sonu Değerlendirme";
         sheet.Cell(1, 1).Style.Font.Bold = true;
-        sheet.Cell(2, 1).Value = $"Rapor tarihi: {DateTime.Now:dd.MM.yyyy HH:mm}";
+        sheet.Cell(2, 1).Value = $"Rapor tarihi: {DateTime.Now:dd.MM.yyyy HH:mm} — Plan: {string.Join(" | ", PlanText.Describe(eval.Components, eval.BonusMaxPoints))}";
 
         var columns = eval.Components.Where(c => c.ReplacesComponentId is null).ToList();
         var headers = new List<string> { "Öğrenci No", "Ad Soyad" };
         foreach (var c in eval.Components)
         {
-            headers.Add(c.ReplacesComponentId is null ? $"{c.Name} (%{c.Weight})" : $"{c.Name} (yerine geçer)");
+            headers.Add(PlanText.ColumnLabel(c, eval.BonusMaxPoints));
+        }
+
+        var hasBonus = eval.Components.Any(c => c.Type == AssessmentComponentType.Bonus);
+        if (hasBonus)
+        {
+            headers.Add("Eklenen Bonus");
         }
 
         headers.AddRange(["Dönem Sonu Puanı", "Harf Notu", "Durum"]);
@@ -89,6 +96,11 @@ public sealed class TermEvaluationService(AppDbContext db, IAssessmentPlanServic
             {
                 s.ComponentScores.TryGetValue(c.Id, out var v);
                 sheet.Cell(row, col++).Value = v is null || v < 0 ? "Girmedi" : v.Value;
+            }
+
+            if (hasBonus)
+            {
+                sheet.Cell(row, col++).Value = s.BonusApplied;
             }
 
             sheet.Cell(row, col++).Value = s.TermScore;
@@ -120,7 +132,8 @@ public sealed class TermEvaluationService(AppDbContext db, IAssessmentPlanServic
         List<PlanTermStudentDto> Students,
         decimal ClassAverage,
         decimal PassRate,
-        List<LetterGradeDistributionDto> Distribution);
+        List<LetterGradeDistributionDto> Distribution,
+        decimal BonusMaxPoints);
 
     private async Task<Core> ComputeAsync(CourseOffering offering, CancellationToken ct)
     {
@@ -174,26 +187,29 @@ public sealed class TermEvaluationService(AppDbContext db, IAssessmentPlanServic
                 }
             }
 
-            // A replacing component (Bütünleme) is optional for completeness.
-            if (!complete && c.ReplacesComponentId is null)
+            // A replacing component (Bütünleme) and the bonus are optional for completeness.
+            if (!complete && c.ReplacesComponentId is null && c.Type != AssessmentComponentType.Bonus)
             {
                 missing.Add(c.Name);
             }
 
             scores[c.Id] = map;
-            columns.Add(new TermComponentColumnDto(c.Id, c.Name, c.Type, c.Weight, c.ReplacesComponentId, complete));
+            columns.Add(new TermComponentColumnDto(c.Id, c.Name, c.Type, c.Weight, c.ReplacesComponentId, complete,
+                c.ParentComponentId, c.GroupWeight));
         }
 
-        var calcComponents = components.Select(c => new CalcComponent(c.Id, c.Weight, c.ReplacesComponentId)).ToList();
+        var calcComponents = components.Select(c => new CalcComponent(c.Id, c.Weight, c.ReplacesComponentId,
+            c.ParentComponentId, c.GroupWeight, c.Type == AssessmentComponentType.Bonus)).ToList();
         var students = new List<PlanTermStudentDto>();
         foreach (var no in names.Keys.OrderBy(n => n, StringComparer.Ordinal))
         {
             var perComponent = components.ToDictionary(
                 c => c.Id,
                 c => scores[c.Id].TryGetValue(no, out var v) ? v : null);
-            var result = TermScoreCalculator.Calculate(calcComponents, new CalcStudent(no, perComponent), ranges);
+            var result = TermScoreCalculator.Calculate(calcComponents, new CalcStudent(no, perComponent), ranges, plan.BonusMaxPoints);
             students.Add(new PlanTermStudentDto(no, names[no], perComponent, result.AbsentComponentIds,
-                result.ReplacedComponentIds, result.TermScore, result.LetterGrade, result.Status));
+                result.ReplacedComponentIds, result.TermScore, result.LetterGrade, result.Status,
+                result.GroupScores, result.BonusApplied));
         }
 
         var total = students.Count;
@@ -207,7 +223,7 @@ public sealed class TermEvaluationService(AppDbContext db, IAssessmentPlanServic
             return new LetterGradeDistributionDto(r.Letter, r.Min, r.Max, count, pct);
         }).ToList();
 
-        return new Core(columns, missing, students, average, passRate, distribution);
+        return new Core(columns, missing, students, average, passRate, distribution, plan.BonusMaxPoints);
     }
 
     /// <summary>Same course in other terms that already have results (yönerge §5: önceki dönemlerle karşılaştırma).</summary>
