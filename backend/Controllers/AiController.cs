@@ -24,6 +24,7 @@ public sealed class AiController(
 {
     /// <summary>Parses a PDF/DOCX question file into a draft answer key (not saved).</summary>
     [HttpPost("parse-question-file")]
+    [SelcukSDS.Api.Services.Audit.AuditOperation("AiQuestionFileParsed")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(AiAnswerKeyService.MaxFileBytes + 1024 * 1024)]
     [RequestFormLimits(MultipartBodyLengthLimit = AiAnswerKeyService.MaxFileBytes + 1024 * 1024)]
@@ -42,12 +43,14 @@ public sealed class AiController(
 
     /// <summary>Suggests question → learning outcome links for the exam's pinned outcome set (not saved).</summary>
     [HttpPost("suggest-outcome-mapping")]
+    [SelcukSDS.Api.Services.Audit.AuditOperation("AiOutcomeMappingSuggested")]
     public Task<ActionResult<SuggestOutcomeMappingResponse>> SuggestOutcomeMapping(
         int examId, [FromBody] SuggestOutcomeMappingRequest request, CancellationToken ct) =>
         RunAsync(async () => FromResult(await outcomeMapping.SuggestAsync(examId, request, ct)));
 
     /// <summary>Generates improvement suggestions from the computed analysis; inconsistent ones are dropped.</summary>
     [HttpPost("improvement-suggestions")]
+    [SelcukSDS.Api.Services.Audit.AuditOperation("AiImprovementSuggestionsGenerated")]
     public Task<ActionResult<GenerateImprovementSuggestionsResponse>> GenerateImprovementSuggestions(int examId, CancellationToken ct) =>
         RunAsync(async () => FromResult(await improvements.GenerateAsync(examId, ct)));
 

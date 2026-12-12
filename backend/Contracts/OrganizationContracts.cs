@@ -128,6 +128,15 @@ public sealed record MeProfileDto(
 // ---------- Denetim kaydı ----------
 public sealed record AuditLogDto(
     long Id, DateTime OccurredAt, int? ActorUserId, string? ActorFullName, string Action, string EntityType,
-    string EntityId, int? DepartmentId, string? OldValuesJson, string? NewValuesJson, string? Reason);
+    string EntityId, int? DepartmentId, string? OldValuesJson, string? NewValuesJson, string? Reason,
+    int? OfferingId = null, string? CourseLabel = null);
+
+/// <summary>Filter choices for the audit log screen, limited to the caller's scope.</summary>
+public sealed record AuditLogFilterOptionsDto(
+    IReadOnlyList<AuditLogOptionDto> Users,
+    IReadOnlyList<AuditLogOptionDto> Courses,
+    string Scope);
+
+public sealed record AuditLogOptionDto(int Id, string Label);
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);

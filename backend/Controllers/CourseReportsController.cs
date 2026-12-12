@@ -36,6 +36,7 @@ public sealed class CourseReportsController(ICourseReportService reports) : ApiC
         FromResult(await reports.UpdateAsync(Scope!.OfferingId, examId, request, ct));
 
     [HttpPost("api/exams/{examId:int}/report/ai-draft")]
+    [SelcukSDS.Api.Services.Audit.AuditOperation("AiGeneralEvaluationDrafted")]
     public async Task<ActionResult<CourseReportDto>> AiDraft(int examId, CancellationToken ct)
     {
         try

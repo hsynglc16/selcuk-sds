@@ -41,8 +41,9 @@ export function buildNavItems(profile: MeProfileDto | null | undefined): NavItem
   }
   if (hasManagementAccess(profile)) {
     items.push({ key: 'department', label: 'Bölüm Paneli', to: '/department' });
-    items.push({ key: 'audit', label: 'Denetim Kayıtları', to: '/audit-logs' });
   }
+  // Madde 8: her rol kendi kapsamındaki işlem kayıtlarını görür (öğretim elemanı: kendisi + yardımcıları).
+  if (profile) items.push({ key: 'audit', label: 'İşlem Kayıtları', to: '/audit-logs' });
   return items;
 }
 

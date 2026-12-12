@@ -20,7 +20,7 @@ describe('profileForView', () => {
   it('shows only instructor rights in the instructor view', () => {
     const p = profileForView(head, 'instructor');
     expect(hasManagementAccess(p)).toBe(false);
-    expect(buildNavItems(p).map((i) => i.key)).toEqual(['dashboard']);
+    expect(buildNavItems(p).map((i) => i.key)).toEqual(['dashboard', 'audit']);
     expect(p?.offerings).toEqual(head.offerings);
     const other = getOfferingCapabilities(p, { id: 99, departmentId: 3, termStatus: 'Active' });
     expect(other.canManageResponsibles).toBe(false);

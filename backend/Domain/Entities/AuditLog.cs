@@ -13,6 +13,9 @@ public class AuditLog
     /// <summary>Bölüm başkanının kendi bölüm kayıtlarını filtreleyebilmesi için.</summary>
     public int? DepartmentId { get; set; }
 
+    /// <summary>İlgili ders açılışı (sınav, rapor, değerlendirme planı ve ders ataması işlemlerinde dolu).</summary>
+    public int? OfferingId { get; set; }
+
     public string? OldValuesJson { get; set; }
     public string? NewValuesJson { get; set; }
     public string? Reason { get; set; }

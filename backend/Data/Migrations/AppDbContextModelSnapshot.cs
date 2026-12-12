@@ -246,6 +246,9 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Property<DateTime>("OccurredAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("OfferingId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("OldValuesJson")
                         .HasColumnType("jsonb");
 

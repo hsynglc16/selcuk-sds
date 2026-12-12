@@ -31,6 +31,7 @@ public sealed class ExamController(
 
     /// <summary>Sınavın değerlendirme türünü (Çoktan Seçmeli / Açık Uçlu) değiştirir.</summary>
     [HttpPut("{examId:int}/evaluation-type")]
+    [SelcukSDS.Api.Services.Audit.AuditOperation("ExamEvaluationTypeChanged")]
     public async Task<ActionResult<ExamSummaryDto>> UpdateEvaluationType(
         int examId,
         [FromBody] UpdateEvaluationTypeRequest request,
@@ -53,6 +54,7 @@ public sealed class ExamController(
     }
 
     [HttpDelete("{examId:int}")]
+    [SelcukSDS.Api.Services.Audit.AuditOperation("ExamDeleted")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(int examId, CancellationToken ct)
     {
@@ -69,6 +71,7 @@ public sealed class ExamController(
     /// Adım 1: Sınıf listesi (.xlsx) ve/veya optik okuyucu (.txt) dosyalarını yükler ve ayrıştırır.
     /// </summary>
     [HttpPost("{examId:int}/upload-files")]
+    [SelcukSDS.Api.Services.Audit.AuditOperation("ExamFilesUploaded")]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<UploadFilesResponse>> UploadFiles(
         int examId,
@@ -177,6 +180,7 @@ public sealed class ExamController(
     /// Adım 3: Sınıf listesi ile optik kayıtları Exact + Fuzzy algoritmasıyla eşleştirir ve puanları günceller.
     /// </summary>
     [HttpPost("{examId:int}/match")]
+    [SelcukSDS.Api.Services.Audit.AuditOperation("ExamMatchingRun")]
     public async Task<ActionResult<MatchingSummaryResponse>> RunMatch(int examId, CancellationToken ct)
     {
         var matchResult = await matchingService.RunAutomaticMatchAsync(examId, preserveManualMatches: false, ct);
@@ -199,6 +203,7 @@ public sealed class ExamController(
     /// Adım 3: Eşleşmeyen kayıtları manuel eşleştirir veya ResetAll=true ise varsayılan eşleştirmeye sıfırlar.
     /// </summary>
     [HttpPut("{examId:int}/manual-match")]
+    [SelcukSDS.Api.Services.Audit.AuditOperation("ExamManualMatch")]
     public async Task<ActionResult<MatchingSummaryResponse>> ManualMatch(
         int examId, [FromBody] ManualMatchRequest request, CancellationToken ct)
     {
@@ -221,6 +226,7 @@ public sealed class ExamController(
     /// Adım 3: Şüpheli (esnek) eşleşme önerilerini onaylar veya reddeder. Onaylanmayan öneriler puanlamaya girmez.
     /// </summary>
     [HttpPost("{examId:int}/match/confirm")]
+    [SelcukSDS.Api.Services.Audit.AuditOperation("ExamMatchConfirmed")]
     public async Task<ActionResult<MatchingSummaryResponse>> ConfirmMatches(
         int examId, [FromBody] ConfirmMatchesRequest request, CancellationToken ct)
     {
@@ -241,6 +247,7 @@ public sealed class ExamController(
 
     /// <summary>Tüm manuel eşleştirmeleri sıfırlayarak varsayılan otomatik eşleştirmeye döner.</summary>
     [HttpPost("{examId:int}/reset-matches")]
+    [SelcukSDS.Api.Services.Audit.AuditOperation("ExamMatchesReset")]
     public Task<ActionResult<MatchingSummaryResponse>> ResetMatches(int examId, CancellationToken ct) =>
         ManualMatch(examId, new ManualMatchRequest { ResetAll = true }, ct);
 
@@ -248,6 +255,7 @@ public sealed class ExamController(
     /// Adım 3: Herhangi bir optik kayıtla eşleşmeyen sınıf listesi öğrencilerini sınava girmedi (-1) olarak işaretler.
     /// </summary>
     [HttpPost("{examId:int}/mark-unmatched-absent")]
+    [SelcukSDS.Api.Services.Audit.AuditOperation("ExamUnmatchedMarkedAbsent")]
     public async Task<ActionResult<MatchingSummaryResponse>> MarkUnmatchedAbsent(int examId, CancellationToken ct)
     {
         var result = await matchingService.MarkUnmatchedStudentsAbsentAsync(examId, ct);
@@ -274,6 +282,7 @@ public sealed class ExamController(
     }
 
     [HttpPost("{examId:int}/calculate-scores")]
+    [SelcukSDS.Api.Services.Audit.AuditOperation("ExamScoresCalculated")]
     public async Task<ActionResult<ScoresOverviewResponse>> CalculateScores(int examId, CancellationToken ct)
     {
         if (await db.OpticalRecords.AnyAsync(r => r.ExamId == examId && r.MatchType == MatchType.FuzzyPending, ct))

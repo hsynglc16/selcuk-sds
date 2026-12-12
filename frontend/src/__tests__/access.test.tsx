@@ -51,8 +51,8 @@ describe('Profile göre menü görünürlüğü (buildNavItems)', () => {
     expect(keys(null)).toEqual(['dashboard']);
   });
 
-  it('Yalnızca ders ataması olan öğretim elemanı yönetim menülerini görmez', () => {
-    expect(keys(profile({ offerings: [assigned(5, 'Assistant')] }))).toEqual(['dashboard']);
+  it('Yalnızca ders ataması olan öğretim elemanı yönetim menülerini görmez, kendi işlem kayıtlarını görür', () => {
+    expect(keys(profile({ offerings: [assigned(5, 'Assistant')] }))).toEqual(['dashboard', 'audit']);
   });
 
   it('Bölüm başkanı Bölüm Paneli ve Denetim Kayıtlarını görür, Dekanlık Panelini görmez', () => {

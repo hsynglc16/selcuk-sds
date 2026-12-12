@@ -178,7 +178,7 @@ export default function App() {
         <Route
           path="/audit-logs"
           element={
-            <ProtectedRoute require="management">
+            <ProtectedRoute>
               <AuditLogsPage />
             </ProtectedRoute>
           }

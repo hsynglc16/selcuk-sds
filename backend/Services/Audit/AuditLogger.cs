@@ -21,7 +21,8 @@ public interface IAuditLogger
         object? oldValues = null,
         object? newValues = null,
         string? reason = null,
-        int? departmentId = null);
+        int? departmentId = null,
+        int? offeringId = null);
 }
 
 public sealed class AuditLogger(AppDbContext db, ICurrentUser currentUser) : IAuditLogger
@@ -39,19 +40,51 @@ public sealed class AuditLogger(AppDbContext db, ICurrentUser currentUser) : IAu
         object? oldValues = null,
         object? newValues = null,
         string? reason = null,
-        int? departmentId = null)
+        int? departmentId = null,
+        int? offeringId = null)
     {
+        var id = Convert.ToString(entityId, CultureInfo.InvariantCulture) ?? string.Empty;
+        offeringId ??= ResolveOffering(entityType, id);
         db.AuditLogs.Add(new AuditLog
         {
             OccurredAt = DateTime.UtcNow,
             ActorUserId = currentUser.UserId,
             Action = action,
             EntityType = entityType,
-            EntityId = Convert.ToString(entityId, CultureInfo.InvariantCulture) ?? string.Empty,
+            EntityId = id,
             DepartmentId = departmentId,
+            OfferingId = offeringId,
             OldValuesJson = oldValues is null ? null : JsonSerializer.Serialize(oldValues, Json),
             NewValuesJson = newValues is null ? null : JsonSerializer.Serialize(newValues, Json),
             Reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim()
         });
+    }
+
+    /// <summary>Links the row to its course offering so course filters and instructor scopes work (madde 8).</summary>
+    private int? ResolveOffering(string entityType, string entityId)
+    {
+        if (!int.TryParse(entityId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
+        {
+            return null;
+        }
+
+        try
+        {
+            return entityType switch
+            {
+                nameof(CourseOffering) => id,
+                nameof(Exam) => db.Exams.Find(id)?.OfferingId,
+                nameof(CourseReport) => db.CourseReports.Find(id)?.OfferingId,
+                nameof(OfferingStaff) => db.OfferingStaff.Find(id)?.OfferingId,
+                nameof(AssessmentComponent) => db.AssessmentComponents.Find(id) is { } c
+                    ? db.AssessmentPlans.Find(c.PlanId)?.OfferingId
+                    : null,
+                _ => null
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 }

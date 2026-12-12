@@ -524,6 +524,14 @@ export interface AuditLogDto {
   oldValuesJson?: string | null;
   newValuesJson?: string | null;
   reason?: string | null;
+  offeringId?: number | null;
+  courseLabel?: string | null;
+}
+
+export interface AuditLogFilterOptionsDto {
+  users: { id: number; label: string }[];
+  courses: { id: number; label: string }[];
+  scope: 'faculty' | 'department' | 'instructor';
 }
 
 export interface PagedResult<T> {

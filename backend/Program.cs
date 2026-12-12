@@ -96,6 +96,7 @@ builder.Services
     {
         options.Filters.Add<PasswordChangeRequiredFilter>();
         options.Filters.Add<ScopeAuthorizationFilter>();
+        options.Filters.Add<SelcukSDS.Api.Services.Audit.AuditOperationFilter>();
     })
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 

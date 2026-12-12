@@ -6,6 +6,7 @@ import type {
   ApplyImportResultDto,
   AssignRoleRequest,
   AuditLogDto,
+  AuditLogFilterOptionsDto,
   BolognaImportDetailDto,
   BolognaImportSummaryDto,
   CatalogCourseDto,
@@ -483,18 +484,26 @@ export const offeringsApi = {
   },
 };
 
+export interface AuditLogQuery {
+  departmentId?: number;
+  action?: string;
+  from?: string;
+  to?: string;
+  userId?: number;
+  offeringId?: number;
+  page?: number;
+  pageSize?: number;
+}
+
 export const auditLogsApi = {
-  list: async (params?: {
-    departmentId?: number;
-    action?: string;
-    from?: string;
-    to?: string;
-    page?: number;
-    pageSize?: number;
-  }): Promise<PagedResult<AuditLogDto>> => {
+  list: async (params?: AuditLogQuery): Promise<PagedResult<AuditLogDto>> => {
     const { data } = await apiClient.get<PagedResult<AuditLogDto>>('/audit-logs', { params });
     return data;
   },
+  filterOptions: async (): Promise<AuditLogFilterOptionsDto> =>
+    (await apiClient.get<AuditLogFilterOptionsDto>('/audit-logs/filter-options')).data,
+  export: async (params?: AuditLogQuery): Promise<Blob> =>
+    (await apiClient.get('/audit-logs/export', { params, responseType: 'blob' })).data,
 };
 
 // ==================== BOLOGNA IMPORT API ====================

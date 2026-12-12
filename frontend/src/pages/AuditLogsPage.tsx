@@ -5,6 +5,7 @@ import { SystemLogsSection } from '../components/SystemLogsSection';
 import { Alert, Card, SectionHeader, inputClass, secondaryButtonClass, tdClass, thClass } from '../components/PanelShell';
 import { auditLogsApi, departmentsApi, extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { saveBlob } from '../lib/download';
 import type { AuditLogDto } from '../types';
 
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
@@ -33,6 +34,30 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   OutcomeSetCreated: 'Öğrenme çıktısı sürümü oluşturuldu',
   OfferingOutcomeSetUpgraded: 'Açılış yeni çıktı sürümüne geçti',
   CatalogCourseDeactivated: 'Katalog dersi pasifleştirildi',
+  ImprovementSuggestionReviewed: 'Yapay zekâ önerisi incelendi',
+  AssessmentPlanChanged: 'Değerlendirme planı değişti',
+  ComponentScoresUpdated: 'Proje/ödev/quiz/bonus notu girildi',
+  ImprovementActionSaved: 'İyileştirme eylemi kaydedildi',
+  AnswerKeySaved: 'Cevap anahtarı kaydedildi (onaysız)',
+  AnswerKeyApproved: 'Cevap anahtarı onaylandı',
+  BookletMappingSaved: 'Kitapçık eşleştirmesi kaydedildi',
+  ExamCompleted: 'Sınav değerlendirmesi tamamlandı',
+  ExamReportSubmitted: 'Rapor Bölüm Başkanlığına gönderildi',
+  ExamReportRevisionRequested: 'Rapor için revizyon istendi',
+  ExamEvaluationSaved: 'Genel değerlendirme kaydedildi',
+  ExamEvaluationTypeChanged: 'Sınav türü (çoktan seçmeli/klasik) değişti',
+  ExamDeleted: 'Sınav silindi',
+  ExamFilesUploaded: 'Sınav dosyaları yüklendi',
+  ExamMatchingRun: 'Otomatik veri eşleştirme yapıldı',
+  ExamManualMatch: 'Elle eşleştirme yapıldı',
+  ExamMatchConfirmed: 'Şüpheli eşleşme onaylandı/reddedildi',
+  ExamMatchesReset: 'Eşleştirmeler sıfırlandı',
+  ExamUnmatchedMarkedAbsent: 'Eşleşmeyenler "girmedi" işaretlendi',
+  ExamScoresCalculated: 'Puanlar hesaplandı',
+  AiQuestionFileParsed: 'Yapay zekâ: soru dosyası ayrıştırıldı',
+  AiOutcomeMappingSuggested: 'Yapay zekâ: çıktı eşleştirme önerildi',
+  AiImprovementSuggestionsGenerated: 'Yapay zekâ: iyileştirme önerileri üretildi',
+  AiGeneralEvaluationDrafted: 'Yapay zekâ: genel değerlendirme taslağı',
 };
 
 const PAGE_SIZE = 25;
@@ -53,6 +78,11 @@ export const AuditLogsPage: React.FC = () => {
   const [action, setAction] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [userId, setUserId] = useState<number | ''>('');
+  const [offeringId, setOfferingId] = useState<number | ''>('');
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const { data: options } = useQuery({ queryKey: ['audit-log-options'], queryFn: () => auditLogsApi.filterOptions() });
   const [expanded, setExpanded] = useState<number | null>(null);
 
   const { data: allDepartments = [] } = useQuery({
@@ -68,6 +98,8 @@ export const AuditLogsPage: React.FC = () => {
     action: action || undefined,
     from: from ? new Date(`${from}T00:00:00`).toISOString() : undefined,
     to: to ? new Date(`${to}T23:59:59`).toISOString() : undefined,
+    userId: userId === '' ? undefined : userId,
+    offeringId: offeringId === '' ? undefined : offeringId,
     page,
     pageSize: PAGE_SIZE,
   };
@@ -89,14 +121,70 @@ export const AuditLogsPage: React.FC = () => {
         title="Denetim Kayıtları"
         description={
           isFacultyManagement
-            ? 'Fakültedeki kritik işlemlerin değiştirilemez kaydı.'
-            : 'Bölümünüzdeki kritik işlemlerin değiştirilemez kaydı.'
+            ? 'Fakültedeki tüm kullanıcıların kritik işlemlerinin değiştirilemez kaydı.'
+            : options?.scope === 'department'
+              ? 'Bölümünüzdeki kullanıcıların ve derslerin kritik işlemlerinin değiştirilemez kaydı.'
+              : 'Kendi işlemleriniz ve sorumlusu olduğunuz derslere atadığınız yardımcı öğretim elemanlarının o derslerdeki işlemleri. Her işlem, yapan kişinin kendi kullanıcı kimliğiyle kaydedilir.'
         }
       />
+      <Alert kind="error" message={exportError} />
       <Alert kind="error" message={error ? extractErrorMessage(error, 'Kayıtlar alınamadı.') : null} />
 
       <Card className="p-4 mb-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <select
+            aria-label="Kullanıcı"
+            value={userId}
+            onChange={(e) => {
+              setUserId(e.target.value === '' ? '' : Number(e.target.value));
+              resetPage();
+            }}
+            className={inputClass}
+          >
+            <option value="">Tüm kullanıcılar</option>
+            {(options?.users ?? []).map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.label}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Ders"
+            value={offeringId}
+            onChange={(e) => {
+              setOfferingId(e.target.value === '' ? '' : Number(e.target.value));
+              resetPage();
+            }}
+            className={inputClass}
+          >
+            <option value="">Tüm dersler</option>
+            {(options?.courses ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={async () => {
+              setExporting(true);
+              setExportError(null);
+              try {
+                const { page: _p, pageSize: _s, ...filters } = params;
+                const blob = await auditLogsApi.export(filters);
+                saveBlob(blob, `Denetim_Kayitlari_${new Date().toISOString().slice(0, 10)}.xlsx`);
+              } catch (err) {
+                setExportError(extractErrorMessage(err, 'Kayıtlar indirilemedi.'));
+              } finally {
+                setExporting(false);
+              }
+            }}
+            className={secondaryButtonClass}
+          >
+            {exporting ? 'Hazırlanıyor…' : 'Filtrelenen kayıtları Excel olarak indir'}
+          </button>
+          <span />
           <select
             aria-label="Bölüm"
             value={departmentId}
@@ -159,6 +247,7 @@ export const AuditLogsPage: React.FC = () => {
               <th className={thClass}>Zaman</th>
               <th className={thClass}>Kullanıcı</th>
               <th className={thClass}>İşlem</th>
+              <th className={thClass}>Ders</th>
               <th className={thClass}>Kayıt</th>
               <th className={thClass}>Bölüm</th>
               <th className={thClass}>Gerekçe</th>
@@ -168,14 +257,14 @@ export const AuditLogsPage: React.FC = () => {
           <tbody className="divide-y divide-gray-100">
             {isLoading && (
               <tr>
-                <td className={tdClass} colSpan={7}>
+                <td className={tdClass} colSpan={8}>
                   Yükleniyor...
                 </td>
               </tr>
             )}
             {data && data.items.length === 0 && (
               <tr>
-                <td className={`${tdClass} text-gray-500`} colSpan={7}>
+                <td className={`${tdClass} text-gray-500`} colSpan={8}>
                   Kayıt bulunamadı.
                 </td>
               </tr>
@@ -186,6 +275,7 @@ export const AuditLogsPage: React.FC = () => {
                   <td className={`${tdClass} whitespace-nowrap`}>{new Date(log.occurredAt).toLocaleString('tr-TR')}</td>
                   <td className={tdClass}>{log.actorFullName ?? 'Sistem'}</td>
                   <td className={tdClass}>{AUDIT_ACTION_LABELS[log.action] ?? log.action}</td>
+                  <td className={tdClass}>{log.courseLabel ?? '—'}</td>
                   <td className={tdClass}>
                     {log.entityType} #{log.entityId}
                   </td>
@@ -208,7 +298,7 @@ export const AuditLogsPage: React.FC = () => {
                 </tr>
                 {expanded === log.id && (
                   <tr className="bg-gray-50/60">
-                    <td colSpan={7} className="px-4 py-3">
+                    <td colSpan={8} className="px-4 py-3">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
                         <div>
                           <div className="font-semibold text-gray-600 mb-1">Eski değer</div>
