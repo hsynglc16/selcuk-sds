@@ -17,7 +17,8 @@ public sealed class ExamController(
     IScoringService scoringService,
     IMatchingService matchingService,
     IAuditLogger audit,
-    ILogger<ExamController> logger) : ApiControllerBase
+    ILogger<ExamController> logger,
+    SelcukSDS.Api.Services.Booklets.IBookletMappingService? bookletMapping = null) : ApiControllerBase
 {
     /// <summary>Sınav özet bilgisini döner.</summary>
     [HttpGet("{examId:int}")]
@@ -122,6 +123,45 @@ public sealed class ExamController(
         int examId, [FromBody] SaveAnswerKeyRequest request, CancellationToken ct)
     {
         return FromResult(await scoringService.SaveAnswerKeyAsync(examId, request, ct));
+    }
+
+    /// <summary>Kitapçıklar arası soru/seçenek eşleştirmesi (A kitapçığı esas alınır).</summary>
+    [HttpGet("{examId:int}/booklet-mapping")]
+    public async Task<ActionResult<BookletMappingResponse>> GetBookletMapping(int examId, CancellationToken ct) =>
+        FromResult(await bookletMapping!.GetAsync(examId, ct));
+
+    /// <summary>Eşleştirmeyi kaydeder; Confirm=true öğretim elemanının son onayıdır.</summary>
+    [HttpPut("{examId:int}/booklet-mapping")]
+    public async Task<ActionResult<BookletMappingResponse>> SaveBookletMapping(
+        int examId, [FromBody] SaveBookletMappingRequest request, CancellationToken ct) =>
+        FromResult(await bookletMapping!.SaveAsync(examId, request, ct));
+
+    public const string AnswerKeyNotApprovedMessage =
+        "Cevap anahtarı henüz onaylanmadı. Cevap Anahtarı adımında anahtarı kontrol edip onaylamadan değerlendirme başlatılamaz.";
+
+    public const string BookletMappingNotConfirmedMessage =
+        "Birden fazla kitapçık var ve kitapçıklar arası soru/seçenek eşleştirmesi onaylanmadı. Cevap Anahtarı adımındaki " +
+        "Kitapçık Eşleştirme bölümünü kontrol edip onaylayın.";
+
+    /// <summary>Onaysız cevap anahtarı veya onaysız kitapçık eşleştirmesiyle değerlendirme başlatılmaz.</summary>
+    private async Task<ActionResult?> EvaluationGateAsync(int examId, CancellationToken ct)
+    {
+        var exam = await db.Exams.AsNoTracking()
+            .Select(e => new { e.Id, e.EvaluationType, e.BookletCount, e.AnswerKeyApprovedAt, e.BookletMappingConfirmedAt })
+            .FirstOrDefaultAsync(e => e.Id == examId, ct);
+        if (exam is null || exam.EvaluationType != EvaluationType.MultipleChoice)
+        {
+            return null;
+        }
+
+        if (exam.AnswerKeyApprovedAt is null)
+        {
+            return Failure(ServiceErrorType.Validation, AnswerKeyNotApprovedMessage, "ANSWER_KEY_NOT_APPROVED");
+        }
+
+        return exam.BookletCount > 1 && exam.BookletMappingConfirmedAt is null
+            ? Failure(ServiceErrorType.Validation, BookletMappingNotConfirmedMessage, "BOOKLET_MAPPING_NOT_CONFIRMED")
+            : null;
     }
 
     // ==================== ADIM 3: VERİ EŞLEŞTİRME (EXACT / FUZZY / MANUAL) ====================
@@ -238,6 +278,11 @@ public sealed class ExamController(
         if (await db.OpticalRecords.AnyAsync(r => r.ExamId == examId && r.MatchType == MatchType.FuzzyPending, ct))
         {
             return Failure(ServiceErrorType.Validation, ScoringService.PendingMatchesMessage);
+        }
+
+        if (await EvaluationGateAsync(examId, ct) is { } gate)
+        {
+            return gate;
         }
 
         return FromResult(await scoringService.CalculateScoresAsync(examId, ct));
@@ -360,7 +405,20 @@ public sealed class ExamController(
     public async Task<ActionResult<ExamSummaryDto>> CompleteExam(
         int examId, [FromBody] CompleteExamRequest? request, CancellationToken ct)
     {
-        return FromResult(await scoringService.CompleteExamAsync(examId, request ?? new CompleteExamRequest(), ct));
+        if (await EvaluationGateAsync(examId, ct) is { } gate)
+        {
+            return gate;
+        }
+
+        var result = await scoringService.CompleteExamAsync(examId, request ?? new CompleteExamRequest(), ct);
+        if (result.IsSuccess)
+        {
+            var dept = await db.Exams.Where(e => e.Id == examId).Select(e => e.Offering.Course.DepartmentId).FirstAsync(ct);
+            audit.Record(AuditActions.ExamCompleted, nameof(Exam), examId, departmentId: dept);
+            await db.SaveChangesAsync(ct);
+        }
+
+        return FromResult(result);
     }
 
     // ==================== SINAV ANALİZ RAPORU VE EXCEL ÇIKTISI ====================

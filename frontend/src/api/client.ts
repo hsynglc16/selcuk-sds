@@ -1,6 +1,8 @@
 import axios from 'axios';
 import type {
   AnswerKeyResponse,
+  BookletMappingResponse,
+  BookletQuestionMappingDto,
   ApplyImportResultDto,
   AssignRoleRequest,
   AuditLogDto,
@@ -623,11 +625,22 @@ export const examsApi = {
           isCancelled?: boolean;
         }[];
       }[];
+      approve?: boolean;
     }
   ): Promise<AnswerKeyResponse> => {
     const { data } = await apiClient.post<AnswerKeyResponse>(`/exams/${examId}/answer-key`, payload);
     return data;
   },
+
+  getBookletMapping: async (examId: number): Promise<BookletMappingResponse> =>
+    (await apiClient.get<BookletMappingResponse>(`/exams/${examId}/booklet-mapping`)).data,
+
+  saveBookletMapping: async (
+    examId: number,
+    items: BookletQuestionMappingDto[],
+    confirm: boolean,
+  ): Promise<BookletMappingResponse> =>
+    (await apiClient.put<BookletMappingResponse>(`/exams/${examId}/booklet-mapping`, { items, confirm })).data,
 
   getMatching: async (examId: number): Promise<MatchingSummaryResponse> => {
     const { data } = await apiClient.get<MatchingSummaryResponse>(`/exams/${examId}/match`);

@@ -27,6 +27,16 @@ public class Exam
 
     public bool IsCompleted { get; set; }
 
+    /// <summary>Cevap anahtarını öğretim elemanı gözden geçirip onayladı mı (onaysız puanlama başlatılmaz).</summary>
+    public DateTime? AnswerKeyApprovedAt { get; set; }
+
+    public int? AnswerKeyApprovedById { get; set; }
+
+    /// <summary>Çok kitapçıklı sınavlarda kitapçıklar arası soru/seçenek eşleştirmesinin öğretim elemanınca onayı.</summary>
+    public DateTime? BookletMappingConfirmedAt { get; set; }
+
+    public int? BookletMappingConfirmedById { get; set; }
+
     public ICollection<ExamQuestion> Questions { get; set; } = new List<ExamQuestion>();
 
     public ICollection<ExamStudent> Students { get; set; } = new List<ExamStudent>();

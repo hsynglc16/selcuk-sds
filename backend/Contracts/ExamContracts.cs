@@ -51,7 +51,9 @@ public sealed record ExamSummaryDto(
     int OpticalRecordCount,
     int MatchedCount,
     int UnmatchedCount,
-    int QuestionKeyCount);
+    int QuestionKeyCount,
+    bool AnswerKeyApproved = false,
+    bool BookletMappingConfirmed = false);
 
 // ==================== ADIM 1: DOSYA YÜKLEME ====================
 
@@ -111,6 +113,9 @@ public sealed class SaveAnswerKeyRequest
 
     /// <summary>Kitapçık bazlı soru/şık tanımları. Boşsa یا da sadece cevap dizgesi gönderilmişse BookletAnswersString kullanılabilir.</summary>
     public List<BookletAnswerKeyInput>? Booklets { get; set; }
+
+    /// <summary>Öğretim elemanı ekranda gösterilen anahtarı kontrol edip onayladı. Onaysız anahtarla puanlama başlatılmaz.</summary>
+    public bool Approve { get; set; }
 }
 
 public sealed class BookletAnswerKeyInput
@@ -150,7 +155,9 @@ public sealed record ExamQuestionDto(
     int QuestionNumber,
     decimal PointValue,
     string CorrectOptions,
-    bool IsCancelled = false);
+    bool IsCancelled = false,
+    int? CanonicalQuestionNumber = null,
+    string? OptionMap = null);
 
 public sealed record AnswerKeyResponse(
     int ExamId,
@@ -160,7 +167,37 @@ public sealed record AnswerKeyResponse(
     bool DistributePointsDynamically,
     bool AllowMultipleCorrectOptions,
     int CurrentStep,
-    IReadOnlyList<ExamQuestionDto> Questions);
+    IReadOnlyList<ExamQuestionDto> Questions,
+    bool Approved = false,
+    DateTime? ApprovedAt = null,
+    bool BookletMappingConfirmed = false);
+
+// ==================== KİTAPÇIK EŞLEŞTİRME ====================
+
+/// <summary>Bir kitapçık sorusunun A kitapçığındaki karşılığı ve seçenek eşlemesi.</summary>
+public sealed record BookletQuestionMappingDto(
+    string BookletType,
+    int QuestionNumber,
+    int CanonicalQuestionNumber,
+    string OptionMap);
+
+public sealed record BookletMappingResponse(
+    int ExamId,
+    int BookletCount,
+    int QuestionCount,
+    bool Confirmed,
+    DateTime? ConfirmedAt,
+    string? ConfirmedBy,
+    IReadOnlyList<BookletQuestionMappingDto> Items);
+
+public sealed class SaveBookletMappingRequest
+{
+    [Required]
+    public List<BookletQuestionMappingDto> Items { get; set; } = [];
+
+    /// <summary>Öğretim elemanının son kontrol ve onayı.</summary>
+    public bool Confirm { get; set; }
+}
 
 // ==================== ADIM 3: EŞLEŞTİRME ====================
 

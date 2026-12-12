@@ -53,6 +53,8 @@ export interface ExamSummaryDto {
   matchedCount: number;
   unmatchedCount: number;
   questionKeyCount: number;
+  answerKeyApproved?: boolean;
+  bookletMappingConfirmed?: boolean;
 }
 
 export interface ExamStudentDto {
@@ -103,6 +105,8 @@ export interface ExamQuestionDto {
   pointValue: number;
   correctOptions: string;
   isCancelled?: boolean;
+  canonicalQuestionNumber?: number | null;
+  optionMap?: string | null;
 }
 
 export interface AnswerKeyResponse {
@@ -114,6 +118,26 @@ export interface AnswerKeyResponse {
   allowMultipleCorrectOptions: boolean;
   currentStep: number;
   questions: ExamQuestionDto[];
+  approved?: boolean;
+  approvedAt?: string | null;
+  bookletMappingConfirmed?: boolean;
+}
+
+export interface BookletQuestionMappingDto {
+  bookletType: string;
+  questionNumber: number;
+  canonicalQuestionNumber: number;
+  optionMap: string;
+}
+
+export interface BookletMappingResponse {
+  examId: number;
+  bookletCount: number;
+  questionCount: number;
+  confirmed: boolean;
+  confirmedAt?: string | null;
+  confirmedBy?: string | null;
+  items: BookletQuestionMappingDto[];
 }
 
 export interface MatchingSummaryResponse {

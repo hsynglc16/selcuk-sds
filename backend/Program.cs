@@ -75,6 +75,7 @@ builder.Services.AddScoped<SelcukSDS.Api.Services.Assessment.ITermEvaluationServ
 builder.Services.AddScoped<SelcukSDS.Api.Services.Reports.IReportService, SelcukSDS.Api.Services.Reports.ReportService>();
 builder.Services.AddScoped<IMatchingService, MatchingService>();
 builder.Services.AddScoped<IScoringService, ScoringService>();
+builder.Services.AddScoped<SelcukSDS.Api.Services.Booklets.IBookletMappingService, SelcukSDS.Api.Services.Booklets.BookletMappingService>();
 builder.Services.AddSingleton<ITemporaryPasswordService, TemporaryPasswordService>();
 builder.Services.AddScoped<IAccessScopeService, AccessScopeService>();
 builder.Services.AddScoped<IAuditLogger, AuditLogger>();

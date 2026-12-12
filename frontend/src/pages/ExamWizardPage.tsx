@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { BookletMappingPanel } from '../components/BookletMappingPanel';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -91,6 +92,7 @@ export const ExamWizardPage: React.FC = () => {
   const [maxScore, setMaxScore] = useState<number>(100);
   const [questionCount, setQuestionCount] = useState<number>(25);
   const [bookletCount, setBookletCount] = useState<number>(1);
+  const [answerKeyApproval, setAnswerKeyApproval] = useState<boolean>(false);
   const [activeBooklet, setActiveBooklet] = useState<string>('A');
   const [distributePointsDynamically, setDistributePointsDynamically] = useState<boolean>(true);
   const [allowMultipleCorrectOptions, setAllowMultipleCorrectOptions] = useState<boolean>(false);
@@ -279,6 +281,7 @@ export const ExamWizardPage: React.FC = () => {
     setMaxScore(answerKeyData.maxScore || 100);
     setQuestionCount(answerKeyData.questionCount || 25);
     setBookletCount(answerKeyData.bookletCount || 1);
+    setAnswerKeyApproval(Boolean(answerKeyData.approved));
     setDistributePointsDynamically(answerKeyData.distributePointsDynamically);
     setAllowMultipleCorrectOptions(answerKeyData.allowMultipleCorrectOptions);
 
@@ -382,6 +385,7 @@ export const ExamWizardPage: React.FC = () => {
         bookletCount,
         distributePointsDynamically,
         allowMultipleCorrectOptions,
+        approve: answerKeyApproval,
         booklets: booklets.map((b) => ({
           bookletType: b,
           questions: Array.from({ length: questionCount }, (_, idx) => {
@@ -398,10 +402,15 @@ export const ExamWizardPage: React.FC = () => {
         })),
       });
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       setErrorMsg(null);
-      setSuccessMsg('Cevap anahtarı kaydedildi.');
+      queryClient.invalidateQueries({ queryKey: ['booklet-mapping', numericExamId] });
       invalidateAll();
+      if (res.bookletCount > 1 && !res.bookletMappingConfirmed) {
+        setSuccessMsg('Cevap anahtarı kaydedildi ve onaylandı. Birden fazla kitapçık olduğu için aşağıdaki Kitapçık Eşleştirme bölümünü kontrol edip onaylayın.');
+        return;
+      }
+      setSuccessMsg('Cevap anahtarı kaydedildi ve onaylandı.');
       setActiveStep(3);
     },
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
@@ -1333,6 +1342,36 @@ export const ExamWizardPage: React.FC = () => {
                 </div>
               </div>
 
+              {answerKeyData && answerKeyData.bookletCount > 1 && answerKeyData.questions.length > 0 && (
+                <BookletMappingPanel
+                  examId={numericExamId}
+                  canEdit
+                  onConfirmed={() => {
+                    invalidateAll();
+                    setActiveStep(3);
+                  }}
+                />
+              )}
+
+              <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 space-y-1">
+                <label className="flex items-start gap-2 text-sm font-semibold text-gray-900">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={answerKeyApproval}
+                    onChange={(e) => setAnswerKeyApproval(e.target.checked)}
+                  />
+                  Yukarıdaki cevap anahtarını {bookletCount > 1 ? 'tüm kitapçıklar için ' : ''}soru soru kontrol ettim, doğru olduğunu onaylıyorum.
+                </label>
+                <p className="text-[11px] text-gray-500 pl-6">
+                  Anahtar yapay zekâ ile soru dosyasından, optik dosyadaki anahtar satırından veya elle oluşturulmuş olabilir. Hangi yöntem
+                  kullanılırsa kullanılsın, onaylanmadan puanlama ve değerlendirme başlatılamaz. Anahtar her değiştirildiğinde yeniden onay gerekir.
+                  {answerKeyData?.approved && answerKeyData.approvedAt
+                    ? ` Son onay: ${new Date(answerKeyData.approvedAt).toLocaleString('tr-TR')}.`
+                    : ''}
+                </p>
+              </div>
+
               <div className="flex justify-between pt-2">
                 <button
                   type="button"
@@ -1343,13 +1382,14 @@ export const ExamWizardPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  disabled={saveAnswerKeyMutation.isPending}
+                  disabled={saveAnswerKeyMutation.isPending || !answerKeyApproval}
+                  title={!answerKeyApproval ? 'Önce cevap anahtarını kontrol edip onay kutusunu işaretleyin.' : undefined}
                   onClick={() => saveAnswerKeyMutation.mutate()}
-                  className="bg-[#F5C518] hover:bg-[#E0B10F] text-gray-900 font-semibold px-6 py-2.5 rounded-xl text-sm"
+                  className="bg-[#F5C518] hover:bg-[#E0B10F] text-gray-900 font-semibold px-6 py-2.5 rounded-xl text-sm disabled:opacity-50"
                 >
                   {saveAnswerKeyMutation.isPending
                     ? 'Kaydediliyor...'
-                    : 'Cevap Anahtarını Kaydet ve Devam Et'}
+                    : 'Cevap Anahtarını Onayla, Kaydet ve Devam Et'}
                 </button>
               </div>
             </div>

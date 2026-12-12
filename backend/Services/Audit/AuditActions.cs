@@ -31,4 +31,11 @@ public static class AuditActions
     public const string AssessmentPlanChanged = "AssessmentPlanChanged";
     public const string ComponentScoresUpdated = "ComponentScoresUpdated";
     public const string ImprovementActionSaved = "ImprovementActionSaved";
+    public const string AnswerKeySaved = "AnswerKeySaved";
+    public const string AnswerKeyApproved = "AnswerKeyApproved";
+    public const string BookletMappingSaved = "BookletMappingSaved";
+    public const string ExamCompleted = "ExamCompleted";
+    public const string ExamReportSubmitted = "ExamReportSubmitted";
+    public const string ExamReportRevisionRequested = "ExamReportRevisionRequested";
+    public const string ExamEvaluationSaved = "ExamEvaluationSaved";
 }

@@ -7,6 +7,7 @@ using SelcukSDS.Api.Data;
 using SelcukSDS.Api.Domain;
 using SelcukSDS.Api.Domain.Entities;
 using SelcukSDS.Api.Services.Audit;
+using SelcukSDS.Api.Services.Booklets;
 
 namespace SelcukSDS.Api.Services;
 
@@ -362,7 +363,8 @@ public sealed class ScoringService(
             .Where(q => q.ExamId == examId)
             .OrderBy(q => q.BookletType)
             .ThenBy(q => q.QuestionNumber)
-            .Select(q => new ExamQuestionDto(q.Id, q.BookletType, q.QuestionNumber, q.PointValue, q.CorrectOptions, q.IsCancelled))
+            .Select(q => new ExamQuestionDto(q.Id, q.BookletType, q.QuestionNumber, q.PointValue, q.CorrectOptions, q.IsCancelled,
+                q.CanonicalQuestionNumber, q.OptionMap))
             .ToListAsync(ct);
 
         return ServiceResult<AnswerKeyResponse>.Ok(new AnswerKeyResponse(
@@ -373,7 +375,10 @@ public sealed class ScoringService(
             exam.DistributePointsDynamically,
             exam.AllowMultipleCorrectOptions,
             exam.CurrentStep,
-            questions));
+            questions,
+            exam.AnswerKeyApprovedAt != null,
+            exam.AnswerKeyApprovedAt,
+            exam.BookletCount <= 1 || exam.BookletMappingConfirmedAt != null));
     }
 
     public async Task<ServiceResult<AnswerKeyResponse>> SaveAnswerKeyAsync(
@@ -491,8 +496,45 @@ public sealed class ScoringService(
         }
 
         var existingQuestions = await db.ExamQuestions.Where(q => q.ExamId == examId).ToListAsync(ct);
+
+        // Kitapçık eşleştirmesi anahtar yeniden kaydedilince korunur (soru/kitapçık sayısı değişmediyse).
+        var structureChanged = existingQuestions.Count != newQuestions.Count
+                               || existingQuestions.Select(q => q.BookletType).Distinct().Count() != request.BookletCount;
+        if (!structureChanged)
+        {
+            var previous = existingQuestions.ToDictionary(q => (q.BookletType, q.QuestionNumber));
+            foreach (var q in newQuestions)
+            {
+                if (previous.TryGetValue((q.BookletType, q.QuestionNumber), out var old))
+                {
+                    q.CanonicalQuestionNumber = old.CanonicalQuestionNumber;
+                    q.OptionMap = old.OptionMap;
+                }
+            }
+        }
+        else
+        {
+            exam.BookletMappingConfirmedAt = null;
+            exam.BookletMappingConfirmedById = null;
+        }
+
+        // Anahtar her kaydedilişte yeniden onay ister; onay kutusu işaretliyse bu kayıt onaydır.
+        if (request.Approve)
+        {
+            exam.AnswerKeyApprovedAt = DateTime.UtcNow;
+            exam.AnswerKeyApprovedById = currentUser?.UserId;
+        }
+        else
+        {
+            exam.AnswerKeyApprovedAt = null;
+            exam.AnswerKeyApprovedById = null;
+        }
+
         db.ExamQuestions.RemoveRange(existingQuestions);
         db.ExamQuestions.AddRange(newQuestions);
+        audit?.Record(request.Approve ? AuditActions.AnswerKeyApproved : AuditActions.AnswerKeySaved, nameof(Exam), examId,
+            null, new { request.QuestionCount, request.BookletCount, request.MaxScore, approved = request.Approve },
+            departmentId: await db.Exams.Where(e => e.Id == examId).Select(e => (int?)e.Offering.Course.DepartmentId).FirstOrDefaultAsync(ct));
 
         // Öğrenciler ve optik kayıtlar yüklüyse puanları otomatik güncelle
         var students = await db.ExamStudents.Where(s => s.ExamId == examId).ToListAsync(ct);
@@ -1050,7 +1092,9 @@ public sealed class ScoringService(
             opticals.Count,
             matchedCount,
             unmatchedCount,
-            questions.Count));
+            questions.Count,
+            exam.AnswerKeyApprovedAt != null,
+            exam.BookletCount <= 1 || exam.BookletMappingConfirmedAt != null));
     }
 
     // ==================== SINAV ANALİZ RAPORU VE EXCEL ÇIKTISI ====================
@@ -1732,6 +1776,8 @@ public sealed class ScoringService(
             for (int qNo = 1; qNo <= exam.QuestionCount; qNo++)
             {
                 studentQuestionByNo.TryGetValue(qNo, out var qDef);
+                // Kitapçıklar arası eşleştirme: sayaçlar A kitapçığındaki karşılığa (tek soru) yazılır.
+                int canon = BookletMapping.Canonical(qDef, qNo, exam.QuestionCount);
                 var maxPoints = qDef?.PointValue ?? Math.Round(exam.MaxScore / Math.Max(1, exam.QuestionCount), 3);
                 var correctOptions = qDef?.CorrectOptions ?? "A";
 
@@ -1772,12 +1818,12 @@ public sealed class ScoringService(
                         if (qPass)
                         {
                             correctCount++;
-                            qCorrectCounts[qNo]++;
+                            qCorrectCounts[canon]++;
                         }
                         else
                         {
                             incorrectCount++;
-                            qIncorrectCounts[qNo]++;
+                            qIncorrectCounts[canon]++;
                         }
 
                         computedRaw += qEarned;
@@ -1829,7 +1875,7 @@ public sealed class ScoringService(
                     multiCount++;
                     if (!isAbsent)
                     {
-                        qMultiCounts[qNo]++;
+                        qMultiCounts[canon]++;
                     }
                 }
                 else if (isEmpty)
@@ -1837,8 +1883,8 @@ public sealed class ScoringService(
                     emptyCount++;
                     if (!isAbsent)
                     {
-                        qEmptyCounts[qNo]++;
-                        qOptionCounts[qNo]["Boş"]++;
+                        qEmptyCounts[canon]++;
+                        qOptionCounts[canon]["Boş"]++;
                     }
                 }
                 else
@@ -1848,7 +1894,7 @@ public sealed class ScoringService(
                         correctCount++;
                         if (!isAbsent)
                         {
-                            qCorrectCounts[qNo]++;
+                            qCorrectCounts[canon]++;
                         }
                     }
                     else
@@ -1856,19 +1902,20 @@ public sealed class ScoringService(
                         incorrectCount++;
                         if (!isAbsent)
                         {
-                            qIncorrectCounts[qNo]++;
+                            qIncorrectCounts[canon]++;
                         }
                     }
 
                     if (!isAbsent)
                     {
-                        if (qOptionCounts[qNo].ContainsKey(given))
+                        var canonicalGiven = BookletMapping.ToCanonicalOption(qDef, given);
+                        if (qOptionCounts[canon].ContainsKey(canonicalGiven))
                         {
-                            qOptionCounts[qNo][given]++;
+                            qOptionCounts[canon][canonicalGiven]++;
                         }
                         else
                         {
-                            qOptionCounts[qNo][given] = 1;
+                            qOptionCounts[canon][canonicalGiven] = 1;
                         }
                     }
                 }

@@ -624,7 +624,19 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Property<bool>("AllowMultipleCorrectOptions")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("AnswerKeyApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("AnswerKeyApprovedById")
+                        .HasColumnType("integer");
+
                     b.Property<int>("BookletCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("BookletMappingConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("BookletMappingConfirmedById")
                         .HasColumnType("integer");
 
                     b.Property<int>("CurrentStep")
@@ -717,6 +729,9 @@ namespace SelcukSDS.Api.Data.Migrations
                         .HasMaxLength(2)
                         .HasColumnType("character varying(2)");
 
+                    b.Property<int?>("CanonicalQuestionNumber")
+                        .HasColumnType("integer");
+
                     b.Property<string>("CorrectOptions")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -727,6 +742,9 @@ namespace SelcukSDS.Api.Data.Migrations
 
                     b.Property<bool>("IsCancelled")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("OptionMap")
+                        .HasColumnType("text");
 
                     b.Property<decimal>("PointValue")
                         .HasPrecision(8, 3)

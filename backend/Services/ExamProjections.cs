@@ -25,5 +25,7 @@ public static class ExamProjections
             e.OpticalRecords.Count,
             e.OpticalRecords.Count(r => r.MatchedExamStudentId != null && r.MatchType != MatchType.Unmatched),
             e.OpticalRecords.Count(r => r.MatchedExamStudentId == null || r.MatchType == MatchType.Unmatched),
-            e.Questions.Count));
+            e.Questions.Count,
+            e.AnswerKeyApprovedAt != null,
+            e.BookletCount <= 1 || e.BookletMappingConfirmedAt != null));
 }
