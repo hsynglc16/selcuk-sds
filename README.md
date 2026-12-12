@@ -92,7 +92,7 @@ veya şifresini sıfırladığı her kullanıcı da geçici şifre alır ve ilk 
 ## Entegrasyonlar
 
 ### Bologna
-Bölüm Başkanı, "Dönem Kurulumu" ekranından bölümün Bologna programını (`https://bolognayeni.selcuk.edu.tr`) okuyarak
+Bölüm Başkanı, "Dönemi Bologna'dan Başlat" ekranından bölümün Bologna programını (`https://bolognayeni.selcuk.edu.tr`) okuyarak
 dersleri, AKTS ve T/U saatlerini, ders öğrenim çıktılarını ve dersin öğretim elemanlarını sisteme aktarır. Koordinatör dersin
 sorumlusu, dersin diğer öğretim elemanları yardımcı olarak atanır; sistemde hesabı olmayanlar için hesap açılır (e-posta
 selcuk.edu.tr personel rehberinden alınır, ilk girişte şifre değişimi zorunludur). Değişiklikler aktarılmadan önce farklar
@@ -156,6 +156,7 @@ aynı ortam değişkenleriyle çalışır.
 - Kullanım kılavuzları (ekran görüntülü): [`docs/kullanim-kilavuzlari/`](docs/kullanim-kilavuzlari/) — Dekanlık, Bölüm Başkanı, Öğretim Elemanı, Yardımcı, Sistem Admini
 - Son kontrollerde yapılan düzeltmeler: [`docs/Duzeltme_Aciklamalari.pdf`](docs/Duzeltme_Aciklamalari.pdf)
 - Yedekleme ve geri yükleme: [`docs/yedekleme-ve-geri-yukleme.md`](docs/yedekleme-ve-geri-yukleme.md)
+- Tanıtım videosu senaryosu ve teslim e-postası taslağı: [`docs/teslim/`](docs/teslim/)
 
 ## Testler
 
