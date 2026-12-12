@@ -14,10 +14,12 @@ namespace SelcukSDS.Api.Controllers;
 public sealed class ReportsController(IReportService reports, IAccessScopeService access) : ApiControllerBase
 {
     [HttpGet("exams/{examId:int}")]
+    [RequiresSubmittedReport]
     public async Task<IActionResult> Exam(int examId, [FromQuery] string? format, CancellationToken ct) =>
         Render(await reports.ExamReportAsync(examId, ct), format);
 
     [HttpGet("offerings/{offeringId:int}/term")]
+    [RequiresSubmittedReport(termReport: true)]
     public async Task<IActionResult> Term(int offeringId, [FromQuery] string? format, CancellationToken ct) =>
         Render(await reports.TermReportAsync(offeringId, ct), format);
 

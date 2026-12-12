@@ -25,6 +25,13 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
 
     private static string N(decimal value) => value.ToString("0.##", Tr);
 
+    public static string StatusLabel(ReportStatus status) => status switch
+    {
+        ReportStatus.Submitted => "Bölüm Başkanlığına gönderildi",
+        ReportStatus.RevisionRequested => "Revizyon istendi",
+        _ => "Taslak (resmî rapor değildir)"
+    };
+
     private static string ExamTypeLabel(ExamType type) => type switch
     {
         ExamType.Midterm => "Ara sınav (Vize)",
@@ -115,6 +122,43 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
                 ]).ToList())));
         }
 
+        var workflow = await db.CourseReports.AsNoTracking().FirstOrDefaultAsync(r => r.OfferingId == a.OfferingId && r.ExamId == examId, ct);
+
+        // Madde 10: sınavın tamamını kapsayan genel değerlendirme (öğretim elemanının onayladığı metin).
+        sections.Insert(0, new ReportSection("Sınavın genel değerlendirmesi", Paragraphs:
+            string.IsNullOrWhiteSpace(workflow?.GeneralEvaluation)
+                ? ["Genel değerlendirme henüz yazılmadı."]
+                : workflow.GeneralEvaluation.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
+
+        // Madde 6: yüksek / orta / düşük başarı düzeyini temsil eden öğrenci kağıtları (sayılar öğretim elemanınca seçilir).
+        var samples = SampleSelector.Select(a.Students,
+            workflow?.HighSampleCount ?? 2, workflow?.MiddleSampleCount ?? 2, workflow?.LowSampleCount ?? 2);
+        if (samples.Count > 0)
+        {
+            sections.Add(new ReportSection("Başarı düzeyine göre örnek öğrenci kağıtları", Table: new ReportTable(
+                ["Grup", "Öğrenci", "Kitapçık", "Puan", "Doğru", "Yanlış", "Boş"],
+                samples.Select((x, i) => (IReadOnlyList<string>)
+                [
+                    SampleSelector.Label(x.Group), SampleSelector.MaskNumber(x.Student.StudentNumber),
+                    x.Student.BookletType ?? "—", N(x.Student.FinalExamScore),
+                    x.Student.CorrectCount.ToString(Tr), x.Student.IncorrectCount.ToString(Tr), x.Student.EmptyCount.ToString(Tr)
+                ]).ToList())));
+
+            foreach (var (group, student) in samples)
+            {
+                sections.Add(new ReportSection(
+                    $"{SampleSelector.Label(group)} — {SampleSelector.MaskNumber(student.StudentNumber)} (puan {N(student.FinalExamScore)})",
+                    Table: new ReportTable(
+                        ["Soru", "Öğrencinin cevabı", "Doğru cevap", "Sonuç", "Puan"],
+                        student.Answers.Select(ans => (IReadOnlyList<string>)
+                        [
+                            $"S{ans.QuestionNumber}", ans.GivenAnswer, ans.CorrectOptions,
+                            ans.IsCancelled ? "İptal" : ans.IsCorrect ? "Doğru" : ans.IsEmpty ? "Boş" : "Yanlış",
+                            $"{N(ans.EarnedPoints)} / {N(ans.MaxPoints)}"
+                        ]).ToList())));
+            }
+        }
+
         // Aggregate report: student identities are hidden (yönerge §5 Öğrenci bazlı).
         var ranked = a.Students
             .Where(s => s.FinalExamScore >= 0m)
@@ -124,7 +168,9 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
         sections.Add(new ReportSection("Öğrenci puanları (kimlikler gizlenmiştir)", Table: new ReportTable(["Öğrenci", "Puan"], ranked)));
 
         var title = $"Sınav Başarı Analiz Raporu — {ExamTypeLabel(a.ExamType)}";
-        return ServiceResult<ReportDocument>.Ok(new ReportDocument(title, OfferingHeader(offering, ExamTypeLabel(a.ExamType)), sections,
+        var header = OfferingHeader(offering, ExamTypeLabel(a.ExamType));
+        header.Add(new ReportField("Rapor durumu", StatusLabel(workflow?.Status ?? ReportStatus.Draft)));
+        return ServiceResult<ReportDocument>.Ok(new ReportDocument(title, header, sections,
             $"{offering.Course.CourseCode}_{a.ExamType}_Sinav_Raporu"));
     }
 
@@ -196,11 +242,20 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
                 ]).ToList())));
         }
 
-        return ServiceResult<ReportDocument>.Ok(new ReportDocument("Dönem Sonu Değerlendirme Raporu", OfferingHeader(offering, null), sections,
+        var termWorkflow = await db.CourseReports.AsNoTracking().FirstOrDefaultAsync(r => r.OfferingId == offeringId && r.ExamId == null, ct);
+        if (!string.IsNullOrWhiteSpace(termWorkflow?.GeneralEvaluation))
+        {
+            sections.Insert(0, new ReportSection("Öğretim elemanının dönem sonu değerlendirmesi",
+                Paragraphs: termWorkflow.GeneralEvaluation.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
+        }
+
+        var termHeader = OfferingHeader(offering, null);
+        termHeader.Add(new ReportField("Rapor durumu", StatusLabel(termWorkflow?.Status ?? ReportStatus.Draft)));
+        return ServiceResult<ReportDocument>.Ok(new ReportDocument("Dönem Sonu Değerlendirme Raporu", termHeader, sections,
             $"{offering.Course.CourseCode}_Donem_Raporu"));
     }
 
-    private sealed record OfferingSummary(CourseOffering Offering, int Exams, int CompletedExams, int? Students, decimal? Average, decimal? PassRate, bool PlanComplete);
+    private sealed record OfferingSummary(CourseOffering Offering, int Exams, int CompletedExams, int? Students, decimal? Average, decimal? PassRate, bool PlanComplete, bool Submitted = false);
 
     private async Task<List<OfferingSummary>> SummariesAsync(IQueryable<CourseOffering> query, CancellationToken ct)
     {
@@ -213,6 +268,10 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
         var ids = offerings.Select(o => o.Id).ToList();
         var exams = await db.Exams.AsNoTracking().Where(e => ids.Contains(e.OfferingId))
             .Select(e => new { e.OfferingId, e.IsCompleted }).ToListAsync(ct);
+        // Madde 11: toplu raporlara yalnızca öğretim elemanının Bölüm Başkanlığına gönderdiği dönem sonu sonuçları girer.
+        var submitted = (await db.CourseReports.AsNoTracking()
+            .Where(r => ids.Contains(r.OfferingId) && r.ExamId == null && r.Status == ReportStatus.Submitted)
+            .Select(r => r.OfferingId).ToListAsync(ct)).ToHashSet();
 
         var list = new List<OfferingSummary>();
         foreach (var o in offerings)
@@ -221,7 +280,8 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
             int? students = null;
             decimal? average = null, pass = null;
             var complete = false;
-            if (mine.Count > 0)
+            var isSubmitted = submitted.Contains(o.Id);
+            if (mine.Count > 0 && isSubmitted)
             {
                 var eval = await termEvaluation.EvaluateAsync(o.Id, ct);
                 if (eval.IsSuccess && eval.Value!.TotalStudents > 0)
@@ -233,7 +293,7 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
                 }
             }
 
-            list.Add(new OfferingSummary(o, mine.Count, mine.Count(e => e.IsCompleted), students, average, pass, complete));
+            list.Add(new OfferingSummary(o, mine.Count, mine.Count(e => e.IsCompleted), students, average, pass, complete, isSubmitted));
         }
 
         return list;
@@ -270,8 +330,9 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
                     s.Students?.ToString(Tr) ?? "—",
                     s.Average is null ? "—" : N(s.Average.Value),
                     s.PassRate is null ? "—" : N(s.PassRate.Value),
-                    s.PlanComplete ? "Tamamlandı" : s.Exams == 0 ? "Başlamadı" : "Devam ediyor"
+                    s.Submitted ? (s.PlanComplete ? "Rapor gönderildi" : "Gönderildi (eksik bileşen var)") : s.Exams == 0 ? "Başlamadı" : "Rapor gönderilmedi"
                 ]).ToList())),
+            new("Not", Paragraphs: ["Ortalama ve geçme oranları yalnızca öğretim elemanının Bölüm Başkanlığına gönderdiği dönem sonu raporlarından hesaplanır; taslak raporlar dahil edilmez."]),
         };
 
         var header = new List<ReportField>

@@ -3,6 +3,7 @@ namespace SelcukSDS.Api.Common;
 /// <summary>ProblemDetails "code" uzantısında dönen makine-okur hata kodları.</summary>
 public static class ErrorCodes
 {
+    public const string ReportNotSubmitted = "REPORT_NOT_SUBMITTED";
     public const string ForbiddenScope = "FORBIDDEN_SCOPE";
     public const string TermLocked = "TERM_LOCKED";
     public const string TempPasswordExpired = "TEMP_PASSWORD_EXPIRED";

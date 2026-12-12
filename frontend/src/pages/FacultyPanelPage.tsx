@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarRange, Building2, ShieldCheck, FileText, ScanLine, Plus, ArrowRight, Pencil } from 'lucide-react';
+import { SubmittedReportsSection } from '../components/SubmittedReportsSection';
 import { AppLayout } from '../components/AppLayout';
 import { GradingRulesPanel } from '../components/GradingRulesPanel';
 import { OpticalFormSettingsPanel } from '../components/OpticalFormSettingsPanel';
@@ -31,7 +32,7 @@ import { useAuth } from '../context/AuthContext';
 import { TERM_SEASON_LABELS, TERM_STATUS_LABELS, nextTermStatus } from '../lib/access';
 import type { DepartmentDto, OrgRole, TermDto, TermSeason } from '../types';
 
-type FacultyTab = 'terms' | 'departments' | 'roles' | 'grading' | 'optical';
+type FacultyTab = 'terms' | 'departments' | 'roles' | 'grading' | 'optical' | 'reports';
 
 const TABS: PanelTab<FacultyTab>[] = [
   { key: 'terms', label: 'Dönemler', icon: <CalendarRange className="w-4 h-4" /> },
@@ -39,6 +40,7 @@ const TABS: PanelTab<FacultyTab>[] = [
   { key: 'roles', label: 'Kurumsal Roller', icon: <ShieldCheck className="w-4 h-4" /> },
   { key: 'grading', label: 'Not Politikası', icon: <FileText className="w-4 h-4" /> },
   { key: 'optical', label: 'Optik Form Şablonu', icon: <ScanLine className="w-4 h-4" /> },
+  { key: 'reports', label: 'Gönderilen Raporlar', icon: <FileText className="w-4 h-4" /> },
 ];
 
 export const FacultyPanelPage: React.FC = () => {
@@ -60,6 +62,7 @@ export const FacultyPanelPage: React.FC = () => {
         {activeTab === 'roles' && <RolesSection />}
         {activeTab === 'grading' && <GradingRulesPanel />}
         {activeTab === 'optical' && <OpticalFormSettingsPanel />}
+        {activeTab === 'reports' && <SubmittedReportsSection />}
       </PanelShell>
     </AppLayout>
   );

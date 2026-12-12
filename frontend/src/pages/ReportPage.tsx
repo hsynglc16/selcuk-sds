@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FileDown, FileSpreadsheet, FileText, Printer } from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
 import { SelcukLogo } from '../components/SelcukLogo';
+import { ReportWorkflowPanel } from '../components/ReportWorkflowPanel';
 import { extractErrorMessage } from '../api/client';
 import { reportsApi, type ReportKind } from '../api/reports';
 
@@ -22,7 +23,7 @@ export const ReportPage: React.FC = () => {
   const [busy, setBusy] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
-  const { data: report, isLoading, error } = useQuery({
+  const { data: report, isLoading, error, refetch } = useQuery({
     queryKey: ['report', kind, id, termId],
     queryFn: () => reportsApi.get(kind, id, termId),
     enabled: Number.isFinite(id) && id > 0,
@@ -44,6 +45,13 @@ export const ReportPage: React.FC = () => {
   return (
     <AppLayout breadcrumbs={[{ label: 'Sınav Değerlendirme Sistemi', to: '/dashboard' }, { label: report?.title ?? 'Rapor' }]}>
       <div className="max-w-6xl mx-auto space-y-4">
+        {(kind === 'exam' || kind === 'term') && Number.isFinite(id) && id > 0 && (
+          <ReportWorkflowPanel
+            offeringId={kind === 'term' ? id : 0}
+            examId={kind === 'exam' ? id : null}
+            onChanged={() => refetch()}
+          />
+        )}
         <div className="flex flex-wrap gap-2 justify-end print:hidden">
           <button
             type="button"

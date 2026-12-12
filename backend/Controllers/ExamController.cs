@@ -11,6 +11,7 @@ using SelcukSDS.Api.Services.Audit;
 
 namespace SelcukSDS.Api.Controllers;
 
+[RequiresSubmittedReport]
 [Route("api/exams")]
 public sealed class ExamController(
     AppDbContext db,

@@ -114,7 +114,7 @@ export const ExamAnalysisPage: React.FC = () => {
                 className="px-4 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700 flex items-center gap-1.5"
               >
                 <FileText className="w-4 h-4" aria-hidden="true" />
-                Rapor (PDF / Word)
+                Rapor: değerlendirme, örnek kağıtlar ve gönderim
               </Link>
               <button
                 type="button"

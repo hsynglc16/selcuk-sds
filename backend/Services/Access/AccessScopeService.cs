@@ -21,11 +21,18 @@ public interface IAccessScopeService
 
     /// <summary>Offerings the caller may view (faculty: all; head: own departments; staff: assigned).</summary>
     Task<IQueryable<CourseOffering>> VisibleOfferingsAsync(CancellationToken ct = default);
+
+    /// <summary>Report of the exam (or the term report when examId is null) was sent to the department head.</summary>
+    Task<bool> IsReportSubmittedAsync(int offeringId, int? examId, CancellationToken ct = default);
 }
 
 public sealed class AccessScopeService(AppDbContext db, ICurrentUser currentUser) : IAccessScopeService
 {
     private AccessProfile? _profile;
+
+    public Task<bool> IsReportSubmittedAsync(int offeringId, int? examId, CancellationToken ct = default) =>
+        db.CourseReports.AsNoTracking().AnyAsync(r =>
+            r.OfferingId == offeringId && r.ExamId == examId && r.Status == ReportStatus.Submitted, ct);
 
     public async Task<AccessProfile> GetProfileAsync(CancellationToken ct = default)
     {

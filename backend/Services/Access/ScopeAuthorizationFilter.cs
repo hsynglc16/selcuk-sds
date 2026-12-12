@@ -7,6 +7,17 @@ using SelcukSDS.Api.Domain;
 
 namespace SelcukSDS.Api.Services.Access;
 
+/// <summary>
+/// Hoca geri bildirimi madde 11: rapor içeriği (analiz, dönem sonu notları, rapor çıktıları) bölüm başkanlığı ve dekanlık
+/// tarafından ancak öğretim elemanı "Bölüm Başkanlığına Gönder" yaptıktan sonra görülebilir. Dersin sorumlusu ve
+/// yardımcısı her zaman görür. TermReport = true ise sınav yerine dönem sonu raporunun durumu esas alınır.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class RequiresSubmittedReportAttribute(bool termReport = false) : Attribute
+{
+    public bool TermReport { get; } = termReport;
+}
+
 /// <summary>Overrides the default permission the scope filter demands for this action.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class ScopePermissionAttribute(Permission permission) : Attribute
@@ -74,6 +85,20 @@ public sealed class ScopeAuthorizationFilter(IAccessScopeService access) : IAsyn
                 ? Problem(StatusCodes.Status409Conflict, "Dönem kilitli", "Dönemin durumu bu işleme izin vermiyor.", ErrorCodes.TermLocked)
                 : Problem(StatusCodes.Status403Forbidden, "Erişim engellendi", "Bu işlem için yetkiniz yok.", ErrorCodes.ForbiddenScope);
             return;
+        }
+
+        // Taslak rapor yalnızca dersin öğretim elemanlarına görünür.
+        var reportGate = metadata.OfType<RequiresSubmittedReportAttribute>().LastOrDefault();
+        if (reportGate is not null && isRead && !profile!.OfferingRoles.ContainsKey(scope.OfferingId))
+        {
+            int? gateExamId = !reportGate.TermReport && TryGetInt(context.RouteData, "examId", out var eid) ? eid : null;
+            if (!await access.IsReportSubmittedAsync(scope.OfferingId, gateExamId, ct))
+            {
+                context.Result = Problem(StatusCodes.Status403Forbidden, "Rapor gönderilmedi",
+                    "Bu rapor öğretim elemanı tarafından henüz Bölüm Başkanlığına gönderilmedi; taslak raporlar görüntülenemez.",
+                    ErrorCodes.ReportNotSubmitted);
+                return;
+            }
         }
 
         context.HttpContext.Items[ContextItemKey] = scope;

@@ -42,3 +42,20 @@ public sealed class ComponentScoreConfiguration : IEntityTypeConfiguration<Compo
         b.HasOne(x => x.Component).WithMany(c => c.Scores).HasForeignKey(x => x.ComponentId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public sealed class CourseReportConfiguration : IEntityTypeConfiguration<CourseReport>
+{
+    public void Configure(EntityTypeBuilder<CourseReport> b)
+    {
+        b.ToTable("CourseReports");
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(24);
+        b.Property(x => x.GeneralEvaluation).HasMaxLength(20000);
+        b.Property(x => x.AiDraftEvaluation).HasMaxLength(20000);
+        b.Property(x => x.AiModel).HasMaxLength(120);
+        b.Property(x => x.SubmissionNote).HasMaxLength(1000);
+        b.Property(x => x.ReviewNote).HasMaxLength(2000);
+        b.HasIndex(x => new { x.OfferingId, x.ExamId }).IsUnique();
+        b.HasOne(x => x.Offering).WithMany().HasForeignKey(x => x.OfferingId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(x => x.Exam).WithMany().HasForeignKey(x => x.ExamId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

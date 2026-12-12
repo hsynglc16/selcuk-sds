@@ -16,6 +16,7 @@ import {
   FileText,
   Trash2,
 } from 'lucide-react';
+import { SubmittedReportsSection } from '../components/SubmittedReportsSection';
 import { AppLayout } from '../components/AppLayout';
 import { TemporaryPasswordModal, type TemporaryPasswordInfo } from '../components/TemporaryPasswordModal';
 import {
@@ -61,13 +62,14 @@ import type {
   UserDto,
 } from '../types';
 
-type DepartmentTab = 'users' | 'password-resets' | 'catalog' | 'offerings';
+type DepartmentTab = 'users' | 'password-resets' | 'catalog' | 'offerings' | 'reports';
 
 const TABS: PanelTab<DepartmentTab>[] = [
   { key: 'users', label: 'Kullanıcılar', icon: <Users className="w-4 h-4" /> },
   { key: 'password-resets', label: 'Şifre Talepleri', icon: <KeyRound className="w-4 h-4" /> },
   { key: 'catalog', label: 'Katalog Dersler', icon: <Library className="w-4 h-4" /> },
   { key: 'offerings', label: 'Ders Açılışları', icon: <CalendarPlus className="w-4 h-4" /> },
+  { key: 'reports', label: 'Gönderilen Raporlar', icon: <FileText className="w-4 h-4" /> },
 ];
 
 /** Departments the caller manages: every department for Dekanlık, own departments for a head. */
@@ -168,6 +170,11 @@ export const DepartmentPanelPage: React.FC = () => {
         )}
         {activeTab === 'catalog' && <CatalogSection departments={departments} departmentId={departmentId} />}
         {activeTab === 'offerings' && <OfferingsSection departments={departments} departmentId={departmentId} />}
+        {activeTab === 'reports' && (
+          <SubmittedReportsSection
+            departmentName={departmentId === 'ALL' ? null : departments.find((d) => d.id === departmentId)?.name ?? null}
+          />
+        )}
       </PanelShell>
 
       <TemporaryPasswordModal info={tempPassword} onClose={() => setTempPassword(null)} />

@@ -19,5 +19,8 @@ public enum Permission
     EditExam,
     CorrectScoreInClosedTerm,
     UpgradeOfferingOutcomeSet,
-    EditAssessmentPlan
+    EditAssessmentPlan,
+
+    /// <summary>Gönderilen raporu inceleyip revizyon isteme (bölüm başkanlığı / dekanlık).</summary>
+    ReviewReports
 }

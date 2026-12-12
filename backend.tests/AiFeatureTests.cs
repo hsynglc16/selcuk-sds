@@ -523,8 +523,8 @@ public sealed class AiFeatureTests
         Assert.Null(await FilterHarness.RunAsync(Access(f, f.ResponsibleId), parse, f.ActiveExamId));
         Assert.Equal(404, FilterHarness.StatusOf(await FilterHarness.RunAsync(Access(f, f.OutsiderId), parse, f.ActiveExamId)));
         Assert.Equal(404, FilterHarness.StatusOf(await FilterHarness.RunAsync(Access(f, f.ResponsibleId), parse, f.EemExamId)));
-        // Department head may view the suggestions but not run the AI on the exam.
-        Assert.Null(await FilterHarness.RunAsync(Access(f, f.HeadBmId), list, f.ActiveExamId));
+        // Department head sees the suggestions only after the report is sent (madde 11) and never runs the AI on the exam.
+        Assert.Equal(403, FilterHarness.StatusOf(await FilterHarness.RunAsync(Access(f, f.HeadBmId), list, f.ActiveExamId)));
         Assert.Equal(403, FilterHarness.StatusOf(await FilterHarness.RunAsync(Access(f, f.HeadBmId), parse, f.ActiveExamId)));
     }
 

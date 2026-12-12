@@ -32,4 +32,5 @@ public static class AiFeatures
     public const string AnswerKeyParsing = "AnswerKeyParsing";
     public const string OutcomeMapping = "OutcomeMapping";
     public const string ImprovementSuggestions = "ImprovementSuggestions";
+    public const string GeneralEvaluation = "GeneralEvaluation";
 }

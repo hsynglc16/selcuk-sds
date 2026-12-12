@@ -27,6 +27,7 @@ public sealed class AssessmentPlanController(
         FromResult(await plans.UpdatePlanAsync(offeringId, request, ct));
 
     [HttpGet("assessment-components/{componentId:int}/scores")]
+    [RequiresSubmittedReport(termReport: true)]
     public async Task<ActionResult<DirectScoresDto>> GetScores(int offeringId, int componentId, CancellationToken ct) =>
         FromResult(await plans.GetDirectScoresAsync(offeringId, componentId, ct));
 
@@ -59,10 +60,12 @@ public sealed class AssessmentPlanController(
     }
 
     [HttpGet("plan-term-evaluation")]
+    [RequiresSubmittedReport(termReport: true)]
     public async Task<ActionResult<PlanTermEvaluationResponse>> Evaluate(int offeringId, CancellationToken ct) =>
         FromResult(await termEvaluation.EvaluateAsync(offeringId, ct));
 
     [HttpGet("plan-term-evaluation/export-excel")]
+    [RequiresSubmittedReport(termReport: true)]
     public async Task<IActionResult> Export(int offeringId, CancellationToken ct)
     {
         var result = await termEvaluation.ExportExcelAsync(offeringId, ct);

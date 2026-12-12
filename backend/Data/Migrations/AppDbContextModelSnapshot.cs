@@ -526,6 +526,85 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.ToTable("CourseOfferings", (string)null);
                 });
 
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.CourseReport", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AiDraftEvaluation")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)");
+
+                    b.Property<DateTime?>("AiGeneratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AiModel")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTime?>("EvaluationUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("EvaluationUpdatedById")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ExamId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("GeneralEvaluation")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)");
+
+                    b.Property<int>("HighSampleCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LowSampleCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MiddleSampleCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OfferingId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ReviewedById")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("SubmissionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("SubmittedById")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExamId");
+
+                    b.HasIndex("OfferingId", "ExamId")
+                        .IsUnique();
+
+                    b.ToTable("CourseReports", (string)null);
+                });
+
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.Department", b =>
                 {
                     b.Property<int>("Id")
@@ -1664,6 +1743,24 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Navigation("LearningOutcomeSet");
 
                     b.Navigation("Term");
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.CourseReport", b =>
+                {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.Exam", "Exam")
+                        .WithMany()
+                        .HasForeignKey("ExamId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.CourseOffering", "Offering")
+                        .WithMany()
+                        .HasForeignKey("OfferingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Exam");
+
+                    b.Navigation("Offering");
                 });
 
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.Department", b =>

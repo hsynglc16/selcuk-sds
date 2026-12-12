@@ -73,6 +73,7 @@ builder.Services.AddScoped<IOutcomeSetService, OutcomeSetService>();
 builder.Services.AddScoped<SelcukSDS.Api.Services.Assessment.IAssessmentPlanService, SelcukSDS.Api.Services.Assessment.AssessmentPlanService>();
 builder.Services.AddScoped<SelcukSDS.Api.Services.Assessment.ITermEvaluationService, SelcukSDS.Api.Services.Assessment.TermEvaluationService>();
 builder.Services.AddScoped<SelcukSDS.Api.Services.Reports.IReportService, SelcukSDS.Api.Services.Reports.ReportService>();
+builder.Services.AddScoped<SelcukSDS.Api.Services.Reports.ICourseReportService, SelcukSDS.Api.Services.Reports.CourseReportService>();
 builder.Services.AddScoped<IMatchingService, MatchingService>();
 builder.Services.AddScoped<IScoringService, ScoringService>();
 builder.Services.AddScoped<SelcukSDS.Api.Services.Booklets.IBookletMappingService, SelcukSDS.Api.Services.Booklets.BookletMappingService>();

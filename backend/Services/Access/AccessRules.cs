@@ -36,6 +36,7 @@ public static class AccessRules
             Permission.ProcessPasswordResets or
             Permission.ManageCatalogCourses or
             Permission.ViewAuditLog => faculty || headOfTarget,
+            Permission.ReviewReports => (faculty || headOfTarget) && target.TermStatus is not TermStatus.Archived,
 
             Permission.CreateOffering or
             Permission.AssignResponsible => (faculty || headOfTarget) && termWritable,

@@ -6,6 +6,8 @@ using SelcukSDS.Api.Contracts;
 using SelcukSDS.Api.Data;
 using SelcukSDS.Api.Services.Ai;
 
+using SelcukSDS.Api.Services.Access;
+
 namespace SelcukSDS.Api.Controllers;
 
 /// <summary>
@@ -13,6 +15,7 @@ namespace SelcukSDS.Api.Controllers;
 /// ScopeAuthorizationFilter applies: GET → ViewOffering, other methods → EditExam (same as saving the answer key).
 /// AI output is always a draft; nothing here changes scores.
 /// </summary>
+[RequiresSubmittedReport]
 [Route("api/exams/{examId:int}/ai")]
 public sealed class AiController(
     IAiAnswerKeyService answerKeys,
