@@ -66,4 +66,8 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Build Docker Compose Services
+        # Yalnızca imaj derlemesi içindir; çalışan bir sistem kurulmaz. Gerçek şifreler depoda değil, .env / barındırıcı panelinde tutulur.
+        env:
+          POSTGRES_PASSWORD: ci-build-only-not-a-secret
+          JWT_KEY: ci-build-only-not-a-secret-0123456789abcdef
         run: docker compose build
