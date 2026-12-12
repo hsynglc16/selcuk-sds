@@ -49,12 +49,16 @@ public static class OpticalMarks
     {
         var no = (parsedStudentNumber ?? string.Empty).Trim();
         var name = (parsedName ?? string.Empty).Trim();
-        if (name.Length > 0)
+        // Ad alanında "CEVAP ANAHTARI" yazan satır, numarası boş veya tamamen 0 ise anahtar satırıdır.
+        // (Numarası 0 olup gerçek bir ad taşıyan satır, numarasını kodlamayı unutmuş öğrencidir; adıyla eşleştirilir.)
+        var zeroOrEmpty = no.Length == 0 || no.All(c => c == '0');
+        var upperName = name.ToUpperInvariant().Replace('İ', 'I');
+        if (upperName.Contains("CEVAP") || upperName.Contains("ANAHTAR"))
         {
-            return false;
+            return zeroOrEmpty;
         }
 
-        return no.Length == 0 || no.All(c => c == '0');
+        return name.Length == 0 && zeroOrEmpty;
     }
 
     public static bool IsAnswerKeyRow(OpticalRecord r) => IsAnswerKeyRow(r.ParsedStudentNumber, r.ParsedName);

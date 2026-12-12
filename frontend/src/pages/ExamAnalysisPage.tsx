@@ -242,7 +242,7 @@ export const ExamAnalysisPage: React.FC = () => {
                   {report.students.map((st) => (
                     <option key={st.studentId} value={st.studentId}>
                       {st.studentNumber} - {st.fullName} (
-                      {st.finalExamScore < 0 ? '-1 • Sınava Girmedi' : `${st.finalExamScore} Puan`}
+                      {st.finalExamScore < 0 ? 'Sınava Girmedi' : `${st.finalExamScore} Puan`}
                       )
                     </option>
                   ))}

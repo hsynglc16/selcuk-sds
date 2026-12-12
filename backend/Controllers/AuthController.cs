@@ -36,8 +36,8 @@ public sealed class AuthController(IAuthService authService, ICurrentUser curren
     {
         await authService.RequestPasswordResetAsync(request.Email, ct);
         return Accepted(new MessageResponse(
-            "Bu e-posta adresi sistemde kayıtlıysa şifre sıfırlama talebiniz yöneticiye iletildi. " +
-            "Onaylandığında yeni şifreniz: [e-posta kullanıcı adı] + [Personel ID] + * olacaktır."));
+            "Bu e-posta adresi sistemde kayıtlıysa şifre sıfırlama talebiniz Bölüm Başkanlığına / Dekanlığa iletildi. " +
+            "Talep onaylanınca size yeni bir geçici şifre iletilir; ilk girişte şifrenizi değiştirmeniz istenir."));
     }
 
     /// <summary>Oturumdaki kullanıcının bilgileri (şifre değişikliği zorunluyken de erişilebilir).</summary>

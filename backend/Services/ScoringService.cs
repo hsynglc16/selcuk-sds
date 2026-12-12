@@ -249,6 +249,28 @@ public sealed class ScoringService(
             }).ToList();
 
             db.OpticalRecords.AddRange(newOpticals);
+
+            // Soru sayısı optikten: cevap anahtarı satırının (yoksa en uzun cevap dizisinin) uzunluğu.
+            // Kaydedilmiş bir cevap anahtarı varsa ona dokunulmaz; yalnızca uyarı verilir.
+            var keyRow = newOpticals.FirstOrDefault(OpticalMarks.IsAnswerKeyRow);
+            var opticalQuestionCount = keyRow is not null
+                ? (keyRow.RawAnswers ?? string.Empty).TrimEnd().Length
+                : newOpticals.Select(r => (r.RawAnswers ?? string.Empty).TrimEnd().Length).DefaultIfEmpty(0).Max();
+            // Karma sınavda klasik sorular optikte yer almaz; soru sayısı cevap anahtarında girilir.
+            if (exam.EvaluationType == EvaluationType.MultipleChoice && opticalQuestionCount is >= 1 and <= 200)
+            {
+                var hasKey = await db.ExamQuestions.AnyAsync(q => q.ExamId == examId, ct);
+                if (!hasKey)
+                {
+                    exam.QuestionCount = opticalQuestionCount;
+                    detectedQuestionCount ??= opticalQuestionCount;
+                }
+                else if (opticalQuestionCount != exam.QuestionCount)
+                {
+                    warnings.Add($"Optik dosyada {opticalQuestionCount} soru var, kayıtlı cevap anahtarı {exam.QuestionCount} soru. Cevap Anahtarı adımında soru sayısını kontrol edin.");
+                }
+            }
+
             await db.SaveChangesAsync(ct);
         }
 
@@ -616,6 +638,17 @@ public sealed class ScoringService(
                 "Puan hesaplaması için önce cevap anahtarı kaydedilmelidir.");
         }
 
+        if (exam.EvaluationType == EvaluationType.Mixed)
+        {
+            var overLimit = FindClassicScoresOverLimit(students, questions);
+            if (overLimit.Count > 0)
+            {
+                return ServiceResult<ScoresOverviewResponse>.Fail(ServiceErrorType.Validation,
+                    "Klasik soru puanı soru puanını aşıyor; sınıf listesini düzeltip yeniden yükleyin: " + string.Join("; ", overLimit.Take(10))
+                    + (overLimit.Count > 10 ? $" (+{overLimit.Count - 10} kayıt daha)" : "") + ".");
+            }
+        }
+
         RecalculateScoresInMemory(exam, students, opticals, questions);
 
         if (exam.CurrentStep < 4)
@@ -625,6 +658,28 @@ public sealed class ScoringService(
 
         await db.SaveChangesAsync(ct);
         return ServiceResult<ScoresOverviewResponse>.Ok(BuildScoresOverview(exam, students, opticals));
+    }
+
+    /// <summary>Karma sınavda "Soru N" sütununa yazılıp o sorunun puan değerini aşan girişler ("öğrenci no – Soru N: girilen / en çok").</summary>
+    internal static List<string> FindClassicScoresOverLimit(IEnumerable<ExamStudent> students, IEnumerable<ExamQuestion> questions)
+    {
+        var classic = questions.Where(q => q.IsOpenEnded && !q.IsCancelled)
+            .GroupBy(q => q.QuestionNumber)
+            .ToDictionary(g => g.Key, g => g.Max(q => q.PointValue));
+        var result = new List<string>();
+        if (classic.Count == 0) return result;
+        foreach (var st in students.OrderBy(s => s.StudentNumber))
+        {
+            foreach (var (qNo, value) in QuestionScoreMath.Parse(st.QuestionScoresJson).OrderBy(kv => kv.Key))
+            {
+                if (classic.TryGetValue(qNo, out var max) && value > max)
+                {
+                    result.Add($"{st.StudentNumber} – Soru {qNo}: {value:0.##} / en çok {max:0.##}");
+                }
+            }
+        }
+
+        return result;
     }
 
     public async Task<ServiceResult<ScoresOverviewResponse>> UploadProjectScoresAsync(

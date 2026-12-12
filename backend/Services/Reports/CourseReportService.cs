@@ -151,6 +151,13 @@ public sealed class CourseReportService(
             return ServiceResult<CourseReportDto>.Fail(ServiceErrorType.NotFound, "Sınav bulunamadı.");
         }
 
+        // Gönderilmiş raporda yapay zekâ hiç çağrılmaz (gereksiz çağrı, bekleme ve kayıt oluşmaması için).
+        var report = await GetOrCreateAsync(exam.OfferingId, examId, ct);
+        if (report.Status == ReportStatus.Submitted)
+        {
+            return ServiceResult<CourseReportDto>.Fail(ServiceErrorType.Conflict, "Gönderilmiş raporda yeni taslak üretilemez.", NotEditable);
+        }
+
         var aggregates = await aiData.GetAggregatesAsync(examId, ct);
         if (!aggregates.IsSuccess)
         {
@@ -168,12 +175,6 @@ public sealed class CourseReportService(
         if (string.IsNullOrWhiteSpace(text))
         {
             return ServiceResult<CourseReportDto>.Fail(ServiceErrorType.Validation, "Yapay zekâ boş bir değerlendirme döndürdü; tekrar deneyin veya kendiniz yazın.");
-        }
-
-        var report = await GetOrCreateAsync(exam.OfferingId, examId, ct);
-        if (report.Status == ReportStatus.Submitted)
-        {
-            return ServiceResult<CourseReportDto>.Fail(ServiceErrorType.Conflict, "Gönderilmiş raporda yeni taslak üretilemez.", NotEditable);
         }
 
         report.AiDraftEvaluation = text;

@@ -363,7 +363,9 @@ export const ExamWizardPage: React.FC = () => {
         setMappings((prev) => clampMappings(prev, res.detectedQuestionCount!));
       }
       const detected = res.detectedQuestionCount
-        ? ` Listeden ${res.detectedQuestionCount} soru ve her öğrencinin soru bazlı puanları okundu.`
+        ? isOpenEnded
+          ? ` Listeden ${res.detectedQuestionCount} soru ve her öğrencinin soru bazlı puanları okundu.`
+          : ` Optik dosyadan soru sayısı ${res.detectedQuestionCount} olarak algılandı.`
         : '';
       const warnings = res.warnings?.length ? ` Uyarı: ${res.warnings.join(' ')}` : '';
       setSuccessMsg(
@@ -643,10 +645,18 @@ export const ExamWizardPage: React.FC = () => {
     const rec = opticalPreview.find((r) => String(r.id) === opticalIdStr);
     if (!rec) return;
 
-    const dynamicPt = Number((maxScore / Math.max(1, questionCount)).toFixed(2));
+    // Anahtar satırının uzunluğu soru sayısını belirler (fazladan soruların "A" ile dolup puanı düşürmemesi için).
+    const keyLength = (rec.rawAnswers ?? '').trimEnd().length;
+    const count = keyLength >= 1 && keyLength <= 200 ? keyLength : questionCount;
+    if (count !== questionCount) {
+      setQuestionCount(count);
+      setMappings((prev) => clampMappings(prev, count));
+      setSuccessMsg(`Seçilen anahtar satırında ${count} soru var; soru sayısı ${count} olarak güncellendi.`);
+    }
+    const dynamicPt = Number((maxScore / Math.max(1, count)).toFixed(2));
     setAnswersByBooklet((prev) => {
       const bookletMap = { ...(prev[activeBooklet] || {}) };
-      for (let q = 1; q <= questionCount; q++) {
+      for (let q = 1; q <= count; q++) {
         const ch = rec.rawAnswers?.[q - 1]?.toUpperCase();
         const validOpt = OPTIONS.includes(ch) ? ch : 'A';
         bookletMap[q] = {
