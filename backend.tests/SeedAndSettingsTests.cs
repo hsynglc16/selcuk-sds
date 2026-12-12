@@ -57,15 +57,32 @@ public class SeedAndSettingsTests : IDisposable
     }
 
     [Fact]
-    public async Task DbSeeder_Production_CreatesOnlyDean_WithTemporaryPassword()
+    public async Task DbSeeder_Production_CreatesDeanAndDepartmentHead_WithForcedPasswordChange()
     {
         await DbSeeder.SeedAsync(_db, _hasher, NullLogger.Instance, new SeedOptions { Demo = false });
+        await DbSeeder.SeedAsync(_db, _hasher, NullLogger.Instance, new SeedOptions { Demo = false });
+
+        var users = await _db.Users.OrderBy(u => u.Id).ToListAsync();
+        Assert.Equal(2, users.Count);
+        Assert.Equal(DbSeeder.DeanEmail, users[0].Email);
+        Assert.Equal("bm.baskan@selcuk.edu.tr", users[1].Email);
+        Assert.All(users, u => Assert.True(u.MustChangePassword));
+        // Kurulum hesaplarının geçici şifresi süre dolmasıyla kilitlenmez.
+        Assert.All(users, u => Assert.Null(u.TempPasswordExpiresAt));
+        Assert.True(await _db.UserRoleAssignments.AnyAsync(a => a.UserId == users[1].Id && a.Role == OrgRole.DepartmentHead && a.RevokedAt == null));
+        Assert.Empty(await _db.AcademicTerms.ToListAsync());
+        Assert.Empty(await _db.CourseOfferings.ToListAsync());
+    }
+
+    [Fact]
+    public async Task DbSeeder_Production_UsesInitialPasswordFromEnvironment()
+    {
+        await DbSeeder.SeedAsync(_db, _hasher, NullLogger.Instance,
+            new SeedOptions { InitialPassword = "Ilk-Kurulum-2026", InitialDepartmentHeadEmail = "" });
 
         var dean = Assert.Single(await _db.Users.ToListAsync());
-        Assert.Equal(DbSeeder.DeanEmail, dean.Email);
+        Assert.True(_hasher.Verify("Ilk-Kurulum-2026", dean.PasswordHash));
         Assert.True(dean.MustChangePassword);
-        Assert.NotNull(dean.TempPasswordExpiresAt);
-        Assert.Empty(await _db.AcademicTerms.ToListAsync());
     }
 
     [Fact]

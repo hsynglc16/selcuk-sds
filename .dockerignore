@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/node_modules/
+frontend/dist/
+backend.tests/
+backups/
+ornek-dosyalar/
+docs/
+.git/
+*.log
+.env

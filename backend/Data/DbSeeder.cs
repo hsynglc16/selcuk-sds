@@ -49,10 +49,7 @@ public static class DbSeeder
             }
             else
             {
-                var temporary = new TemporaryPasswordService(hasher).IssueTo(dean, DateTime.UtcNow);
-                logger.LogWarning(
-                    "İlk Dekanlık hesabı oluşturuldu: {Email}. Geçici şifre (yalnızca bu kez gösterilir): {TemporaryPassword}",
-                    DeanEmail, temporary);
+                IssueInitialPassword(dean, hasher, logger, options, "Dekanlık");
             }
 
             db.Users.Add(dean);
@@ -94,10 +91,77 @@ public static class DbSeeder
 
         await db.SaveChangesAsync(ct);
 
+        if (!options.Demo)
+        {
+            await EnsureInitialDepartmentHeadAsync(db, hasher, logger, options, faculty, dean, ct);
+        }
+
         if (options.Demo)
         {
             await SeedDemoAsync(db, hasher, logger, options.DemoPassword!, faculty, bm, dean, ct);
         }
+    }
+
+    /// <summary>
+    /// Canlı kurulumda ilk Bölüm Başkanı hesabı: geçici şifreyle oluşturulur, ilk girişte şifre değiştirmek zorunludur.
+    /// Bölümde zaten etkin bir başkan varsa ya da e-posta boşsa hiçbir şey yapmaz.
+    /// </summary>
+    private static async Task EnsureInitialDepartmentHeadAsync(
+        AppDbContext db, IPasswordHasher hasher, ILogger logger, SeedOptions options, Faculty faculty, User dean, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(options.InitialDepartmentHeadEmail)) return;
+        var email = options.InitialDepartmentHeadEmail.Trim().ToLowerInvariant();
+
+        var dept = await db.Departments.FirstOrDefaultAsync(d => d.FacultyId == faculty.Id && d.Code == options.InitialDepartmentCode, ct);
+        if (dept is null)
+        {
+            logger.LogWarning("Seed:InitialDepartmentCode '{Code}' bulunamadı; ilk Bölüm Başkanı oluşturulmadı.", options.InitialDepartmentCode);
+            return;
+        }
+
+        if (await db.Users.AnyAsync(u => u.Email == email, ct)) return;
+        if (await db.UserRoleAssignments.AnyAsync(a => a.DepartmentId == dept.Id && a.Role == OrgRole.DepartmentHead && a.RevokedAt == null, ct)) return;
+
+        var head = new User
+        {
+            Email = email,
+            PersonnelId = "10002",
+            FullName = options.InitialDepartmentHeadName,
+            HomeDepartmentId = dept.Id
+        };
+        IssueInitialPassword(head, hasher, logger, options, $"Bölüm Başkanı ({dept.Code})");
+        db.Users.Add(head);
+        await db.SaveChangesAsync(ct);
+        db.UserRoleAssignments.Add(new UserRoleAssignment
+        {
+            UserId = head.Id, Role = OrgRole.DepartmentHead, DepartmentId = dept.Id, AssignedById = dean.Id
+        });
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// İlk hesaplara geçici şifre verir. Şifre ortamdan (Seed__InitialPassword) gelirse o kullanılır, yoksa üretilip
+    /// bir kez log'a yazılır. Kurulum hesapları süreye bağlı değildir ama ilk girişte değiştirilmek zorundadır.
+    /// </summary>
+    private static void IssueInitialPassword(User user, IPasswordHasher hasher, ILogger logger, SeedOptions options, string roleLabel)
+    {
+        if (!string.IsNullOrWhiteSpace(options.InitialPassword))
+        {
+            user.PasswordHash = hasher.Hash(options.InitialPassword);
+            user.MustChangePassword = true;
+            user.SecurityStamp = SecurityStamps.New();
+            logger.LogWarning("İlk {Role} hesabı oluşturuldu: {Email}. Geçici şifre Seed__InitialPassword değeridir; ilk girişte değiştirilmelidir.",
+                roleLabel, user.Email);
+        }
+        else
+        {
+            var temporary = new TemporaryPasswordService(hasher).IssueTo(user, DateTime.UtcNow);
+            logger.LogWarning(
+                "İlk {Role} hesabı oluşturuldu: {Email}. Geçici şifre (yalnızca bu kez gösterilir): {TemporaryPassword}",
+                roleLabel, user.Email, temporary);
+        }
+
+        user.TempPasswordExpiresAt = null;
     }
 
     private static async Task SeedDemoAsync(

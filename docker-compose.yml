@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-selcuk_sds}
       POSTGRES_USER: ${POSTGRES_USER:-sds}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sds_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env dosyasında tanımlanmalı}
       TZ: Europe/Istanbul
     ports:
       - "5432:5432"
@@ -29,8 +29,8 @@ services:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-selcuk_sds};Username=${POSTGRES_USER:-sds};Password=${POSTGRES_PASSWORD:-sds_password}"
-      Jwt__Key: "${JWT_KEY:-selcuk-sds-production-jwt-signing-key-min-32-bytes-long!}"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-selcuk_sds};Username=${POSTGRES_USER:-sds};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env dosyasında tanımlanmalı}"
+      Jwt__Key: "${JWT_KEY:?JWT_KEY .env dosyasında tanımlanmalı (en az 32 karakter)}"
       Jwt__Issuer: "SelcukSDS"
       Jwt__Audience: "SelcukSDS.Client"
       Jwt__ExpiryMinutes: "480"
@@ -38,6 +38,10 @@ services:
       Database__Seed: "true"
       Seed__Demo: "${SEED_DEMO:-false}"
       Seed__DemoPassword: "${SEED_DEMO_PASSWORD:-}"
+      Seed__InitialPassword: "${SEED_INITIAL_PASSWORD:-}"
+      Seed__InitialDepartmentHeadEmail: "${SEED_INITIAL_HEAD_EMAIL:-bm.baskan@selcuk.edu.tr}"
+      Seed__InitialDepartmentCode: "${SEED_INITIAL_HEAD_DEPARTMENT:-BM}"
+      Gemini__ApiKey: "${GEMINI_API_KEY:-}"
       Swagger__Enabled: "true"
       Cors__AllowedOrigins__0: "http://localhost:3000"
       Cors__AllowedOrigins__1: "http://localhost:5173"
@@ -68,7 +72,7 @@ services:
       PGHOST: postgres
       PGDATABASE: ${POSTGRES_DB:-selcuk_sds}
       PGUSER: ${POSTGRES_USER:-sds}
-      PGPASSWORD: ${POSTGRES_PASSWORD:-sds_password}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env dosyasında tanımlanmalı}
       BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
       TZ: Europe/Istanbul

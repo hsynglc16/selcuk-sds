@@ -22,8 +22,12 @@ var jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions
 jwtOptions.EnsureValid();
 builder.Services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
 
-var connectionString = configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection yapılandırması eksik.");
+// Barındırma servisleri (Render vb.) veritabanını DATABASE_URL ile verir; varsa o kullanılır.
+var databaseUrl = configuration["DATABASE_URL"];
+var connectionString = !string.IsNullOrWhiteSpace(databaseUrl)
+    ? DatabaseUrl.ToConnectionString(databaseUrl)
+    : configuration.GetConnectionString("DefaultConnection")
+        ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection yapılandırması eksik.");
 
 // ---------- Servisler ----------
 var useInMemoryDb = configuration.GetValue("Database:UseInMemory", false)
@@ -167,8 +171,22 @@ if (configuration.GetValue("Database:AutoMigrate", true))
     await DatabaseInitializer.InitializeAsync(app.Services, seed: configuration.GetValue("Database:Seed", true), seedOptions);
 }
 
+app.UseForwardedHeaders(new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions
+{
+    ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+        | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
+    KnownNetworks = { }, KnownProxies = { }
+});
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+
+// Tek servis yayını: frontend derlemesi wwwroot'a konduysa (kök Dockerfile) aynı adresten sunulur.
+var serveSpa = Directory.Exists(Path.Combine(app.Environment.ContentRootPath, "wwwroot"));
+if (serveSpa)
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
 
 if (app.Environment.IsDevelopment() || configuration.GetValue("Swagger:Enabled", false))
 {
@@ -184,6 +202,13 @@ app.MapControllers();
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", time = DateTime.UtcNow }))
     .AllowAnonymous()
     .WithTags("Health");
+
+if (serveSpa)
+{
+    // React Router yolları için index.html; bilinmeyen /api adresleri JSON 404 olarak kalır.
+    app.Map("/api/{**rest}", () => Results.NotFound()).AllowAnonymous().ExcludeFromDescription();
+    app.MapFallbackToFile("index.html").AllowAnonymous();
+}
 
 app.Run();
 
