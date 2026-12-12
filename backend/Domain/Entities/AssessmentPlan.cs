@@ -28,6 +28,15 @@ public class AssessmentPlan
 
     /// <summary>Bir öğrenciye verilebilecek en yüksek bonus puanı (dönem puanına eklenir, sonuç 100'ü aşamaz).</summary>
     public decimal BonusMaxPoints { get; set; } = 5;
+
+    /// <summary>Not politikasından kopyalanır: sınav başarı eşiği (%). Kapanmış dönemlerde değişmez.</summary>
+    public int PassThreshold { get; set; } = 50;
+
+    /// <summary>Not politikasından kopyalanır: öğrenme çıktısı başarı eşiği (%).</summary>
+    public int OutcomeSuccessThreshold { get; set; } = 50;
+
+    /// <summary>Kopyalandığı not politikası sürümü.</summary>
+    public int? GradingRuleVersion { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public int? UpdatedById { get; set; }

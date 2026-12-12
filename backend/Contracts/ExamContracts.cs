@@ -433,7 +433,9 @@ public sealed record LearningOutcomeAnalysisDto(
     decimal SuccessRate,
     /// <summary>Points this outcome measures (question points × share); "how the success was computed".</summary>
     decimal MeasuredPoints = 0,
-    IReadOnlyList<QuestionLinkDto>? QuestionLinks = null);
+    IReadOnlyList<QuestionLinkDto>? QuestionLinks = null,
+    /// <summary>Başarı oranı çıktı eşiğine ulaştı mı; ölçülmeyen çıktıda null.</summary>
+    bool? Achieved = null);
 
 public sealed record StudentQuestionAnswerDto(
     int QuestionNumber,
@@ -486,7 +488,9 @@ public sealed record ExamAnalysisResponse(
     IReadOnlyList<LearningOutcomeAnalysisDto> LearningOutcomes,
     StudentExamDetailDto? SelectedStudent,
     IReadOnlyList<StudentExamDetailDto> Students,
-    EvaluationType EvaluationType = EvaluationType.MultipleChoice);
+    EvaluationType EvaluationType = EvaluationType.MultipleChoice,
+    decimal PassThreshold = 50,
+    decimal OutcomeSuccessThreshold = 50);
 
 // ==================== DÖNEM DEĞERLENDİRME (HARF NOTU) ====================
 

@@ -21,6 +21,7 @@ import type {
   ExamType,
   FetchDetailsResultDto,
   GradingRuleDto,
+  GradingRuleHistoryDto,
   ItemDecisionRequest,
   LearningOutcomeDto,
   LearningOutcomeSetDto,
@@ -812,8 +813,16 @@ export const adminApi = {
     finalWeight: number;
     makeupWeight?: number;
     letterGradeRanges?: { letter: string; min: number; max: number }[];
+    passThreshold?: number;
+    outcomeSuccessThreshold?: number;
+    effectiveFromTermId?: number | null;
   }): Promise<GradingRuleDto> => {
     const { data } = await apiClient.put<GradingRuleDto>('/admin/grading-rules', payload);
+    return data;
+  },
+
+  gradingRuleHistory: async (): Promise<GradingRuleHistoryDto[]> => {
+    const { data } = await apiClient.get<GradingRuleHistoryDto[]>('/admin/grading-rules/history');
     return data;
   },
 

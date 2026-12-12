@@ -225,6 +225,8 @@ export interface LearningOutcomeAnalysisDto {
   /** Points this outcome measures (question points × share). */
   measuredPoints?: number;
   questionLinks?: QuestionLinkDto[] | null;
+  /** Çıktı başarı eşiğine ulaşıldı mı (ölçülmeyende null). */
+  achieved?: boolean | null;
 }
 
 export interface StudentQuestionAnswerDto {
@@ -265,6 +267,10 @@ export interface ExamAnalysisResponse {
   academicYear: string;
   examType: ExamType;
   evaluationType?: EvaluationType;
+  /** Not politikasından gelen sınav başarı eşiği (%). */
+  passThreshold?: number;
+  /** Öğrenme çıktısı başarı eşiği (%). */
+  outcomeSuccessThreshold?: number;
   maxScore: number;
   questionCount: number;
   isCompleted: boolean;
@@ -560,6 +566,24 @@ export interface GradingRuleDto {
   midtermWeight: number;
   finalWeight: number;
   makeupWeight: number;
+  letterGradeRanges: LetterGradeRangeDto[];
+  passThreshold?: number;
+  outcomeSuccessThreshold?: number;
+  version?: number;
+  effectiveFromTermId?: number | null;
+  updatedAt?: string | null;
+}
+
+export interface GradingRuleHistoryDto {
+  version: number;
+  changedAt: string;
+  changedBy?: string | null;
+  effectiveFromTermLabel?: string | null;
+  appliedOfferingCount: number;
+  midtermWeight: number;
+  finalWeight: number;
+  passThreshold: number;
+  outcomeSuccessThreshold: number;
   letterGradeRanges: LetterGradeRangeDto[];
 }
 

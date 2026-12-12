@@ -7,6 +7,7 @@ public static class AuditActions
     public const string AdminRoleChanged = "AdminRoleChanged";
     public const string AdminPasswordReset = "AdminPasswordReset";
     public const string SystemSettingChanged = "SystemSettingChanged";
+    public const string GradingRuleChanged = "GradingRuleChanged";
     public const string UserUpdated = "UserUpdated";
     public const string UserDeactivated = "UserDeactivated";
     public const string UserActivated = "UserActivated";

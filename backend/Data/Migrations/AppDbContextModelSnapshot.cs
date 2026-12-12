@@ -190,11 +190,20 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("GradingRuleVersion")
+                        .HasColumnType("integer");
+
                     b.Property<string>("LetterGradeRangesJson")
                         .IsRequired()
                         .HasColumnType("jsonb");
 
                     b.Property<int>("OfferingId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OutcomeSuccessThreshold")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PassThreshold")
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("UpdatedAt")
@@ -934,6 +943,9 @@ namespace SelcukSDS.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("EffectiveFromTermId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("FinalWeight")
                         .HasColumnType("integer");
 
@@ -947,10 +959,31 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Property<int>("MidtermWeight")
                         .HasColumnType("integer");
 
+                    b.Property<int>("OutcomeSuccessThreshold")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(50);
+
+                    b.Property<int>("PassThreshold")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(50);
+
                     b.Property<string>("SchemeName")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UpdatedById")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
 
                     b.HasKey("Id");
 
@@ -960,6 +993,44 @@ namespace SelcukSDS.Api.Data.Migrations
 
                             t.HasCheckConstraint("CK_GradingRules_WeightSum", "\"MidtermWeight\" + \"FinalWeight\" = 100");
                         });
+                });
+
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.GradingRuleHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AppliedOfferingCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ChangedById")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("EffectiveFromTermId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EffectiveFromTermLabel")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Version");
+
+                    b.ToTable("GradingRuleHistory", (string)null);
                 });
 
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.ImprovementAction", b =>

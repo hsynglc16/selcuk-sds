@@ -96,7 +96,7 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
                 new("Medyan", N(a.MedianScore)),
                 new("Standart sapma", N(a.StandardDeviation)),
                 new("En düşük / en yüksek", $"{N(a.MinScore)} / {N(a.MaxScoreAchieved)}"),
-                new("Başarı oranı (%)", N(a.SuccessRate)),
+                new($"Başarı oranı (%) — eşik %{N(a.PassThreshold)}", N(a.SuccessRate)),
             ]),
             new("Puan dağılımı", Table: new ReportTable(
                 ["Aralık", "Öğrenci", "%"],
@@ -115,13 +115,14 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
 
         if (a.LearningOutcomes.Count > 0)
         {
-            sections.Add(new ReportSection("Öğrenme çıktısı başarıları", Table: new ReportTable(
-                ["Çıktı", "Ölçen sorular", "Başarı (%)"],
+            sections.Add(new ReportSection($"Öğrenme çıktısı başarıları (ulaşma eşiği %{N(a.OutcomeSuccessThreshold)})", Table: new ReportTable(
+                ["Çıktı", "Ölçen sorular", "Başarı (%)", "Durum"],
                 a.LearningOutcomes.Select(lo => (IReadOnlyList<string>)
                 [
                     lo.Description,
                     lo.MappedQuestionNumbers.Count == 0 ? "—" : string.Join(", ", lo.MappedQuestionNumbers.Select(q => $"S{q}")),
-                    lo.MappedQuestionNumbers.Count == 0 ? "Ölçülmedi / Yetersiz veri" : N(lo.SuccessRate)
+                    lo.MappedQuestionNumbers.Count == 0 ? "Ölçülmedi / Yetersiz veri" : N(lo.SuccessRate),
+                    lo.Achieved switch { true => "Ulaşıldı", false => "Ulaşılamadı", _ => "—" }
                 ]).ToList())));
         }
 

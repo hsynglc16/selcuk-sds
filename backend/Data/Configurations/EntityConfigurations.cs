@@ -97,6 +97,21 @@ public sealed class GradingRuleConfiguration : IEntityTypeConfiguration<GradingR
 
         b.Property(x => x.SchemeName).HasMaxLength(100).IsRequired();
         b.Property(x => x.LetterGradeRangesJson).HasColumnType("jsonb").IsRequired();
+        b.Property(x => x.PassThreshold).HasDefaultValue(50);
+        b.Property(x => x.OutcomeSuccessThreshold).HasDefaultValue(50);
+        b.Property(x => x.Version).HasDefaultValue(1);
+    }
+}
+
+public sealed class GradingRuleHistoryConfiguration : IEntityTypeConfiguration<GradingRuleHistory>
+{
+    public void Configure(EntityTypeBuilder<GradingRuleHistory> b)
+    {
+        b.ToTable("GradingRuleHistory");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.SnapshotJson).HasColumnType("jsonb").IsRequired();
+        b.Property(x => x.EffectiveFromTermLabel).HasMaxLength(60);
+        b.HasIndex(x => x.Version);
     }
 }
 

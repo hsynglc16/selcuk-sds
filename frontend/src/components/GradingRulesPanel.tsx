@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { adminApi, extractErrorMessage } from '../api/client';
+import { adminApi, extractErrorMessage, termsApi } from '../api/client';
+import type { LetterGradeRangeDto } from '../types';
 
 /** Faculty grading policy: exam weights (Dekanlık only; moved from the former admin page). */
 export const GradingRulesPanel: React.FC = () => {
@@ -13,6 +14,13 @@ export const GradingRulesPanel: React.FC = () => {
 
   const [midtermWeight, setMidtermWeight] = useState<number>(40);
   const [finalWeight, setFinalWeight] = useState<number>(60);
+  const [passThreshold, setPassThreshold] = useState<number>(50);
+  const [outcomeThreshold, setOutcomeThreshold] = useState<number>(50);
+  const [ranges, setRanges] = useState<LetterGradeRangeDto[]>([]);
+  const [effectiveTermId, setEffectiveTermId] = useState<number | ''>('');
+  const { data: terms = [] } = useQuery({ queryKey: ['terms'], queryFn: () => termsApi.list() });
+  const { data: history = [] } = useQuery({ queryKey: ['grading-rules-history'], queryFn: () => adminApi.gradingRuleHistory() });
+  const openTerms = terms.filter((t) => t.status === 'Draft' || t.status === 'Active');
   const [gradingSavedMsg, setGradingSavedMsg] = useState<string | null>(null);
   const [gradingError, setGradingError] = useState<string | null>(null);
 
@@ -20,6 +28,9 @@ export const GradingRulesPanel: React.FC = () => {
     if (gradingRule) {
       setMidtermWeight(gradingRule.midtermWeight);
       setFinalWeight(gradingRule.finalWeight);
+      setPassThreshold(gradingRule.passThreshold ?? 50);
+      setOutcomeThreshold(gradingRule.outcomeSuccessThreshold ?? 50);
+      setRanges(gradingRule.letterGradeRanges);
     }
   }, [gradingRule]);
 
@@ -33,9 +44,14 @@ export const GradingRulesPanel: React.FC = () => {
         midtermWeight: Number(midtermWeight),
         finalWeight: Number(finalWeight),
         makeupWeight: Number(finalWeight),
+        letterGradeRanges: ranges.length ? ranges : undefined,
+        passThreshold: Number(passThreshold),
+        outcomeSuccessThreshold: Number(outcomeThreshold),
+        effectiveFromTermId: effectiveTermId === '' ? null : Number(effectiveTermId),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['grading-rules'] });
+      queryClient.invalidateQueries({ queryKey: ['grading-rules-history'] });
       setGradingError(null);
       setGradingSavedMsg('Notlandırma yönetmeliği başarıyla kaydedildi.');
       setTimeout(() => setGradingSavedMsg(null), 3500);
@@ -165,6 +181,99 @@ export const GradingRulesPanel: React.FC = () => {
                   </p>
                 </div>
               </div>
+
+              {/* Harf aralıkları, başarı eşikleri ve yürürlük */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                <div className="bg-white rounded-2xl border border-gray-100 shadow-xs p-7">
+                  <h3 className="text-base font-bold text-gray-900 mb-4">Harf Notu Aralıkları</h3>
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="text-gray-500">
+                        <th className="text-left py-1">Harf</th>
+                        <th className="text-left py-1">En az</th>
+                        <th className="text-left py-1">En çok</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ranges.map((r, i) => (
+                        <tr key={r.letter}>
+                          <td className="py-1 font-semibold">{r.letter}</td>
+                          {(['min', 'max'] as const).map((k) => (
+                            <td key={k} className="py-1">
+                              <input
+                                type="number"
+                                min={0}
+                                max={100}
+                                aria-label={`${r.letter} ${k === 'min' ? 'en az' : 'en çok'}`}
+                                value={r[k]}
+                                onChange={(e) =>
+                                  setRanges(ranges.map((x, j) => (j === i ? { ...x, [k]: Number(e.target.value) } : x)))
+                                }
+                                className="w-16 rounded-lg border border-gray-200 px-2 py-1"
+                              />
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="mt-2 text-[11px] text-gray-500">Aralıklar 0–100’ü boşluksuz ve çakışmasız kapsamalıdır.</p>
+                </div>
+                <div className="bg-white rounded-2xl border border-gray-100 shadow-xs p-7 space-y-4">
+                  <h3 className="text-base font-bold text-gray-900">Başarı Eşikleri ve Yürürlük</h3>
+                  <label className="flex items-center justify-between gap-3 text-xs font-bold text-gray-900">
+                    Sınav başarı eşiği (%)
+                    <input type="number" min={1} max={100} value={passThreshold} onChange={(e) => setPassThreshold(Number(e.target.value))}
+                      className="w-20 rounded-2xl border border-gray-200 bg-gray-50/70 px-3.5 py-2.5" />
+                  </label>
+                  <label className="flex items-center justify-between gap-3 text-xs font-bold text-gray-900">
+                    Öğrenme çıktısı başarı eşiği (%)
+                    <input type="number" min={1} max={100} value={outcomeThreshold} onChange={(e) => setOutcomeThreshold(Number(e.target.value))}
+                      className="w-20 rounded-2xl border border-gray-200 bg-gray-50/70 px-3.5 py-2.5" />
+                  </label>
+                  <label className="block text-xs font-bold text-gray-900">
+                    Yürürlük dönemi
+                    <select value={effectiveTermId} onChange={(e) => setEffectiveTermId(e.target.value === '' ? '' : Number(e.target.value))}
+                      className="mt-1.5 w-full rounded-2xl border border-gray-200 bg-gray-50/70 px-3.5 py-2.5 font-medium">
+                      <option value="">Yalnızca bundan sonra açılacak dersler</option>
+                      {openTerms.map((t) => (
+                        <option key={t.id} value={t.id}>{t.academicYear} {t.season === 'Fall' ? 'Güz' : t.season === 'Spring' ? 'Bahar' : 'Yaz'} ve sonrası</option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="text-[11px] text-gray-500 leading-relaxed">
+                    Yürürlük dönemi seçilirse o dönem ve sonrasındaki açık dönemlerin ders planlarına harf aralıkları ve eşikler uygulanır;
+                    öğretim elemanının belirlediği bileşen ağırlıkları değişmez. Kapanmış ve arşivlenmiş dönemlerin sonuçları hiçbir zaman değişmez.
+                  </p>
+                  <p className="text-[11px] text-gray-600">Geçerli sürüm: <strong>v{gradingRule?.version ?? 1}</strong></p>
+                </div>
+              </div>
+
+              {history.length > 0 && (
+                <div className="mt-6 bg-white rounded-2xl border border-gray-100 shadow-xs p-7">
+                  <h3 className="text-base font-bold text-gray-900 mb-3">Sürüm Geçmişi</h3>
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="text-gray-500 text-left">
+                        <th className="py-1">Sürüm</th><th>Tarih</th><th>Değiştiren</th><th>Vize/Final</th><th>Eşikler</th><th>Yürürlük</th><th>Uygulanan plan</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {history.map((h) => (
+                        <tr key={`${h.version}-${h.changedAt}`}>
+                          <td className="py-1.5 font-semibold">v{h.version}</td>
+                          <td>{new Date(h.changedAt).toLocaleString('tr-TR')}</td>
+                          <td>{h.changedBy ?? '—'}</td>
+                          <td>%{h.midtermWeight} / %{h.finalWeight}</td>
+                          <td>sınav %{h.passThreshold} · çıktı %{h.outcomeSuccessThreshold}</td>
+                          <td>{h.effectiveFromTermLabel ?? 'Yeni dersler'}</td>
+                          <td>{h.appliedOfferingCount}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {/* Kaydet / Sıfırla Butonları */}
               <div className="mt-6 flex items-center justify-center gap-3">

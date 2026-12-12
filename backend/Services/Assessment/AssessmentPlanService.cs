@@ -47,6 +47,9 @@ public sealed class AssessmentPlanService(AppDbContext db, ICurrentUser currentU
         {
             OfferingId = offeringId,
             LetterGradeRangesJson = GradingDefaults.Serialize(ranges),
+            PassThreshold = rule?.PassThreshold ?? 50,
+            OutcomeSuccessThreshold = rule?.OutcomeSuccessThreshold ?? 50,
+            GradingRuleVersion = rule?.Version,
             CreatedAt = now,
             UpdatedAt = now
         };

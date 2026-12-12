@@ -337,12 +337,14 @@ export const ExamAnalysisPage: React.FC = () => {
                   const rate = Math.max(0, Math.min(100, lo.successRate));
                   // An outcome with no mapped questions was not measured; 0% would be misleading.
                   const measured = lo.mappedQuestionNumbers.length > 0;
+                  const threshold = report.outcomeSuccessThreshold ?? 50;
+                  const reached = lo.achieved ?? rate >= threshold;
                   const barColor = !measured
                     ? 'bg-gray-300'
-                    : rate >= 70 ? 'bg-emerald-500' : rate >= 50 ? 'bg-[#F5C518]' : 'bg-red-500';
+                    : rate >= Math.max(70, threshold) ? 'bg-emerald-500' : reached ? 'bg-[#F5C518]' : 'bg-red-500';
                   const textColor = !measured
                     ? 'text-gray-400'
-                    : rate >= 70 ? 'text-emerald-600' : rate >= 50 ? 'text-[#E0B10F]' : 'text-red-600';
+                    : rate >= Math.max(70, threshold) ? 'text-emerald-600' : reached ? 'text-[#E0B10F]' : 'text-red-600';
                   const mappedPoints =
                     lo.measuredPoints ??
                     report.questions
@@ -384,7 +386,9 @@ export const ExamAnalysisPage: React.FC = () => {
                         <span className={`text-2xl font-extrabold ${textColor}`}>
                           {measured ? `%${rate.toFixed(0)}` : '—'}
                         </span>
-                        <p className="text-[10px] text-gray-500">{measured ? 'Başarı' : 'Ölçülmedi'}</p>
+                        <p className="text-[10px] text-gray-500">
+                          {measured ? (reached ? `Ulaşıldı (eşik %${threshold})` : `Ulaşılamadı (eşik %${threshold})`) : 'Ölçülmedi / Yetersiz veri'}
+                        </p>
                       </div>
                     </div>
                   );

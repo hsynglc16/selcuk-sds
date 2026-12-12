@@ -99,7 +99,9 @@ public class SeedAndSettingsTests : IDisposable
     public async Task GradingRulesController_SetsMakeupWeightEqualToFinalWeight_AndValidatesSum100()
     {
         await DbSeeder.SeedAsync(_db, _hasher, NullLogger.Instance, new SeedOptions());
-        var controller = new GradingRulesController(_db, NullLogger<GradingRulesController>.Instance);
+        var controller = new GradingRulesController(_db, NullLogger<GradingRulesController>.Instance,
+            new SelcukSDS.Api.Services.Audit.AuditLogger(_db, new SelcukSDS.Tests.TestSupport.FakeCurrentUser(1)),
+            new SelcukSDS.Tests.TestSupport.FakeCurrentUser(1));
 
         var updateOk = await controller.Update(new UpdateGradingRuleRequest
         {

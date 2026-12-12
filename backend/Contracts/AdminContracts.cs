@@ -76,7 +76,17 @@ public sealed record GradingRuleDto(
     int MidtermWeight,
     int FinalWeight,
     int MakeupWeight,
-    IReadOnlyList<LetterGradeRangeDto> LetterGradeRanges);
+    IReadOnlyList<LetterGradeRangeDto> LetterGradeRanges,
+    int PassThreshold = 50,
+    int OutcomeSuccessThreshold = 50,
+    int Version = 1,
+    int? EffectiveFromTermId = null,
+    string? EffectiveFromTermLabel = null,
+    DateTime? UpdatedAt = null);
+
+public sealed record GradingRuleHistoryDto(
+    int Version, DateTime ChangedAt, string? ChangedBy, string? EffectiveFromTermLabel, int AppliedOfferingCount,
+    int MidtermWeight, int FinalWeight, int PassThreshold, int OutcomeSuccessThreshold, IReadOnlyList<LetterGradeRangeDto> LetterGradeRanges);
 
 public sealed class UpdateGradingRuleRequest
 {
@@ -96,6 +106,19 @@ public sealed class UpdateGradingRuleRequest
 
     /// <summary>Gönderilmezse mevcut harf aralıkları korunur.</summary>
     public List<LetterGradeRangeDto>? LetterGradeRanges { get; set; }
+
+    /// <summary>Sınav başarı eşiği (%), 1–100. Gönderilmezse korunur.</summary>
+    public int? PassThreshold { get; set; }
+
+    /// <summary>Öğrenme çıktısı başarı eşiği (%), 1–100. Gönderilmezse korunur.</summary>
+    public int? OutcomeSuccessThreshold { get; set; }
+
+    /// <summary>
+    /// Yürürlük dönemi. Verilirse bu dönem ve sonrasındaki Taslak/Aktif dönemlerin ders planlarına harf aralıkları ve eşikler
+    /// uygulanır (bileşen ağırlıkları öğretim elemanına ait olduğu için değişmez). Kapanmış/arşivlenmiş dönemler hiçbir zaman
+    /// etkilenmez. Verilmezse yalnızca bundan sonra oluşturulacak ders planları yeni sürümü kullanır.
+    /// </summary>
+    public int? EffectiveFromTermId { get; set; }
 }
 
 // ---------- Optik form ayarları ve şablonları ----------

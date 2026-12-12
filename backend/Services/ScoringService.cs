@@ -1134,7 +1134,18 @@ public sealed class ScoringService(
             .Select(o => new OutcomeWithMapping(o.Id, o.Description, o.MappedQuestionNumbers, o.QuestionLinks))
             .ToList();
 
-        var analysis = BuildExamAnalysis(exam, students, opticals, questions, learningOutcomes, studentId, studentNumber);
+        var thresholds = await db.AssessmentPlans.AsNoTracking()
+            .Where(p => p.OfferingId == exam.OfferingId)
+            .Select(p => new { p.PassThreshold, p.OutcomeSuccessThreshold })
+            .FirstOrDefaultAsync(ct);
+        var rule = thresholds is null
+            ? await db.GradingRules.AsNoTracking().OrderBy(r => r.Id).Select(r => new { r.PassThreshold, r.OutcomeSuccessThreshold }).FirstOrDefaultAsync(ct)
+            : null;
+        decimal pass = thresholds?.PassThreshold ?? rule?.PassThreshold ?? 50;
+        decimal outcome = thresholds?.OutcomeSuccessThreshold ?? rule?.OutcomeSuccessThreshold ?? 50;
+
+        var analysis = BuildExamAnalysis(exam, students, opticals, questions, learningOutcomes, studentId, studentNumber, pass, outcome)
+            with { PassThreshold = pass, OutcomeSuccessThreshold = outcome };
         return ServiceResult<ExamAnalysisResponse>.Ok(analysis);
     }
 
@@ -1708,7 +1719,9 @@ public sealed class ScoringService(
         IReadOnlyList<ExamQuestion> questions,
         IReadOnlyList<OutcomeWithMapping> learningOutcomes,
         int? selectedStudentId = null,
-        string? selectedStudentNumber = null)
+        string? selectedStudentNumber = null,
+        decimal passThresholdPercent = 50m,
+        decimal outcomeThresholdPercent = 50m)
     {
         var questionsByBooklet = questions
             .GroupBy(q => q.BookletType.Trim().ToUpperInvariant(), StringComparer.OrdinalIgnoreCase)
@@ -2006,7 +2019,8 @@ public sealed class ScoringService(
             minScore = Math.Round(scores[0], 2, MidpointRounding.AwayFromZero);
             maxScoreAchieved = Math.Round(scores[^1], 2, MidpointRounding.AwayFromZero);
 
-            decimal passThreshold = exam.MaxScore * 0.5m; // 100 üzerinden 50
+            // Başarı eşiği not politikasından gelir (varsayılan %50); dersin planına kopyalanır.
+            decimal passThreshold = exam.MaxScore * passThresholdPercent / 100m;
             int passedCount = scores.Count(x => x >= passThreshold);
             successRate = Math.Round((decimal)passedCount * 100m / evaluatedCount, 2, MidpointRounding.AwayFromZero);
 
@@ -2115,7 +2129,8 @@ public sealed class ScoringService(
 
             return new LearningOutcomeAnalysisDto(lo.Id, lo.Description, mapped, loRate,
                 Math.Round(totalPoints, 2, MidpointRounding.AwayFromZero),
-                (lo.QuestionLinks ?? []).Where(l => mapped.Contains(l.QuestionNumber)).ToList());
+                (lo.QuestionLinks ?? []).Where(l => mapped.Contains(l.QuestionNumber)).ToList(),
+                mapped.Count == 0 ? null : loRate >= outcomeThresholdPercent);
         }).ToList();
 
         StudentExamDetailDto? selectedStudent = null;
