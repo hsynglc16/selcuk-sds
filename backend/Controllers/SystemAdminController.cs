@@ -293,18 +293,20 @@ public sealed class SystemAdminController(
     public async Task<ActionResult<BolognaSourceDto>> UpdateBolognaSettings([FromBody] UpdateBolognaSourceRequest request, CancellationToken ct)
     {
         var old = bolognaSource.BaseUrl;
+        var wasCustom = bolognaSource.IsCustom;
         string next;
         if (string.IsNullOrWhiteSpace(request.BaseUrl))
         {
+            if (!wasCustom) return Ok(await BolognaDtoAsync(ct)); // already the default: nothing to change or log
             var existing = await db.SystemSettings.FindAsync([BolognaSourceSettings.BaseUrlSetting], ct);
             if (existing is not null) db.SystemSettings.Remove(existing);
             next = BolognaSourceSettings.DefaultBaseUrl;
         }
         else
         {
-            var normalized = BolognaSourceSettings.Normalize(request.BaseUrl);
-            if (normalized is null)
-                return ValidationFailure(["Geçerli bir http(s) adresi girin (ör. https://bolognayeni.selcuk.edu.tr). Soru işareti (?) veya # içeremez."]);
+            if (!BolognaSourceSettings.TryNormalize(request.BaseUrl, out var normalized, out var error))
+                return ValidationFailure([error]);
+            if (normalized == old) return Ok(await BolognaDtoAsync(ct)); // same address: no write, no audit entry
             await UpsertAsync(BolognaSourceSettings.BaseUrlSetting, normalized, secret: false, currentUser.RequireUserId(), ct);
             next = normalized;
         }
@@ -323,9 +325,9 @@ public sealed class SystemAdminController(
     [HttpPost("bologna-settings/test")]
     public async Task<ActionResult<BolognaSourceTestDto>> TestBologna([FromBody] TestBolognaSourceRequest? request, CancellationToken ct)
     {
-        var baseUrl = string.IsNullOrWhiteSpace(request?.BaseUrl) ? bolognaSource.BaseUrl : BolognaSourceSettings.Normalize(request.BaseUrl);
-        if (baseUrl is null)
-            return ValidationFailure(["Geçerli bir http(s) adresi girin (ör. https://bolognayeni.selcuk.edu.tr). Soru işareti (?) veya # içeremez."]);
+        string baseUrl;
+        if (string.IsNullOrWhiteSpace(request?.BaseUrl)) baseUrl = bolognaSource.BaseUrl;
+        else if (!BolognaSourceSettings.TryNormalize(request.BaseUrl, out baseUrl, out var error)) return ValidationFailure([error]);
 
         var programId = string.IsNullOrWhiteSpace(request?.ProgramId)
             ? await db.Departments.AsNoTracking().Where(d => d.IsActive && d.BolognaProgramId != null && d.BolognaProgramId != "")
@@ -342,7 +344,7 @@ public sealed class SystemAdminController(
         }
         catch (BolognaUnavailableException e)
         {
-            return Ok(new BolognaSourceTestDto(false, $"Adrese ulaşılamadı ({e.Message}).", baseUrl, programId, 0, watch.ElapsedMilliseconds));
+            return Ok(new BolognaSourceTestDto(false, $"{baseUrl} adresine ulaşılamadı ({e.Message}).", baseUrl, programId, 0, watch.ElapsedMilliseconds));
         }
 
         int count;
@@ -356,9 +358,9 @@ public sealed class SystemAdminController(
         }
 
         return count > 0
-            ? Ok(new BolognaSourceTestDto(true, $"Bağlantı başarılı: {programId} programında {count} ders okundu.", baseUrl, programId, count, watch.ElapsedMilliseconds))
+            ? Ok(new BolognaSourceTestDto(true, $"Bağlantı başarılı: {baseUrl} adresinde {programId} programının {count} dersi okundu.", baseUrl, programId, count, watch.ElapsedMilliseconds))
             : Ok(new BolognaSourceTestDto(false,
-                $"Adres yanıt verdi ama {programId} programının ders listesi okunamadı. Adres yanlış olabilir ya da sitenin sayfa yapısı değişmiş olabilir; " +
+                $"{baseUrl} yanıt verdi ama {programId} programının ders listesi okunamadı. Adres yanlış olabilir ya da sitenin sayfa yapısı değişmiş olabilir; " +
                 "yapı değiştiyse yazılımın güncellenmesi gerekir.", baseUrl, programId, 0, watch.ElapsedMilliseconds));
     }
 

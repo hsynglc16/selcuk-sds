@@ -104,9 +104,10 @@ describe('Bologna Kaynağı (System Admin)', () => {
     renderSection();
     await typeAddress('ftp://x');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bağlantıyı Test Et' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
     expect((await screen.findAllByText(/Geçerli bir http\(s\) adresi girin/)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Yine de Kaydet' })).not.toBeInTheDocument();
     expect(api.updateBolognaSettings).not.toHaveBeenCalled();
   });
 

@@ -85,9 +85,27 @@ public class SystemAdminTests : IDisposable
         Assert.Contains("bolognayeni.selcuk.edu.tr", log.OldValuesJson);
         Assert.Contains("bologna-yedek.selcuk.edu.tr", log.NewValuesJson);
 
+        // Saving the same address again changes nothing and adds no audit entry.
+        OkValue(await controller.UpdateBolognaSettings(new UpdateBolognaSourceRequest { BaseUrl = "https://bologna-yedek.selcuk.edu.tr/" }, default));
+        Assert.Equal(1, await _db.AuditLogs.CountAsync(a => a.Action == AuditActions.SystemSettingChanged));
+
         var reset = OkValue(await controller.UpdateBolognaSettings(new UpdateBolognaSourceRequest { BaseUrl = "" }, default));
         Assert.Equal(("https://bolognayeni.selcuk.edu.tr", true), (reset.BaseUrl, reset.IsDefault));
         Assert.False(await _db.SystemSettings.AnyAsync(s => s.Key == BolognaSourceSettings.BaseUrlSetting));
+        OkValue(await controller.UpdateBolognaSettings(new UpdateBolognaSourceRequest { BaseUrl = "" }, default));
+        Assert.Equal(2, await _db.AuditLogs.CountAsync(a => a.Action == AuditActions.SystemSettingChanged));
+    }
+
+    [Theory]
+    [InlineData("http://127.0.0.1", "Yerel veya özel ağ")]
+    [InlineData("http://192.168.1.10", "Yerel veya özel ağ")]
+    [InlineData("https://bologna.selcuk.edu.tr/?x=1", "soru işareti")]
+    [InlineData("ftp://bologna.selcuk.edu.tr", "http:// veya https://")]
+    [InlineData("https://a:b@bologna.selcuk.edu.tr", "kullanıcı adı")]
+    public void Bologna_address_errors_say_why(string input, string expected)
+    {
+        Assert.False(BolognaSourceSettings.TryNormalize(input, out _, out var error));
+        Assert.Contains(expected, error);
     }
 
     [Theory]
@@ -138,6 +156,7 @@ public class SystemAdminTests : IDisposable
         var ok = OkValue(await controller.TestBologna(new TestBolognaSourceRequest { BaseUrl = "https://bologna-yedek.selcuk.edu.tr/" }, default));
         Assert.True(ok.Success);
         Assert.Equal(2, ok.CourseCount);
+        Assert.Contains("https://bologna-yedek.selcuk.edu.tr", ok.Message);
         Assert.Equal("teknoloji_fakultesi-bilgisayar_muhendisligi", ok.ProgramId); // first department with a program id
         Assert.Equal("https://bologna-yedek.selcuk.edu.tr", Assert.Single(client.RequestedBaseUrls));
         Assert.Equal(BolognaSourceSettings.DefaultBaseUrl, source.BaseUrl);

@@ -43,18 +43,45 @@ public sealed class BolognaSourceSettings(IServiceScopeFactory scopes)
     /// no trailing slash. A pasted program page (…/{program}/dersler) is cut back to the site root only when
     /// it ends with "/dersler". Returns null when the address is not usable.
     /// </summary>
-    public static string? Normalize(string? input)
+    public static string? Normalize(string? input) => TryNormalize(input, out var normalized, out _) ? normalized : null;
+
+    public const string InvalidAddressMessage =
+        "Geçerli bir http(s) adresi girin (ör. https://bolognayeni.selcuk.edu.tr).";
+
+    /// <summary>Same as <see cref="Normalize"/>, with a Turkish message saying why the address was refused.</summary>
+    public static bool TryNormalize(string? input, out string normalized, out string error)
     {
-        if (string.IsNullOrWhiteSpace(input)) return null;
+        normalized = string.Empty;
+        error = InvalidAddressMessage;
+        if (string.IsNullOrWhiteSpace(input)) return false;
         var text = input.Trim();
         if (!text.Contains("://", StringComparison.Ordinal)) text = "https://" + text;
-        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri)) return null;
-        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return null;
-        if (string.IsNullOrEmpty(uri.Host) || (uri.HostNameType == UriHostNameType.Dns && !uri.Host.Contains('.')) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment)
-            || !string.IsNullOrEmpty(uri.UserInfo))
-            return null;
-
-        if (!IsPublicHost(uri)) return null;
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri)) return false;
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+        {
+            error = "Adres http:// veya https:// ile başlamalı (ör. https://bolognayeni.selcuk.edu.tr).";
+            return false;
+        }
+        if (!string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+        {
+            error = "Adres soru işareti (?) veya # içeremez; yalnızca site adresini girin (ör. https://bolognayeni.selcuk.edu.tr).";
+            return false;
+        }
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+        {
+            error = "Adres kullanıcı adı veya şifre içeremez.";
+            return false;
+        }
+        if (!IsPublicHost(uri))
+        {
+            error = "Yerel veya özel ağ adresi (localhost, 127.x, 10.x, 192.168.x vb.) kullanılamaz; Bologna sitesinin internet adresini girin.";
+            return false;
+        }
+        if (string.IsNullOrEmpty(uri.Host) || (uri.HostNameType == UriHostNameType.Dns && !uri.Host.Contains('.')))
+        {
+            error = "Alan adı eksik görünüyor (ör. https://bolognayeni.selcuk.edu.tr).";
+            return false;
+        }
 
         var path = uri.AbsolutePath.TrimEnd('/');
         if (path.EndsWith("/dersler", StringComparison.OrdinalIgnoreCase))
@@ -65,7 +92,9 @@ public sealed class BolognaSourceSettings(IServiceScopeFactory scopes)
         }
 
         var port = uri.IsDefaultPort ? string.Empty : $":{uri.Port}";
-        return $"{uri.Scheme}://{uri.Host.ToLowerInvariant()}{port}{path}";
+        normalized = $"{uri.Scheme}://{uri.Host.ToLowerInvariant()}{port}{path}";
+        error = string.Empty;
+        return true;
     }
 
     /// <summary>

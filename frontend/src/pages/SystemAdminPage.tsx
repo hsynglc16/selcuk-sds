@@ -341,28 +341,32 @@ export const BolognaSourceSection: React.FC = () => {
     mutationFn: (baseUrl: string) => systemAdminApi.testBologna({ baseUrl: baseUrl || undefined }),
   });
 
-  const runTest = async () => {
+  /** 'ok', 'failed' (address valid but site not readable) or 'invalid' (server refused the address itself). */
+  const runTest = async (): Promise<{ outcome: 'ok' | 'failed' | 'invalid'; message: string }> => {
     setPendingWarning(null);
     try {
       const r = await test.mutateAsync(value.trim());
       if (r.success) { setError(null); setSuccess(`${r.message}${r.elapsedMs ? ` (${r.elapsedMs} ms)` : ''}`); }
       else { setSuccess(null); setError(r.message); }
-      return r.success ? null : r.message;
+      return { outcome: r.success ? 'ok' : 'failed', message: r.message };
     } catch (e) {
       const message = extractErrorMessage(e);
       setSuccess(null);
       setError(message);
-      return message;
+      return { outcome: 'invalid', message };
     }
   };
 
-  /** Saving runs the connection test first; a failed test asks for confirmation instead of saving silently. */
+  /**
+   * Saving runs the connection test first. An unreachable or unreadable site asks for confirmation; an address the
+   * server rejects (format, local/private network) cannot be saved at all.
+   */
   const trySave = async () => {
     const trimmed = value.trim();
     if (!trimmed) { save.mutate(''); return; }
-    const failure = await runTest();
-    if (failure === null) save.mutate(trimmed);
-    else setPendingWarning(failure);
+    const result = await runTest();
+    if (result.outcome === 'ok') save.mutate(trimmed);
+    else if (result.outcome === 'failed') setPendingWarning(result.message);
   };
 
   const dirty = address !== null && address.trim() !== (data?.baseUrl ?? '');
