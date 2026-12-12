@@ -9,7 +9,7 @@ namespace SelcukSDS.Api.Controllers;
 
 /// <summary>
 /// Rapor iş akışı (hoca geri bildirimi madde 10, 11): genel değerlendirme, örnek kağıt sayıları, yapay zekâ taslağı,
-/// "Bölüm Başkanlığına Gönder" ve revizyon isteme. Yazma işlemleri dersin öğretim elemanlarına (sorumlu + yardımcı),
+/// "Bölüm Başkanlığına Gönder" ve revizyon isteme. Taslak düzenleme dersin öğretim elemanlarına (sorumlu + yardımcı), göndermek sorumluya,
 /// revizyon isteme bölüm başkanlığına/dekanlığa aittir; yetki ScopeAuthorizationFilter ile API düzeyinde uygulanır.
 /// </summary>
 [ApiController]
@@ -54,6 +54,7 @@ public sealed class CourseReportsController(ICourseReportService reports) : ApiC
     }
 
     [HttpPost("api/exams/{examId:int}/report/submit")]
+    [ScopePermission(Permission.SubmitReport)]
     public async Task<ActionResult<CourseReportDto>> SubmitExam(int examId, [FromBody] SubmitCourseReportRequest? request, CancellationToken ct) =>
         FromResult(await reports.SubmitAsync(Scope!.OfferingId, examId, request ?? new SubmitCourseReportRequest(), ct));
 
@@ -73,6 +74,7 @@ public sealed class CourseReportsController(ICourseReportService reports) : ApiC
         FromResult(await reports.UpdateAsync(offeringId, null, request, ct));
 
     [HttpPost("api/offerings/{offeringId:int}/term-report/submit")]
+    [ScopePermission(Permission.SubmitReport)]
     public async Task<ActionResult<CourseReportDto>> SubmitTerm(int offeringId, [FromBody] SubmitCourseReportRequest? request, CancellationToken ct) =>
         FromResult(await reports.SubmitAsync(offeringId, null, request ?? new SubmitCourseReportRequest(), ct));
 

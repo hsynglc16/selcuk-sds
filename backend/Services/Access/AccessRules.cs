@@ -37,6 +37,7 @@ public static class AccessRules
             Permission.ManageCatalogCourses or
             Permission.ViewAuditLog => faculty || headOfTarget,
             Permission.ReviewReports => (faculty || headOfTarget) && target.TermStatus is not TermStatus.Archived,
+            Permission.SubmitReport => staff == StaffRole.Responsible && target.TermStatus is not TermStatus.Archived,
 
             Permission.CreateOffering or
             Permission.AssignResponsible => (faculty || headOfTarget) && termWritable,

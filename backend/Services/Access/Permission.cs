@@ -22,5 +22,8 @@ public enum Permission
     EditAssessmentPlan,
 
     /// <summary>Gönderilen raporu inceleyip revizyon isteme (bölüm başkanlığı / dekanlık).</summary>
-    ReviewReports
+    ReviewReports,
+
+    /// <summary>Raporu "Bölüm Başkanlığına Gönder" (yalnızca dersin sorumlu öğretim elemanı).</summary>
+    SubmitReport
 }

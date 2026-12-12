@@ -221,29 +221,37 @@ export const ReportWorkflowPanel: React.FC<Props> = ({ offeringId, examId, onCha
           >
             <Save className="w-3.5 h-3.5" aria-hidden="true" /> {save.isPending ? 'Kaydediliyor…' : 'Kaydet'}
           </button>
-          <input
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            maxLength={1000}
-            placeholder="Bölüm başkanına not (isteğe bağlı)"
-            aria-label="Bölüm başkanına not"
-            className="flex-1 min-w-[12rem] px-3 py-2 rounded-xl border border-gray-200 text-xs"
-          />
-          <button
-            type="button"
-            disabled={dirty || submit.isPending || (isExam && !report.examCompleted)}
-            title={
-              dirty
-                ? 'Önce değişiklikleri kaydedin.'
-                : isExam && !report.examCompleted
-                  ? 'Sınav sihirbazı tamamlanmadan rapor gönderilemez.'
-                  : undefined
-            }
-            onClick={() => submit.mutate()}
-            className="px-4 py-2 rounded-xl bg-[#F5C518] text-gray-900 text-xs font-bold disabled:opacity-50 flex items-center gap-1.5"
-          >
-            <Send className="w-3.5 h-3.5" aria-hidden="true" /> {submit.isPending ? 'Gönderiliyor…' : 'Bölüm Başkanlığına Gönder'}
-          </button>
+          {report.canSubmit ? (
+            <>
+            <input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              maxLength={1000}
+              placeholder="Bölüm başkanına not (isteğe bağlı)"
+              aria-label="Bölüm başkanına not"
+              className="flex-1 min-w-[12rem] px-3 py-2 rounded-xl border border-gray-200 text-xs"
+            />
+            <button
+              type="button"
+              disabled={dirty || submit.isPending || (isExam && !report.examCompleted)}
+              title={
+                dirty
+                  ? 'Önce değişiklikleri kaydedin.'
+                  : isExam && !report.examCompleted
+                    ? 'Sınav sihirbazı tamamlanmadan rapor gönderilemez.'
+                    : undefined
+              }
+              onClick={() => submit.mutate()}
+              className="px-4 py-2 rounded-xl bg-[#F5C518] text-gray-900 text-xs font-bold disabled:opacity-50 flex items-center gap-1.5"
+            >
+              <Send className="w-3.5 h-3.5" aria-hidden="true" /> {submit.isPending ? 'Gönderiliyor…' : 'Bölüm Başkanlığına Gönder'}
+            </button>
+            </>
+          ) : (
+            <span className="text-[11px] text-gray-500">
+              Raporu Bölüm Başkanlığına dersin sorumlu öğretim elemanı gönderir.
+            </span>
+          )}
         </div>
       )}
 

@@ -56,6 +56,11 @@ public class AccessRulesTests
     }
 
     [Theory]
+    [InlineData("resp", Permission.SubmitReport, TermStatus.Active, true)]
+    [InlineData("resp", Permission.SubmitReport, TermStatus.Archived, false)]
+    [InlineData("asst", Permission.SubmitReport, TermStatus.Active, false)]
+    [InlineData("headBm", Permission.SubmitReport, TermStatus.Active, false)]
+    [InlineData("dean", Permission.SubmitReport, TermStatus.Active, false)]
     [InlineData("dean", Permission.ViewOffering, TermStatus.Active, true)]
     [InlineData("headBm", Permission.ViewOffering, TermStatus.Archived, true)]
     [InlineData("asst", Permission.ViewOffering, TermStatus.Archived, true)]

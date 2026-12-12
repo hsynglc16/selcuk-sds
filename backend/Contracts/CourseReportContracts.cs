@@ -25,7 +25,8 @@ public sealed record CourseReportDto(
     string? ReviewNote,
     bool ExamCompleted,
     bool CanEdit,
-    bool CanReview);
+    bool CanReview,
+    bool CanSubmit = false);
 
 public sealed class UpdateCourseReportRequest
 {

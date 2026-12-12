@@ -138,6 +138,8 @@ public class ScopeAuthorizationFilterTests
 
     private static AccessProfile Assistant() => new(3, false, new HashSet<int>(), new Dictionary<int, StaffRole> { [Off] = StaffRole.Assistant });
 
+    private static AccessProfile ResponsibleInstructor() => new(4, false, new HashSet<int>(), new Dictionary<int, StaffRole> { [Off] = StaffRole.Responsible });
+
     [Theory]
     [InlineData("ExamController", "GetAnalysis")]
     [InlineData("ReportsController", "Exam")]
@@ -157,7 +159,7 @@ public class ScopeAuthorizationFilterTests
     }
 
     [Fact]
-    public async Task Only_reviewers_can_request_revision_and_only_staff_can_submit()
+    public async Task Only_reviewers_can_request_revision_and_only_responsible_can_submit()
     {
         var context = new OfferingContext(Off, Dept, TermStatus.Active);
         var revision = Find("CourseReportsController", "RevisionExam");
@@ -165,7 +167,8 @@ public class ScopeAuthorizationFilterTests
 
         Assert.Null(await FilterHarness.RunAsync(new StubAccess(HeadOnly(), context), revision, Off));
         Assert.Equal(403, FilterHarness.StatusOf(await FilterHarness.RunAsync(new StubAccess(Assistant(), context), revision, Off)));
-        Assert.Null(await FilterHarness.RunAsync(new StubAccess(Assistant(), context), submit, Off));
+        Assert.Null(await FilterHarness.RunAsync(new StubAccess(ResponsibleInstructor(), context), submit, Off));
+        Assert.Equal(403, FilterHarness.StatusOf(await FilterHarness.RunAsync(new StubAccess(Assistant(), context), submit, Off)));
         Assert.Equal(403, FilterHarness.StatusOf(await FilterHarness.RunAsync(new StubAccess(HeadOnly(), context), submit, Off)));
     }
 }

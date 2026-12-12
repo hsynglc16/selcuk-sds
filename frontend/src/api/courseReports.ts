@@ -31,6 +31,7 @@ export interface CourseReportDto {
   examCompleted: boolean;
   canEdit: boolean;
   canReview: boolean;
+  canSubmit: boolean;
 }
 
 export interface SubmittedReportListItemDto {

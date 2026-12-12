@@ -329,7 +329,8 @@ public sealed class CourseReportService(
             r.ReviewedAt, Name(r.ReviewedById), r.ReviewNote,
             exam?.IsCompleted ?? true,
             isStaff && r.Status != ReportStatus.Submitted,
-            canReview && r.Status == ReportStatus.Submitted);
+            canReview && r.Status == ReportStatus.Submitted,
+            r.Status != ReportStatus.Submitted && AccessRules.IsAllowed(profile, Permission.SubmitReport, target));
     }
 
     private static string BuildPrompt(AiExamAggregates a)
