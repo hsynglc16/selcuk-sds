@@ -22,6 +22,7 @@ ders/bölüm/fakülte raporlarının hazırlandığı web uygulaması.
 | Bölüm Başkanlığı | Kendi bölümü: Bologna'dan ders aktarma, ders–öğretim elemanı ataması, **yalnızca "Bölüm Başkanlığına Gönder" ile gönderilmiş** raporlar, revizyon isteme, bölüm işlem kayıtları |
 | Öğretim Elemanı (sorumlu) | Kendi dersleri: sınav oluşturma, dosya yükleme, cevap anahtarı, değerlendirme planı, rapor hazırlama/gönderme, yardımcısının kayıtları |
 | Öğretim Elemanı Yardımcısı | Atandığı derste veri girişi; yaptığı her işlem kendi kullanıcı kimliğiyle kaydedilir |
+| Sistem Admini (Bilgi İşlem) | Yönetici hesapları (Dekanlık/Sistem Admini açma, Dekanlık rolü, pasifleştirme), yalnızca yönetici şifrelerini sıfırlama, yapay zekâ anahtarı/modeli, sistem bilgisi, hata kayıtları. **Akademik verilere erişemez** |
 
 Yetkiler yalnızca arayüzde değil API'de de denetlenir (`ScopeAuthorizationFilter`, `AccessRules`).
 
@@ -64,21 +65,24 @@ Tüm gizli değerler **ortam değişkeni** ya da `dotnet user-secrets` ile veril
 | `DATABASE_URL` | `postgresql://kullanici:sifre@host:5432/db` (Render/Neon biçimi). Verilirse `ConnectionStrings__DefaultConnection` yerine kullanılır |
 | `ConnectionStrings__DefaultConnection` | Npgsql bağlantı cümlesi |
 | `Jwt__Key` | JWT imzalama anahtarı, en az 32 karakter (zorunlu) |
-| `Seed__InitialPassword` | İlk Dekanlık ve Bölüm Başkanı hesaplarının geçici şifresi. Boşsa rastgele üretilir ve log'a bir kez yazılır |
+| `Seed__InitialPassword` | İlk Dekanlık, Bölüm Başkanı ve Sistem Admini hesaplarının geçici şifresi. Boşsa rastgele üretilir ve log'a bir kez yazılır |
+| `Seed__InitialSystemAdminEmail` | İlk Sistem Admini hesabı (varsayılan `sistem.admin@selcuk.edu.tr`; boş bırakılırsa açılmaz) |
+| `Secrets__SettingsKey` | Ekrandan girilen API anahtarını veritabanında şifrelemek (AES-GCM) için anahtar. Verilmezse `Jwt__Key`'den türetilir; değişirse kayıtlı anahtar yeniden girilmelidir |
 | `Seed__InitialDepartmentHeadEmail` / `Seed__InitialDepartmentCode` | İlk Bölüm Başkanı hesabı (varsayılan `bm.baskan@selcuk.edu.tr`, `BM`) |
-| `Gemini__ApiKey` | Google Gemini API anahtarı (isteğe bağlı) |
+| `Gemini__ApiKey` | Google Gemini API anahtarı (isteğe bağlı). Tanımlıysa Sistem Admini ekranındaki anahtardan önceliklidir |
 | `Gemini__Model` | Varsayılan model adı `GeminiClient.cs` içinde |
 | `Seed__Demo` / `Seed__DemoPassword` | Yalnızca yerel sunum için örnek dönem/ders/kullanıcı oluşturur. Canlı sistemde `false` |
 | `Swagger__Enabled` | API belgesi (`/swagger`) |
 
 ### Başlangıç hesapları ve şifre politikası
 
-Canlı (demo olmayan) kurulumda yalnızca iki hesap açılır:
+Canlı (demo olmayan) kurulumda yalnızca üç hesap açılır:
 
 - `dekanlik@selcuk.edu.tr` — Dekanlık
 - `bm.baskan@selcuk.edu.tr` — Bilgisayar Mühendisliği Bölüm Başkanı
+- `sistem.admin@selcuk.edu.tr` — Sistem Admini (Bilgi İşlem)
 
-İkisi de geçici şifreyle oluşturulur ve **ilk girişte şifre değiştirmeden sisteme girilemez**. Yöneticinin oluşturduğu
+Üçü de geçici şifreyle oluşturulur ve **ilk girişte şifre değiştirmeden sisteme girilemez**. Yöneticinin oluşturduğu
 veya şifresini sıfırladığı her kullanıcı da geçici şifre alır ve ilk girişte şifresini değiştirmek zorundadır.
 
 ## Entegrasyonlar
@@ -88,7 +92,8 @@ Bölüm Başkanı, "Dönem Kurulumu" ekranından bölümün Bologna programını
 dersleri, AKTS/kredi ve öğrenme çıktılarını sisteme aktarır. Değişiklikler aktarılmadan önce farklar listesiyle gösterilir.
 
 ### Yapay zekâ (Gemini)
-Anahtar yalnızca `Gemini__ApiKey` ortam değişkeninden okunur. Kullanıldığı yerler:
+Anahtar iki yoldan verilir: `Gemini__ApiKey` ortam değişkeni (öncelikli) ya da Sistem Admini ekranı (veritabanında
+AES-GCM ile şifreli saklanır, ekranda yalnızca son 4 karakteri görünür). Anahtar hiçbir zaman depoya yazılmaz. Kullanıldığı yerler:
 - Soru kitapçığından soru/cevap anahtarı ve kitapçıklar arası (A/B/C) eşleştirme önerisi,
 - Sınavın genel değerlendirmesi taslağı (öğretim elemanı düzenleyip onaylar),
 - Soru–öğrenme çıktısı eşleştirme önerisi.
@@ -98,7 +103,9 @@ eksiksiz yapılabilir. Yapay zekâ önerileri öğretim elemanı onaylamadan hi�
 
 ## Değerlendirme akışı (özet)
 
-1. Sınav oluşturulur, sınıf listesi (.xlsx) ve optik okuyucu çıktısı (.txt) ya da klasik puan listesi yüklenir.
+1. Sınav oluşturulur; türü Çoktan Seçmeli, Açık Uçlu (Klasik) veya Karma (test + klasik) seçilir. Sınıf listesi (.xlsx)
+   ve optik okuyucu çıktısı (.txt) ya da klasik puan listesi yüklenir. Karma sınavda klasik soruların puanları sınıf
+   listesindeki "Soru N" sütunlarından okunur.
 2. Cevap anahtarı yapay zekâ ile kitapçıktan, elle ya da optik dosyadaki anahtar satırından alınır; ekranda gösterilir ve
    **öğretim elemanı onaylamadan puan hesaplanmaz**. Birden çok kitapçıkta soru/şık eşleştirmesi de onaylanmalıdır;
    analizde aynı soru tek satırda birleştirilir.
@@ -107,7 +114,10 @@ eksiksiz yapılabilir. Yapay zekâ önerileri öğretim elemanı onaylamadan hi�
 4. Rapor sayfasında yüksek/orta/düşük başarılı örnek kağıt sayıları seçilir, sınavın genel değerlendirmesi yazılır
    (veya yapay zekâ taslağı düzenlenir) ve rapor **"Bölüm Başkanlığına Gönder"** ile gönderilir.
    Durumlar: Taslak → Gönderildi → Revizyon İstendi.
-5. Tüm önemli işlemler (kim, ne, hangi ders/kayıt, ne zaman, eski/yeni değer) "İşlem Kayıtları" ekranında filtrelenip
+5. Analizde her soru için güçlük (p) ve ayırt edicilik (D, üst/alt %27) indeksleri hesaplanır. Sınav başarı eşiği ve
+   öğrenme çıktısı başarı eşiği Dekanlığın sürümlü not politikasından gelir (varsayılan %50); politika değişikliği
+   yalnızca seçilen yürürlük dönemi ve sonrasındaki açık dönemlere uygulanır, kapanmış dönem sonuçları değişmez.
+6. Tüm önemli işlemler (kim, ne, hangi ders/kayıt, ne zaman, eski/yeni değer) "İşlem Kayıtları" ekranında filtrelenip
    Excel olarak indirilebilir.
 
 ## Canlı yayın (Render)
@@ -115,14 +125,14 @@ eksiksiz yapılabilir. Yapay zekâ önerileri öğretim elemanı onaylamadan hi�
 1. Render hesabında **New → Blueprint** ile bu depo seçilir; `render.yaml` bir web servisi ve bir PostgreSQL oluşturur.
 2. Render panelinde `Seed__InitialPassword` (ilk hesapların geçici şifresi) ve isteğe bağlı `Gemini__ApiKey` girilir.
    `Jwt__Key` Render tarafından rastgele üretilir.
-3. İlk dağıtımda migration'lar çalışır ve iki başlangıç hesabı açılır. Adres: `https://<servis-adı>.onrender.com`.
+3. İlk dağıtımda migration'lar çalışır ve üç başlangıç hesabı açılır. Adres: `https://<servis-adı>.onrender.com`.
 
 Kök dizindeki `Dockerfile` arayüzü derleyip API ile aynı servisten sunar; başka bir Docker barındırıcısında (Koyeb vb.)
 aynı ortam değişkenleriyle çalışır.
 
 ## Belgeler
 
-- Kullanım kılavuzları (ekran görüntülü): [`docs/kullanim-kilavuzlari/`](docs/kullanim-kilavuzlari/) — Dekanlık, Bölüm Başkanı, Öğretim Elemanı, Yardımcı
+- Kullanım kılavuzları (ekran görüntülü): [`docs/kullanim-kilavuzlari/`](docs/kullanim-kilavuzlari/) — Dekanlık, Bölüm Başkanı, Öğretim Elemanı, Yardımcı, Sistem Admini
 - Son kontrollerde yapılan düzeltmeler: [`docs/Duzeltme_Aciklamalari.pdf`](docs/Duzeltme_Aciklamalari.pdf)
 - Yedekleme ve geri yükleme: [`docs/yedekleme-ve-geri-yukleme.md`](docs/yedekleme-ve-geri-yukleme.md)
 
