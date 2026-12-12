@@ -116,7 +116,7 @@ public sealed class ScoringService(
                 logger.LogWarning(ex, "Sınıf listesi Excel dosyası okunamadı (ExamId: {ExamId}).", examId);
                 return ServiceResult<UploadFilesResponse>.Fail(
                     ServiceErrorType.Validation,
-                    $"Sınıf listesi Excel dosyası okunamadı: {ex.Message}");
+                    "Sınıf listesi okunamadı: dosya geçerli bir Excel (.xlsx) dosyası değil. Sınıf listesi kutusuna .xlsx, optik dosya kutusuna optik okuyucunun .txt çıktısını seçtiğinizden emin olun.");
             }
 
             if (parsedStudents.Count == 0)
@@ -221,7 +221,7 @@ public sealed class ScoringService(
                 logger.LogWarning(ex, "Optik dosya okunamadı (ExamId: {ExamId}).", examId);
                 return ServiceResult<UploadFilesResponse>.Fail(
                     ServiceErrorType.Validation,
-                    $"Optik metin dosyası okunamadı: {ex.Message}");
+                    "Optik dosya okunamadı: optik okuyucunun .txt çıktısını seçtiğinizden emin olun (sınıf listesi .xlsx dosyası optik kutusuna yüklenmemeli).");
             }
 
             if (parsedLines.Count == 0)
@@ -702,7 +702,7 @@ public sealed class ScoringService(
             logger.LogWarning(ex, "Proje notları Excel dosyası okunamadı (ExamId: {ExamId}).", examId);
             return ServiceResult<ScoresOverviewResponse>.Fail(
                 ServiceErrorType.Validation,
-                $"Proje notları Excel dosyası okunamadı: {ex.Message}");
+                "Proje notları okunamadı: dosya geçerli bir Excel (.xlsx) dosyası değil.");
         }
 
         if (parsedScores.Count == 0)

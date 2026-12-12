@@ -57,8 +57,9 @@ public class GradingRuleVersioningTests
         Assert.Equal(50, plans[f.ClosedOfferingId].PassThreshold);
         Assert.Equal(50, plans[f.ArchivedOfferingId].PassThreshold);
 
-        var history = await f.Db.GradingRuleHistory.SingleAsync();
-        Assert.Equal(2, history.Version);
+        // İlk sürüm (v1) de geçmişe yazılır, ardından yeni sürüm (v2).
+        Assert.Equal([1, 2], await f.Db.GradingRuleHistory.OrderBy(h => h.Version).Select(h => h.Version).ToListAsync());
+        var history = await f.Db.GradingRuleHistory.SingleAsync(h => h.Version == 2);
         Assert.Equal(1, history.AppliedOfferingCount);
         Assert.True(await f.Db.AuditLogs.AnyAsync(a => a.Action == AuditActions.GradingRuleChanged));
     }

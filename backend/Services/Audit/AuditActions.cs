@@ -43,4 +43,7 @@ public static class AuditActions
     public const string ExamReportSubmitted = "ExamReportSubmitted";
     public const string ExamReportRevisionRequested = "ExamReportRevisionRequested";
     public const string ExamEvaluationSaved = "ExamEvaluationSaved";
+    public const string TermReportSubmitted = "TermReportSubmitted";
+    public const string TermReportRevisionRequested = "TermReportRevisionRequested";
+    public const string TermEvaluationSaved = "TermEvaluationSaved";
 }

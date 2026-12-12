@@ -170,6 +170,13 @@ builder.Services.AddSwaggerGen(options =>
 // ---------- Pipeline ----------
 var app = builder.Build();
 
+if (useInMemoryDb)
+{
+    app.Logger.LogWarning(
+        "UYARI: PostgreSQL'e bağlanılamadı veya Database:UseInMemory açık; uygulama BELLEK-İÇİ veritabanıyla çalışıyor. " +
+        "Veriler uygulama kapanınca KAYBOLUR. Kalıcı kullanım için PostgreSQL'i başlatıp bağlantı cümlesini kontrol edin.");
+}
+
 if (configuration.GetValue("Database:AutoMigrate", true))
 {
     var seedOptions = configuration.GetSection(SeedOptions.SectionName).Get<SeedOptions>() ?? new SeedOptions();

@@ -135,7 +135,7 @@ public sealed class CourseReportService(
         report.EvaluationUpdatedAt = DateTime.UtcNow;
         report.EvaluationUpdatedById = currentUser.UserId;
 
-        audit.Record(AuditActions.ExamEvaluationSaved, "CourseReport", report.Id,
+        audit.Record(examId is null ? AuditActions.TermEvaluationSaved : AuditActions.ExamEvaluationSaved, "CourseReport", report.Id,
             new { evaluationLength = old.GeneralEvaluation?.Length ?? 0, old.HighSampleCount, old.MiddleSampleCount, old.LowSampleCount },
             new { evaluationLength = report.GeneralEvaluation?.Length ?? 0, report.HighSampleCount, report.MiddleSampleCount, report.LowSampleCount, examId },
             departmentId: loaded.Value.Offering.Course.DepartmentId);
@@ -225,7 +225,7 @@ public sealed class CourseReportService(
         report.SubmittedById = currentUser.UserId;
         report.SubmissionNote = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
 
-        audit.Record(AuditActions.ExamReportSubmitted, "CourseReport", report.Id,
+        audit.Record(examId is null ? AuditActions.TermReportSubmitted : AuditActions.ExamReportSubmitted, "CourseReport", report.Id,
             new { status = oldStatus.ToString() }, new { status = report.Status.ToString(), examId, report.SubmissionNote },
             departmentId: offering.Course.DepartmentId);
         await db.SaveChangesAsync(ct);
@@ -256,7 +256,7 @@ public sealed class CourseReportService(
         report.ReviewedAt = DateTime.UtcNow;
         report.ReviewedById = currentUser.UserId;
         report.ReviewNote = request.Note.Trim();
-        audit.Record(AuditActions.ExamReportRevisionRequested, "CourseReport", report.Id,
+        audit.Record(examId is null ? AuditActions.TermReportRevisionRequested : AuditActions.ExamReportRevisionRequested, "CourseReport", report.Id,
             new { status = ReportStatus.Submitted.ToString() }, new { status = report.Status.ToString(), examId },
             report.ReviewNote, loaded.Value.Offering.Course.DepartmentId);
         await db.SaveChangesAsync(ct);

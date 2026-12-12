@@ -245,6 +245,10 @@ public sealed class AssessmentPlanService(AppDbContext db, ICurrentUser currentU
         var byNo = existing.ToDictionary(s => s.StudentNumber, StringComparer.OrdinalIgnoreCase);
         var changes = new List<object>();
         var now = DateTime.UtcNow;
+        // Ad gönderilmezse sınıf listesindeki ad kullanılır (kayıtlı ad hiçbir zaman boşaltılmaz).
+        var rosterNames = (await RosterAsync(offeringId, ct))
+            .GroupBy(r => r.No, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Name, StringComparer.OrdinalIgnoreCase);
 
         foreach (var row in request.Rows)
         {
@@ -263,6 +267,10 @@ public sealed class AssessmentPlanService(AppDbContext db, ICurrentUser currentU
                 {
                     entity.FullName = row.FullName.Trim();
                 }
+                else if (string.IsNullOrWhiteSpace(entity.FullName) && rosterNames.TryGetValue(no, out var rosterName))
+                {
+                    entity.FullName = rosterName;
+                }
             }
             else
             {
@@ -270,7 +278,7 @@ public sealed class AssessmentPlanService(AppDbContext db, ICurrentUser currentU
                 {
                     ComponentId = componentId,
                     StudentNumber = no,
-                    FullName = row.FullName?.Trim() ?? string.Empty,
+                    FullName = !string.IsNullOrWhiteSpace(row.FullName) ? row.FullName.Trim() : rosterNames.GetValueOrDefault(no) ?? string.Empty,
                     Score = score
                 };
                 db.ComponentScores.Add(entity);

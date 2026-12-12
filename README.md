@@ -54,6 +54,10 @@ npm ci
 npm run dev                     # http://localhost:5173 (/api istekleri 5000'e yönlenir)
 ```
 
+> **Not:** Geliştirme ortamında (`ASPNETCORE_ENVIRONMENT=Development`) PostgreSQL'e bağlanılamazsa uygulama bellek-içi
+> veritabanıyla açılır ve başlangıçta bir uyarı yazar. Bu durumda **veriler kalıcı olmaz**, uygulama kapanınca silinir.
+> Gerçek kullanımda PostgreSQL'in çalıştığından ve bağlantı cümlesinin doğru olduğundan emin olun.
+
 Windows'ta `start.ps1` iki servisi birlikte başlatır.
 
 ## Yapılandırma

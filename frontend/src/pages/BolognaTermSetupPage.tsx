@@ -120,7 +120,7 @@ export const BolognaTermSetupPage: React.FC = () => {
     >
       <SectionHeader
         title="Dönemi Bologna'dan Başlat"
-        description="Dönemin tüm derslerini Bologna'dan getirin, bu dönem açılmayacak olanların işaretini kaldırın ve kaydedin. Dersler katalog ve öğrenme çıktılarıyla birlikte açılır; Bologna\'daki koordinatör sorumlu, dersin diğer öğretim elemanları yardımcı olarak atanır."
+        description="Dönemin tüm derslerini Bologna'dan getirin, bu dönem açılmayacak olanların işaretini kaldırın ve kaydedin. Dersler katalog ve öğrenme çıktılarıyla birlikte açılır; Bologna'daki koordinatör sorumlu, dersin diğer öğretim elemanları yardımcı olarak atanır."
       />
       <Alert kind="error" message={error} onClose={() => setError(null)} />
 

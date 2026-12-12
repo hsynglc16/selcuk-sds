@@ -25,9 +25,15 @@ public sealed class GradingRulesController(
     public async Task<ActionResult<GradingRuleDto>> Get(CancellationToken ct)
     {
         var rule = await db.GradingRules.AsNoTracking().OrderBy(r => r.Id).FirstOrDefaultAsync(ct);
-        return rule is null
-            ? Failure(ServiceErrorType.NotFound, "Notlandırma yönetmeliği tanımlı değil.")
-            : Ok(ToDto(rule));
+        if (rule is null)
+        {
+            return Failure(ServiceErrorType.NotFound, "Notlandırma yönetmeliği tanımlı değil.");
+        }
+
+        var term = rule.EffectiveFromTermId is int tid
+            ? await db.AcademicTerms.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tid, ct)
+            : null;
+        return Ok(ToDto(rule, term is null ? null : $"{term.AcademicYear} {SeasonLabel(term.Season)}"));
     }
 
     /// <summary>Vize + Final = %100 olmalıdır; bütünleme ağırlığı otomatik olarak final ağırlığına eşitlenir.</summary>
@@ -81,6 +87,23 @@ public sealed class GradingRulesController(
         }
 
         var old = isNew ? null : ToDto(rule);
+        // Geçmiş tutulmaya başlamadan önceki (ilk) sürüm de geçmişte görünsün.
+        if (!isNew && !await db.GradingRuleHistory.AnyAsync(ct))
+        {
+            db.GradingRuleHistory.Add(new GradingRuleHistory
+            {
+                Version = rule.Version,
+                SnapshotJson = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    rule.MidtermWeight, rule.FinalWeight, rule.PassThreshold, rule.OutcomeSuccessThreshold,
+                    LetterGradeRanges = GradingDefaults.Deserialize(rule.LetterGradeRangesJson)
+                }),
+                EffectiveFromTermId = rule.EffectiveFromTermId,
+                AppliedOfferingCount = 0,
+                ChangedAt = rule.UpdatedAt,
+                ChangedById = rule.UpdatedById
+            });
+        }
         rule.MidtermWeight = request.MidtermWeight;
         rule.FinalWeight = request.FinalWeight;
         rule.MakeupWeight = request.FinalWeight;
@@ -144,7 +167,7 @@ public sealed class GradingRulesController(
         logger.LogInformation("Notlandırma yönetmeliği güncellendi (sürüm {Version}): Vize %{Midterm}, Final/Bütünleme %{Final}.",
             rule.Version, rule.MidtermWeight, rule.FinalWeight);
 
-        return Ok(ToDto(rule));
+        return Ok(ToDto(rule, termLabel));
     }
 
     /// <summary>Not politikasının sürüm geçmişi (en yeni önce).</summary>
@@ -182,7 +205,7 @@ public sealed class GradingRulesController(
         _ => "Yaz"
     };
 
-    private static GradingRuleDto ToDto(GradingRule rule) => new(
+    private static GradingRuleDto ToDto(GradingRule rule, string? effectiveTermLabel = null) => new(
         rule.Id,
         rule.SchemeName,
         rule.MidtermWeight,
@@ -195,6 +218,6 @@ public sealed class GradingRulesController(
         rule.OutcomeSuccessThreshold,
         rule.Version,
         rule.EffectiveFromTermId,
-        null,
+        effectiveTermLabel,
         rule.UpdatedAt);
 }
