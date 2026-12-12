@@ -633,6 +633,7 @@ export const examsApi = {
           correctOptions: string;
           pointValue?: number | null;
           isCancelled?: boolean;
+          isOpenEnded?: boolean;
         }[];
       }[];
       approve?: boolean;

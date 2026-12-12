@@ -98,7 +98,7 @@ export const ExamWizardPage: React.FC = () => {
   const [allowMultipleCorrectOptions, setAllowMultipleCorrectOptions] = useState<boolean>(false);
   const [selectedOpticalRowId, setSelectedOpticalRowId] = useState<string>('');
   const [answersByBooklet, setAnswersByBooklet] = useState<
-    Record<string, Record<number, { options: string[]; pointValue: number; cancelled?: boolean }>>
+    Record<string, Record<number, { options: string[]; pointValue: number; cancelled?: boolean; openEnded?: boolean }>>
   >({ A: {} });
 
   // Step 3 states (Eşleşmeyenleri Seçip Eşleştirme)
@@ -171,13 +171,13 @@ export const ExamWizardPage: React.FC = () => {
   const [evaluationTypeOverride, setEvaluationTypeOverride] = useState<EvaluationType | null>(
     () => {
       const stored = localStorage.getItem(`selcuk_sds_eval_type_${numericExamId}`);
-      return stored === 'OpenEnded' || stored === 'MultipleChoice' ? stored : null;
+      return stored === 'OpenEnded' || stored === 'MultipleChoice' || stored === 'Mixed' ? stored : null;
     }
   );
 
   useEffect(() => {
     const stored = localStorage.getItem(`selcuk_sds_eval_type_${numericExamId}`);
-    if (stored === 'OpenEnded' || stored === 'MultipleChoice') {
+    if (stored === 'OpenEnded' || stored === 'MultipleChoice' || stored === 'Mixed') {
       setEvaluationTypeOverride(stored);
     } else if (exam?.evaluationType) {
       setEvaluationTypeOverride(exam.evaluationType);
@@ -187,6 +187,7 @@ export const ExamWizardPage: React.FC = () => {
   const effectiveEvaluationType: EvaluationType =
     evaluationTypeOverride ?? exam?.evaluationType ?? 'MultipleChoice';
   const isOpenEnded = effectiveEvaluationType === 'OpenEnded';
+  const isMixed = effectiveEvaluationType === 'Mixed';
   const visibleSteps = isOpenEnded ? OPEN_ENDED_WIZARD_STEPS : WIZARD_STEPS;
 
   const handleSwitchEvaluationType = async (nextType: EvaluationType) => {
@@ -199,7 +200,9 @@ export const ExamWizardPage: React.FC = () => {
     setSuccessMsg(
       nextType === 'OpenEnded'
         ? 'Sınav türü "Açık Uçlu (Klasik)" olarak değiştirildi.'
-        : 'Sınav türü "Çoktan Seçmeli (Test)" olarak değiştirildi.'
+        : nextType === 'Mixed'
+          ? 'Sınav türü "Karma (Test + Klasik)" olarak değiştirildi. Cevap anahtarında klasik soruları işaretleyin; puanları öğrenci listesindeki "Soru N" sütunlarına yazın.'
+          : 'Sınav türü "Çoktan Seçmeli (Test)" olarak değiştirildi.'
     );
     try {
       const updated = await examsApi.updateEvaluationType(numericExamId, nextType);
@@ -288,7 +291,7 @@ export const ExamWizardPage: React.FC = () => {
     const defaultPoint = Number(
       ((answerKeyData.maxScore || 100) / Math.max(1, answerKeyData.questionCount || 25)).toFixed(2)
     );
-    const map: Record<string, Record<number, { options: string[]; pointValue: number; cancelled?: boolean }>> = {};
+    const map: Record<string, Record<number, { options: string[]; pointValue: number; cancelled?: boolean; openEnded?: boolean }>> = {};
     const booklets = Array.from({ length: answerKeyData.bookletCount || 1 }, (_, i) =>
       String.fromCharCode(65 + i)
     );
@@ -307,6 +310,7 @@ export const ExamWizardPage: React.FC = () => {
           : ['A'],
         pointValue: qItem.pointValue,
         cancelled: Boolean(qItem.isCancelled),
+        openEnded: Boolean(qItem.isOpenEnded),
       };
     }
     setAnswersByBooklet(map);
@@ -397,6 +401,7 @@ export const ExamWizardPage: React.FC = () => {
               correctOptions: opts,
               pointValue: distributePointsDynamically ? dynamicPt : entry?.pointValue ?? dynamicPt,
               isCancelled: Boolean(entry?.cancelled),
+              isOpenEnded: isMixed && Boolean(answersByBooklet.A?.[qNo]?.openEnded),
             };
           }),
         })),
@@ -587,6 +592,24 @@ export const ExamWizardPage: React.FC = () => {
       };
       bookletMap[qNo] = { ...current, cancelled: !current.cancelled };
       return { ...prev, [activeBooklet]: bookletMap };
+    });
+  };
+
+  /** Karma sınav: soruyu klasik/test olarak işaretler (tüm kitapçıklarda aynı soru numarası). */
+  const toggleQuestionOpenEnded = (qNo: number) => {
+    setAnswersByBooklet((prev) => {
+      const next = { ...prev };
+      const target = !prev.A?.[qNo]?.openEnded;
+      for (const b of Object.keys(next).length ? Object.keys(next) : ['A']) {
+        const bookletMap = { ...(next[b] || {}) };
+        const current = bookletMap[qNo] || {
+          options: ['A'],
+          pointValue: Number((maxScore / Math.max(1, questionCount)).toFixed(2)),
+        };
+        bookletMap[qNo] = { ...current, openEnded: target };
+        next[b] = bookletMap;
+      }
+      return next;
     });
   };
 
@@ -834,7 +857,7 @@ export const ExamWizardPage: React.FC = () => {
               <div>
                 <span className="text-xs font-bold text-gray-800">Sınav Değerlendirme Türü</span>
                 <p className="text-[11px] text-gray-500">
-                  İstediğiniz zaman Çoktan Seçmeli (Test) ve Açık Uçlu (Klasik) sınav arasında geçiş yapabilirsiniz.
+                  İstediğiniz zaman Çoktan Seçmeli (Test), Açık Uçlu (Klasik) ve Karma (test + klasik soru) sınav türleri arasında geçiş yapabilirsiniz.
                 </p>
               </div>
               <div className="inline-flex rounded-xl bg-gray-100 p-1 gap-1 self-start sm:self-auto">
@@ -842,7 +865,7 @@ export const ExamWizardPage: React.FC = () => {
                   type="button"
                   onClick={() => handleSwitchEvaluationType('MultipleChoice')}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    !isOpenEnded
+                    effectiveEvaluationType === 'MultipleChoice'
                       ? 'bg-[#F5C518] text-gray-900 shadow-2xs'
                       : 'text-gray-600 hover:text-gray-900'
                   }`}
@@ -859,6 +882,17 @@ export const ExamWizardPage: React.FC = () => {
                   }`}
                 >
                   Açık Uçlu (Klasik)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchEvaluationType('Mixed')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    isMixed
+                      ? 'bg-[#F5C518] text-gray-900 shadow-2xs'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  Karma (Test + Klasik)
                 </button>
               </div>
             </div>
@@ -958,7 +992,9 @@ export const ExamWizardPage: React.FC = () => {
                 <p className="text-xs text-gray-500 mt-1">
                   {isOpenEnded
                     ? 'Öğrenci numarası, ad soyad, her sorudan alınan puan (Soru 1, Soru 2, …) ve toplam puanı içeren tek bir Excel (.xlsx) listesi yükleyin. Soru sayısı ve soru bazlı puanlar listeden otomatik okunur.'
-                    : 'Optik okuyucu çıktısını (.txt) ve öğrenci sınıf listesini (.xlsx) yükleyin.'}
+                    : isMixed
+                      ? 'Karma sınav: test soruları için optik okuyucu çıktısını (.txt), klasik sorular için her klasik sorunun puanını "Soru N" sütununda içeren sınıf listesini (.xlsx) yükleyin. Hangi soruların klasik olduğunu cevap anahtarı adımında işaretlersiniz.'
+                      : 'Optik okuyucu çıktısını (.txt) ve öğrenci sınıf listesini (.xlsx) yükleyin.'}
                 </p>
               </div>
 
@@ -990,7 +1026,9 @@ export const ExamWizardPage: React.FC = () => {
                   <span className="text-sm font-semibold text-gray-900">
                     {isOpenEnded
                       ? 'Sınıf Listesi ve Klasik Sınav Puanları (.xlsx)'
-                      : 'Sınıf Listesi (.xlsx)'}
+                      : isMixed
+                        ? 'Sınıf Listesi + Klasik Soru Puanları (.xlsx)'
+                        : 'Sınıf Listesi (.xlsx)'}
                   </span>
                   <span className="text-xs text-gray-500 mt-1">
                     {classListFile
@@ -1289,6 +1327,7 @@ export const ExamWizardPage: React.FC = () => {
                     const qNo = idx + 1;
                     const selectedOpts = answersByBooklet[activeBooklet]?.[qNo]?.options ?? ['A'];
                     const isCancelled = Boolean(answersByBooklet[activeBooklet]?.[qNo]?.cancelled);
+                    const isClassicQ = isMixed && Boolean(answersByBooklet.A?.[qNo]?.openEnded);
                     const ptVal = distributePointsDynamically
                       ? Number((maxScore / Math.max(1, questionCount)).toFixed(2))
                       : answersByBooklet[activeBooklet]?.[qNo]?.pointValue ??
@@ -1316,9 +1355,28 @@ export const ExamWizardPage: React.FC = () => {
                           >
                             {isCancelled ? 'İPTAL · herkese tam puan' : 'İptal et'}
                           </button>
+                          {isMixed && (
+                            <button
+                              type="button"
+                              aria-pressed={isClassicQ}
+                              onClick={() => toggleQuestionOpenEnded(qNo)}
+                              className={`mt-1 ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                isClassicQ
+                                  ? 'bg-blue-600 text-white border-blue-600'
+                                  : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-100'
+                              }`}
+                              title='Klasik soru: puanı öğrenci listesindeki "Soru N" sütunundan alınır (tüm kitapçıklarda aynı numara).'
+                            >
+                              {isClassicQ ? 'KLASİK' : 'Klasik yap'}
+                            </button>
+                          )}
                         </div>
                         <div className="flex items-center gap-1">
-                          {OPTIONS.map((opt) => {
+                          {isClassicQ ? (
+                            <span className="text-[11px] text-blue-700 font-semibold max-w-[120px] text-right">
+                              Puan listeden: "Soru {qNo}" sütunu
+                            </span>
+                          ) : OPTIONS.map((opt) => {
                             const active = selectedOpts.includes(opt);
                             return (
                               <button

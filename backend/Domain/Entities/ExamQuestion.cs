@@ -22,6 +22,9 @@ public class ExamQuestion
     /// <summary>İptal soru: everyone receives full points; excluded from item and outcome analysis.</summary>
     public bool IsCancelled { get; set; }
 
+    /// <summary>Karma sınavda açık uçlu (klasik) soru: puan, öğrenci listesindeki "Soru N" sütunundan gelir.</summary>
+    public bool IsOpenEnded { get; set; }
+
     /// <summary>
     /// Kitapçıklar arası eşleştirme: bu sorunun A kitapçığındaki karşılığının numarası. A kitapçığında kendi numarasıdır.
     /// Null ise sıra aynı kabul edilir. Soru bazlı analiz ve öğrenme çıktısı raporları bu numaraya göre birleştirilir.

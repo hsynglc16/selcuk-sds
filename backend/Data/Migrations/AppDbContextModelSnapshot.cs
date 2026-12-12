@@ -834,6 +834,9 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Property<bool>("IsCancelled")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsOpenEnded")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("OptionMap")
                         .HasColumnType("text");
 

@@ -153,7 +153,7 @@ public sealed class ExamController(
         var exam = await db.Exams.AsNoTracking()
             .Select(e => new { e.Id, e.EvaluationType, e.BookletCount, e.AnswerKeyApprovedAt, e.BookletMappingConfirmedAt })
             .FirstOrDefaultAsync(e => e.Id == examId, ct);
-        if (exam is null || exam.EvaluationType != EvaluationType.MultipleChoice)
+        if (exam is null || exam.EvaluationType == EvaluationType.OpenEnded)
         {
             return null;
         }

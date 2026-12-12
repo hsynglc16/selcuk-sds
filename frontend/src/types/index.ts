@@ -10,7 +10,7 @@ export type PasswordResetStatus = 'Pending' | 'Approved' | 'Rejected';
 
 export type ExamType = 'Midterm' | 'Final' | 'Makeup';
 
-export type EvaluationType = 'MultipleChoice' | 'OpenEnded';
+export type EvaluationType = 'MultipleChoice' | 'OpenEnded' | 'Mixed';
 
 export type MatchType = 'Exact' | 'Fuzzy' | 'Manual' | 'Unmatched' | 'FuzzyPending';
 
@@ -109,6 +109,8 @@ export interface ExamQuestionDto {
   isCancelled?: boolean;
   canonicalQuestionNumber?: number | null;
   optionMap?: string | null;
+  /** Karma sınavda klasik soru. */
+  isOpenEnded?: boolean;
 }
 
 export interface AnswerKeyResponse {

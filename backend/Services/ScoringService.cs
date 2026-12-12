@@ -139,6 +139,7 @@ public sealed class ScoringService(
             await db.SaveChangesAsync(ct);
 
             // Classic exam lists may carry "Soru 1".."Soru N" columns: the question count comes from the list.
+            var keepsQuestionScores = exam.EvaluationType is EvaluationType.OpenEnded or EvaluationType.Mixed;
             var questionNumbers = exam.EvaluationType == EvaluationType.OpenEnded
                 ? parsedStudents.Where(p => p.QuestionScores is not null).SelectMany(p => p.QuestionScores!.Keys).ToHashSet()
                 : [];
@@ -156,9 +157,9 @@ public sealed class ScoringService(
             var totalMismatches = 0;
             var newStudents = parsedStudents.Select(p =>
             {
-                var questionScores = exam.EvaluationType == EvaluationType.OpenEnded ? p.QuestionScores : null;
-                decimal? initial = p.InitialScore;
-                if (questionScores is not null && initial is >= 0m)
+                var questionScores = keepsQuestionScores ? p.QuestionScores : null;
+                decimal? initial = exam.EvaluationType == EvaluationType.Mixed ? (p.InitialScore is < 0m ? -1m : null) : p.InitialScore;
+                if (exam.EvaluationType == EvaluationType.OpenEnded && questionScores is not null && initial is >= 0m)
                 {
                     // The per-question points are the source of truth; a differing total column is reported.
                     var sum = questionScores.Values.Sum();
@@ -188,7 +189,7 @@ public sealed class ScoringService(
                     BonusScore = 0m,
                     ManualAdjustment = 0m,
                     FinalExamScore = raw,
-                    QuestionScoresJson = questionScores is null || raw is < 0m ? null : QuestionScoreMath.Serialize(questionScores)
+                    QuestionScoresJson = questionScores is null || raw is < 0m || p.InitialScore is < 0m ? null : QuestionScoreMath.Serialize(questionScores)
                 };
             }).ToList();
 
@@ -364,7 +365,7 @@ public sealed class ScoringService(
             .OrderBy(q => q.BookletType)
             .ThenBy(q => q.QuestionNumber)
             .Select(q => new ExamQuestionDto(q.Id, q.BookletType, q.QuestionNumber, q.PointValue, q.CorrectOptions, q.IsCancelled,
-                q.CanonicalQuestionNumber, q.OptionMap))
+                q.CanonicalQuestionNumber, q.OptionMap, q.IsOpenEnded))
             .ToListAsync(ct);
 
         return ServiceResult<AnswerKeyResponse>.Ok(new AnswerKeyResponse(
@@ -415,6 +416,15 @@ public sealed class ScoringService(
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         var newQuestions = new List<ExamQuestion>();
+        // Karma sınavda klasik sorular kitapçıklar arasında aynı numarada kabul edilir (A kitapçığındaki işaret esas alınır).
+        var openEndedNumbers = exam.EvaluationType == EvaluationType.Mixed && bookletInputs.TryGetValue("A", out var bookletA)
+            ? (bookletA.Questions ?? []).Where(q => q.IsOpenEnded).Select(q => q.QuestionNumber).ToHashSet()
+            : [];
+        if (exam.EvaluationType == EvaluationType.Mixed && openEndedNumbers.Count == request.QuestionCount)
+        {
+            return ServiceResult<AnswerKeyResponse>.Fail(ServiceErrorType.Validation,
+                "Karma sınavda en az bir çoktan seçmeli soru olmalıdır; tüm sorular klasikse sınav türünü \"Açık Uçlu\" seçin.");
+        }
 
         foreach (var booklet in expectedBooklets)
         {
@@ -451,8 +461,9 @@ public sealed class ScoringService(
                         $"{booklet} kitapçığı {qNo}. soru için doğru şık belirtilmedi.");
                 }
 
-                var normalizedOptions = NormalizeCorrectOptions(rawOption);
-                if (string.IsNullOrEmpty(normalizedOptions) && !isCancelled)
+                var isOpen = openEndedNumbers.Contains(qNo);
+                var normalizedOptions = isOpen ? string.Empty : NormalizeCorrectOptions(rawOption);
+                if (string.IsNullOrEmpty(normalizedOptions) && !isCancelled && !isOpen)
                 {
                     return ServiceResult<AnswerKeyResponse>.Fail(
                         ServiceErrorType.Validation,
@@ -480,7 +491,8 @@ public sealed class ScoringService(
                     QuestionNumber = qNo,
                     PointValue = pointValue,
                     CorrectOptions = normalizedOptions,
-                    IsCancelled = isCancelled
+                    IsCancelled = isCancelled,
+                    IsOpenEnded = isOpen
                 });
             }
         }
@@ -597,7 +609,7 @@ public sealed class ScoringService(
             .Where(q => q.ExamId == examId)
             .ToListAsync(ct);
 
-        if (exam.EvaluationType == EvaluationType.MultipleChoice && questions.Count == 0)
+        if (exam.EvaluationType != EvaluationType.OpenEnded && questions.Count == 0)
         {
             return ServiceResult<ScoresOverviewResponse>.Fail(
                 ServiceErrorType.Validation,
@@ -1666,7 +1678,7 @@ public sealed class ScoringService(
                 continue;
             }
 
-            if (exam.EvaluationType == EvaluationType.MultipleChoice || questionsByBooklet.Count > 0)
+            if (exam.EvaluationType != EvaluationType.OpenEnded || questionsByBooklet.Count > 0)
             {
                 if (opticalByStudentId.TryGetValue(student.Id, out var record))
                 {
@@ -1678,8 +1690,16 @@ public sealed class ScoringService(
                     }
 
                     decimal raw = 0m;
+                    var classicScores = exam.EvaluationType == EvaluationType.Mixed ? QuestionScoreMath.Parse(student.QuestionScoresJson) : null;
                     foreach (var q in bookletQuestions)
                     {
+                        if (q.IsOpenEnded && !q.IsCancelled)
+                        {
+                            // Karma sınav: klasik sorunun puanı öğrenci listesindeki "Soru N" sütunundan (soru puanıyla sınırlı).
+                            raw += Math.Clamp(classicScores?.GetValueOrDefault(q.QuestionNumber) ?? 0m, 0m, q.PointValue);
+                            continue;
+                        }
+
                         var given = GetAnswerAt(record.RawAnswers, q.QuestionNumber);
                         // İptal soru: full points for everyone, whatever was marked.
                         if (q.IsCancelled || (!string.IsNullOrEmpty(given) && IsOptionCorrect(given, q.CorrectOptions)))
@@ -1784,7 +1804,7 @@ public sealed class ScoringService(
             }
 
             var studentQuestionByNo = studentQuestions.ToDictionary(q => q.QuestionNumber);
-            var studentQuestionScores = exam.EvaluationType == EvaluationType.OpenEnded
+            var studentQuestionScores = exam.EvaluationType is EvaluationType.OpenEnded or EvaluationType.Mixed
                 ? QuestionScoreMath.Parse(student.QuestionScoresJson)
                 : [];
             var answerDtos = new List<StudentQuestionAnswerDto>(exam.QuestionCount);
@@ -1863,6 +1883,24 @@ public sealed class ScoringService(
                             Math.Round(maxPoints, 2, MidpointRounding.AwayFromZero)));
                     }
 
+                    continue;
+                }
+
+                if (qDef is { IsOpenEnded: true, IsCancelled: false })
+                {
+                    // Karma sınavın klasik sorusu: soru puanı / tam puan; yarısını alan "başarılı" sayılır.
+                    decimal entered = isAbsent ? 0m : Math.Clamp(studentQuestionScores.GetValueOrDefault(qNo), 0m, maxPoints);
+                    bool pass = !isAbsent && maxPoints > 0m && entered >= maxPoints * 0.5m;
+                    if (!isAbsent)
+                    {
+                        if (pass) { correctCount++; qCorrectCounts[canon]++; }
+                        else { incorrectCount++; qIncorrectCounts[canon]++; }
+                        if (maxPoints > 0m) itemRatios[canon] = entered / maxPoints;
+                    }
+
+                    computedRaw += entered;
+                    answerDtos.Add(new StudentQuestionAnswerDto(qNo, isAbsent ? "Girmedi" : $"{entered:0.##}", "Klasik", pass, isAbsent,
+                        Math.Round(entered, 2, MidpointRounding.AwayFromZero), Math.Round(maxPoints, 2, MidpointRounding.AwayFromZero)));
                     continue;
                 }
 

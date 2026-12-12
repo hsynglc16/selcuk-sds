@@ -24,7 +24,10 @@ public enum ExamType
 public enum EvaluationType
 {
     MultipleChoice,
-    OpenEnded
+    OpenEnded,
+
+    /// <summary>Karma: çoktan seçmeli sorular optikten, açık uçlu (klasik) sorular soru soru puan girişiyle değerlendirilir.</summary>
+    Mixed
 }
 
 public enum MatchType

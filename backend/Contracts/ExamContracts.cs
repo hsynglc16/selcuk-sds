@@ -147,6 +147,9 @@ public sealed class ExamQuestionInput
 
     /// <summary>İptal soru: herkese tam puan verilir.</summary>
     public bool IsCancelled { get; set; }
+
+    /// <summary>Karma sınavda açık uçlu soru (doğru şık yok; puan soru soru girilir).</summary>
+    public bool IsOpenEnded { get; set; }
 }
 
 public sealed record ExamQuestionDto(
@@ -157,7 +160,8 @@ public sealed record ExamQuestionDto(
     string CorrectOptions,
     bool IsCancelled = false,
     int? CanonicalQuestionNumber = null,
-    string? OptionMap = null);
+    string? OptionMap = null,
+    bool IsOpenEnded = false);
 
 public sealed record AnswerKeyResponse(
     int ExamId,

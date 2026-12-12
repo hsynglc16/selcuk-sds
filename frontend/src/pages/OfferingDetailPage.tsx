@@ -16,6 +16,7 @@ import {
   FileSpreadsheet,
   X,
   Lock,
+  Layers,
 } from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
 import { OfferingTeamPanel } from '../components/OfferingTeamPanel';
@@ -455,6 +456,29 @@ export const OfferingDetailPage: React.FC = () => {
                   <div className="text-sm font-bold text-gray-900">Açık Uçlu (Klasik)</div>
                   <div className="text-xs text-gray-500 mt-0.5">
                     Öğrenci numarası, ad soyad ve klasik sınav puanlarını içeren tek bir sınıf listesi (.xlsx) ile devam edin.
+                  </div>
+                </div>
+              </button>
+
+              {/* Karma */}
+              <button
+                type="button"
+                disabled={startExamMutation.isPending}
+                onClick={() =>
+                  startExamMutation.mutate({
+                    examType: typeModalExam.examType,
+                    evaluationType: 'Mixed',
+                  })
+                }
+                className="w-full text-left rounded-2xl border border-gray-200 hover:border-[#F5C518] hover:bg-amber-50/20 p-4 flex items-center gap-4 transition cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-700 shrink-0">
+                  <Layers className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-gray-900">Karma (Test + Klasik)</div>
+                  <div className="text-xs text-gray-500 mt-0.5">
+                    Test soruları optikten, klasik soruların puanları sınıf listesindeki "Soru N" sütunlarından okunur.
                   </div>
                 </div>
               </button>
