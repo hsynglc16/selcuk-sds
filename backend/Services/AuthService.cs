@@ -141,12 +141,13 @@ public sealed class AuthService(
             u.HomeDepartmentId,
             u.HomeDepartment != null ? u.HomeDepartment.Name : null,
             u.MustChangePassword,
-            u.RoleAssignments.Any(a => a.RevokedAt == null && a.Role == OrgRole.FacultyManagement)));
+            u.RoleAssignments.Any(a => a.RevokedAt == null && a.Role == OrgRole.FacultyManagement),
+            u.IsSystemAdmin));
 
     private async Task<LoginResponse> BuildLoginResponseAsync(User user, CancellationToken ct)
     {
         var info = await ProjectUserInfo(db.Users.AsNoTracking().Where(u => u.Id == user.Id)).FirstAsync(ct);
-        var (token, expiresAt) = tokenService.CreateToken(user, info.IsFacultyManagement);
+        var (token, expiresAt) = tokenService.CreateToken(user, info.IsFacultyManagement, info.IsSystemAdmin);
         return new LoginResponse(token, expiresAt, user.MustChangePassword, info);
     }
 }

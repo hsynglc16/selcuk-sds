@@ -1,6 +1,7 @@
 import React from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { landingPath } from './lib/access';
+import { isPureSystemAdmin, isSystemAdmin, landingPath } from './lib/access';
+import { SystemAdminPage } from './pages/SystemAdminPage';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginPage } from './pages/LoginPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
@@ -17,7 +18,7 @@ import { TermEvaluationPage } from './pages/TermEvaluationPage';
 import { ReportPage } from './pages/ReportPage';
 import { ContinuousImprovementPage } from './pages/ContinuousImprovementPage';
 
-type RouteRequirement = 'faculty' | 'management';
+type RouteRequirement = 'faculty' | 'management' | 'systemAdmin';
 
 const FullScreenMessage: React.FC<{ text: string }> = ({ text }) => (
   <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center text-sm text-gray-500">
@@ -30,7 +31,7 @@ const ProtectedRoute: React.FC<{
   require?: RouteRequirement;
   allowDuringPasswordChange?: boolean;
 }> = ({ children, require, allowDuringPasswordChange = false }) => {
-  const { isAuthenticated, user, isLoading, profileLoading, isFacultyManagement, hasManagementAccess } =
+  const { isAuthenticated, user, isLoading, profileLoading, isFacultyManagement, hasManagementAccess, profile } =
     useAuth();
   const location = useLocation();
 
@@ -50,13 +51,20 @@ const ProtectedRoute: React.FC<{
     if (profileLoading) {
       return <FullScreenMessage text="Yetkiler yükleniyor..." />;
     }
-    const allowed = require === 'faculty' ? isFacultyManagement : hasManagementAccess;
+    const allowed =
+      require === 'systemAdmin' ? isSystemAdmin(profile) : require === 'faculty' ? isFacultyManagement : hasManagementAccess;
     if (!allowed) {
       return <Navigate to="/dashboard" replace />;
     }
   }
 
   return <>{children}</>;
+};
+
+/** Sistem Admini akademik ekran görmez; "Derslerim" yerine Sistem Yönetimi açılır. */
+const DashboardOrAdmin: React.FC = () => {
+  const { profile } = useAuth();
+  return isPureSystemAdmin(profile) ? <Navigate to="/system-admin" replace /> : <DashboardPage />;
 };
 
 const RootRedirect: React.FC = () => {
@@ -91,7 +99,7 @@ export default function App() {
           path="/dashboard"
           element={
             <ProtectedRoute>
-              <DashboardPage />
+              <DashboardOrAdmin />
             </ProtectedRoute>
           }
         />
@@ -172,6 +180,14 @@ export default function App() {
           element={
             <ProtectedRoute require="management">
               <BolognaImportPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/system-admin"
+          element={
+            <ProtectedRoute require="systemAdmin">
+              <SystemAdminPage />
             </ProtectedRoute>
           }
         />

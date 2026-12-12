@@ -96,6 +96,8 @@ public static class DbSeeder
             await EnsureInitialDepartmentHeadAsync(db, hasher, logger, options, faculty, dean, ct);
         }
 
+        await EnsureInitialSystemAdminAsync(db, hasher, logger, options, ct);
+
         if (options.Demo)
         {
             await SeedDemoAsync(db, hasher, logger, options.DemoPassword!, faculty, bm, dean, ct);
@@ -136,6 +138,33 @@ public static class DbSeeder
         {
             UserId = head.Id, Role = OrgRole.DepartmentHead, DepartmentId = dept.Id, AssignedById = dean.Id
         });
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// İlk Sistem Admini hesabı (madde 12). Sistemde hiç sistem admini yoksa oluşturulur; akademik rol verilmez.
+    /// Demo kurulumda demo şifresiyle, canlı kurulumda geçici şifreyle açılır.
+    /// </summary>
+    private static async Task EnsureInitialSystemAdminAsync(
+        AppDbContext db, IPasswordHasher hasher, ILogger logger, SeedOptions options, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(options.InitialSystemAdminEmail)) return;
+        if (await db.Users.AnyAsync(u => u.IsSystemAdmin, ct)) return;
+        var email = options.InitialSystemAdminEmail.Trim().ToLowerInvariant();
+        if (await db.Users.AnyAsync(u => u.Email == email, ct)) return;
+
+        var admin = new User { Email = email, PersonnelId = "10000", FullName = "Bilgi İşlem Yöneticisi", IsSystemAdmin = true };
+        if (await db.Users.AnyAsync(u => u.PersonnelId == admin.PersonnelId, ct)) admin.PersonnelId = "SYS-ADMIN";
+        if (options.Demo)
+        {
+            admin.PasswordHash = hasher.Hash(options.DemoPassword!);
+        }
+        else
+        {
+            IssueInitialPassword(admin, hasher, logger, options, "Sistem Admini");
+        }
+
+        db.Users.Add(admin);
         await db.SaveChangesAsync(ct);
     }
 

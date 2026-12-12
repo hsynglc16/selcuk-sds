@@ -53,15 +53,20 @@ public interface IGeminiClient
 /// Plain REST client for models/{model}:generateContent with structured JSON output.
 /// The key travels in the x-goog-api-key header (never in the URL, so it never reaches request logs).
 /// </summary>
-public sealed class GeminiClient(HttpClient http, IOptions<GeminiOptions> options, ILogger<GeminiClient> logger) : IGeminiClient
+public sealed class GeminiClient(
+    HttpClient http, IOptions<GeminiOptions> options, ILogger<GeminiClient> logger,
+    SelcukSDS.Api.Services.SystemAdmin.AiRuntimeSettings? runtime = null) : IGeminiClient
 {
     // Turkish text and markup stay readable in the request (prompt traceability); content is still valid JSON.
     private static readonly JsonSerializerOptions RequestJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly GeminiOptions _options = options.Value;
 
-    public bool IsConfigured => _options.IsConfigured;
-    public string Model => string.IsNullOrWhiteSpace(_options.Model) ? GeminiOptions.DefaultModel : _options.Model.Trim();
+    private string? ApiKey => runtime is null ? _options.ApiKey : runtime.ApiKey;
+
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
+    public string Model => runtime?.Model
+        ?? (string.IsNullOrWhiteSpace(_options.Model) ? GeminiOptions.DefaultModel : _options.Model.Trim());
 
     public async Task<GeminiResponse> GenerateJsonAsync(GeminiRequest request, CancellationToken ct)
     {
@@ -115,7 +120,7 @@ public sealed class GeminiClient(HttpClient http, IOptions<GeminiOptions> option
             {
                 Content = new StringContent(payload, Encoding.UTF8, "application/json")
             };
-            message.Headers.Add("x-goog-api-key", _options.ApiKey);
+            message.Headers.Add("x-goog-api-key", ApiKey);
 
             string raw;
             HttpStatusCode status;

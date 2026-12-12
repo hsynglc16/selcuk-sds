@@ -1495,6 +1495,31 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.ToTable("ScoreChanges", (string)null);
                 });
 
+            modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.SystemSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("IsSecret")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UpdatedById")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("SystemSettings", (string)null);
+                });
+
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.User", b =>
                 {
                     b.Property<int>("Id")
@@ -1520,6 +1545,9 @@ namespace SelcukSDS.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsSystemAdmin")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("MustChangePassword")

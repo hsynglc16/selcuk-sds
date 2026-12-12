@@ -36,6 +36,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<QuestionBankItem> QuestionBankItems => Set<QuestionBankItem>();
     public DbSet<QuestionBankUsage> QuestionBankUsages => Set<QuestionBankUsage>();
     public DbSet<ErrorLog> ErrorLogs => Set<ErrorLog>();
+    public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
     public DbSet<CourseReport> CourseReports => Set<CourseReport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

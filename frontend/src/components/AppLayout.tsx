@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ChevronRight, KeyRound, LogOut, LayoutDashboard, Landmark, Building2, ScrollText, GraduationCap, ShieldCheck } from 'lucide-react';
+import { ChevronRight, KeyRound, LogOut, LayoutDashboard, Landmark, Building2, ScrollText, GraduationCap, ShieldCheck, Server } from 'lucide-react';
 import { SelcukLogo } from './SelcukLogo';
 import { useAuth, type ViewMode } from '../context/AuthContext';
 import { buildNavItems, type NavItem } from '../lib/access';
@@ -11,6 +11,7 @@ const NAV_ICONS: Record<NavItem['key'], React.ReactNode> = {
   faculty: <Landmark className="w-4 h-4 text-gray-500" />,
   department: <Building2 className="w-4 h-4 text-gray-500" />,
   audit: <ScrollText className="w-4 h-4 text-gray-500" />,
+  'system-admin': <Server className="w-4 h-4 text-gray-500" />,
 };
 
 function initials(fullName: string | undefined): string {
@@ -25,6 +26,7 @@ function initials(fullName: string | undefined): string {
 function roleBadges(profile: MeProfileDto | null): string[] {
   if (!profile) return [];
   const badges: string[] = [];
+  if (profile.user?.isSystemAdmin) badges.push('Sistem Admini');
   if (profile.isFacultyManagement) badges.push('Dekanlık');
   for (const dept of profile.headOfDepartments) badges.push(`Bölüm Başkanı (${dept.code})`);
   if (profile.offerings.length > 0) badges.push('Öğretim Elemanı');

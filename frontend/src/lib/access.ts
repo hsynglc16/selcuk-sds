@@ -6,7 +6,7 @@ import type { MeProfileDto, StaffRole, TermSeason, TermStatus } from '../types';
  */
 
 export interface NavItem {
-  key: 'dashboard' | 'faculty' | 'department' | 'audit';
+  key: 'dashboard' | 'faculty' | 'department' | 'audit' | 'system-admin';
   label: string;
   to: string;
 }
@@ -28,14 +28,28 @@ export function hasManagementAccess(profile: MeProfileDto | null | undefined): b
  * Where a user lands after sign-in: Dekanlık → faculty panel, department head → department panel,
  * everyone else → their own courses. Management users switch to "Derslerim" from the header.
  */
+/** Bilgi İşlem Yöneticisi (Sistem Admini, madde 12). */
+export function isSystemAdmin(profile: MeProfileDto | null | undefined): boolean {
+  return !!profile?.user?.isSystemAdmin;
+}
+
+/** Yalnızca teknik yönetim yetkisi olan hesap: akademik rolü ve atandığı ders yok. */
+export function isPureSystemAdmin(profile: MeProfileDto | null | undefined): boolean {
+  return isSystemAdmin(profile) && !hasManagementAccess(profile) && (profile?.offerings?.length ?? 0) === 0;
+}
+
 export function landingPath(profile: MeProfileDto | null | undefined): string {
+  if (isPureSystemAdmin(profile)) return '/system-admin';
   if (isFacultyManagement(profile)) return '/faculty';
   if (hasManagementAccess(profile)) return '/department';
   return '/dashboard';
 }
 
 export function buildNavItems(profile: MeProfileDto | null | undefined): NavItem[] {
-  const items: NavItem[] = [{ key: 'dashboard', label: 'Derslerim', to: '/dashboard' }];
+  const items: NavItem[] = isPureSystemAdmin(profile) ? [] : [{ key: 'dashboard', label: 'Derslerim', to: '/dashboard' }];
+  if (isSystemAdmin(profile)) {
+    items.push({ key: 'system-admin', label: 'Sistem Yönetimi', to: '/system-admin' });
+  }
   if (isFacultyManagement(profile)) {
     items.push({ key: 'faculty', label: 'Dekanlık Paneli', to: '/faculty' });
   }

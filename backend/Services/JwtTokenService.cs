@@ -35,7 +35,7 @@ public sealed class JwtOptions
 
 public interface IJwtTokenService
 {
-    (string Token, DateTime ExpiresAt) CreateToken(User user, bool isFacultyManagement);
+    (string Token, DateTime ExpiresAt) CreateToken(User user, bool isFacultyManagement, bool isSystemAdmin = false);
 }
 
 public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenService
@@ -43,7 +43,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenSer
     private readonly JwtOptions _options = options.Value;
     private readonly JsonWebTokenHandler _handler = new();
 
-    public (string Token, DateTime ExpiresAt) CreateToken(User user, bool isFacultyManagement)
+    public (string Token, DateTime ExpiresAt) CreateToken(User user, bool isFacultyManagement, bool isSystemAdmin = false)
     {
         var now = DateTime.UtcNow;
         var expires = now.AddMinutes(_options.ExpiryMinutes);
@@ -63,6 +63,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenSer
                 [AppClaimTypes.Email] = user.Email,
                 [AppClaimTypes.SecurityStamp] = user.SecurityStamp,
                 [AppClaimTypes.FacultyManagement] = isFacultyManagement ? "true" : "false",
+                [AppClaimTypes.SystemAdmin] = isSystemAdmin ? "true" : "false",
                 [AppClaimTypes.PersonnelId] = user.PersonnelId,
                 [AppClaimTypes.MustChangePassword] = user.MustChangePassword,
                 [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("N")

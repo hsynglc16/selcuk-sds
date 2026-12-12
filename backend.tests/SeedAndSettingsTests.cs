@@ -38,8 +38,9 @@ public class SeedAndSettingsTests : IDisposable
         // All five Technology Faculty departments, each with its Bologna program id.
         Assert.Equal(5, await _db.Departments.CountAsync());
         Assert.False(await _db.Departments.AnyAsync(d => d.BolognaProgramId == null));
-        // Dean, BM head, two instructors and one demo head for each of the other four departments.
-        Assert.Equal(8, await _db.Users.CountAsync());
+        // Dean, BM head, two instructors, one demo head for each of the other four departments and the system admin.
+        Assert.Equal(9, await _db.Users.CountAsync());
+        Assert.Single(await _db.Users.Where(u => u.IsSystemAdmin).ToListAsync());
         Assert.Equal(5, await _db.UserRoleAssignments.CountAsync(a => a.Role == OrgRole.DepartmentHead && a.RevokedAt == null));
         Assert.Single(await _db.AcademicTerms.Where(t => t.Status == TermStatus.Active).ToListAsync());
 
@@ -63,9 +64,13 @@ public class SeedAndSettingsTests : IDisposable
         await DbSeeder.SeedAsync(_db, _hasher, NullLogger.Instance, new SeedOptions { Demo = false });
 
         var users = await _db.Users.OrderBy(u => u.Id).ToListAsync();
-        Assert.Equal(2, users.Count);
+        Assert.Equal(3, users.Count);
         Assert.Equal(DbSeeder.DeanEmail, users[0].Email);
         Assert.Equal("bm.baskan@selcuk.edu.tr", users[1].Email);
+        // Madde 12: ilk Sistem Admini akademik rol almaz.
+        Assert.Equal("sistem.admin@selcuk.edu.tr", users[2].Email);
+        Assert.True(users[2].IsSystemAdmin);
+        Assert.False(await _db.UserRoleAssignments.AnyAsync(a => a.UserId == users[2].Id));
         Assert.All(users, u => Assert.True(u.MustChangePassword));
         // Kurulum hesaplarının geçici şifresi süre dolmasıyla kilitlenmez.
         Assert.All(users, u => Assert.Null(u.TempPasswordExpiresAt));
@@ -78,7 +83,7 @@ public class SeedAndSettingsTests : IDisposable
     public async Task DbSeeder_Production_UsesInitialPasswordFromEnvironment()
     {
         await DbSeeder.SeedAsync(_db, _hasher, NullLogger.Instance,
-            new SeedOptions { InitialPassword = "Ilk-Kurulum-2026", InitialDepartmentHeadEmail = "" });
+            new SeedOptions { InitialPassword = "Ilk-Kurulum-2026", InitialDepartmentHeadEmail = "", InitialSystemAdminEmail = "" });
 
         var dean = Assert.Single(await _db.Users.ToListAsync());
         Assert.True(_hasher.Verify("Ilk-Kurulum-2026", dean.PasswordHash));

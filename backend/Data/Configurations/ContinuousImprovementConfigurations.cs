@@ -67,3 +67,14 @@ public sealed class ErrorLogConfiguration : IEntityTypeConfiguration<ErrorLog>
         b.HasIndex(x => x.OccurredAt);
     }
 }
+
+public sealed class SystemSettingConfiguration : IEntityTypeConfiguration<SystemSetting>
+{
+    public void Configure(EntityTypeBuilder<SystemSetting> b)
+    {
+        b.ToTable("SystemSettings");
+        b.HasKey(x => x.Key);
+        b.Property(x => x.Key).HasMaxLength(100);
+        b.Property(x => x.Value).HasMaxLength(4000).IsRequired();
+    }
+}

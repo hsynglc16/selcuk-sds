@@ -88,6 +88,8 @@ builder.Services.AddScoped<IAuditLogger, AuditLogger>();
 builder.Services.Configure<SelcukSDS.Api.Services.Ai.GeminiOptions>(configuration.GetSection(SelcukSDS.Api.Services.Ai.GeminiOptions.SectionName));
 builder.Services.AddHttpClient<SelcukSDS.Api.Services.Ai.IGeminiClient, SelcukSDS.Api.Services.Ai.GeminiClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(Math.Max(5, configuration.GetValue("Gemini:TimeoutSeconds", 170)) + 5));
+builder.Services.AddSingleton<SelcukSDS.Api.Services.SystemAdmin.SettingsProtector>();
+builder.Services.AddSingleton<SelcukSDS.Api.Services.SystemAdmin.AiRuntimeSettings>();
 builder.Services.AddScoped<SelcukSDS.Api.Services.Ai.IAiGateway, SelcukSDS.Api.Services.Ai.AiGateway>();
 builder.Services.AddScoped<SelcukSDS.Api.Services.Ai.IAiExamDataSource, SelcukSDS.Api.Services.Ai.AiExamDataSource>();
 builder.Services.AddScoped<SelcukSDS.Api.Services.Ai.IAiAnswerKeyService, SelcukSDS.Api.Services.Ai.AiAnswerKeyService>();
@@ -129,6 +131,9 @@ builder.Services
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(Policies.FacultyManagement, policy => policy.RequireClaim(AppClaimTypes.FacultyManagement, "true"));
+    options.AddPolicy(Policies.SystemAdmin, policy => policy.RequireClaim(AppClaimTypes.SystemAdmin, "true"));
+    options.AddPolicy(Policies.FacultyManagementOrSystemAdmin, policy => policy.RequireAssertion(ctx =>
+        ctx.User.HasClaim(AppClaimTypes.FacultyManagement, "true") || ctx.User.HasClaim(AppClaimTypes.SystemAdmin, "true")));
 
     // Açıkça [AllowAnonymous] işaretlenmeyen her endpoint kimlik doğrulama gerektirir.
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();

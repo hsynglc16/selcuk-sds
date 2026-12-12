@@ -24,6 +24,8 @@ export interface UserInfoDto {
   homeDepartmentName?: string | null;
   mustChangePassword: boolean;
   isFacultyManagement: boolean;
+  /** Bilgi İşlem Yöneticisi (Sistem Admini): teknik yönetim, akademik yetki yok. */
+  isSystemAdmin?: boolean;
 }
 
 export interface LoginResponse {

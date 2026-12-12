@@ -23,4 +23,7 @@ public sealed class SeedOptions
     public string InitialDepartmentCode { get; set; } = "BM";
 
     public string InitialDepartmentHeadName { get; set; } = "Bölüm Başkanı";
+
+    /// <summary>İlk Sistem Admini (Bilgi İşlem Yöneticisi) hesabı. Boş bırakılırsa oluşturulmaz.</summary>
+    public string? InitialSystemAdminEmail { get; set; } = "sistem.admin@selcuk.edu.tr";
 }

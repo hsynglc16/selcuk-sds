@@ -29,6 +29,12 @@ public class User
 
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// Bilgi İşlem Yöneticisi (Sistem Admini). Yönetici hesapları, yönetici şifreleri ve teknik ayarlar (yapay zekâ anahtarı)
+    /// içindir; akademik değerlendirme yetkisi vermez.
+    /// </summary>
+    public bool IsSystemAdmin { get; set; }
+
     /// <summary>Rol, şifre veya hesap durumu değiştiğinde yenilenir; JWT'deki "stamp" ile karşılaştırılır.</summary>
     public string SecurityStamp { get; set; } = SelcukSDS.Api.Common.SecurityStamps.New();
 

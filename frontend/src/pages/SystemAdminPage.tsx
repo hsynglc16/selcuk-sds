@@ -1,0 +1,375 @@
+import React, { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bot, KeyRound, Server, ShieldCheck, TriangleAlert, Plus } from 'lucide-react';
+import { AppLayout } from '../components/AppLayout';
+import {
+  Alert,
+  Card,
+  Field,
+  Modal,
+  PanelShell,
+  SectionHeader,
+  inputClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+  dangerButtonClass,
+  tdClass,
+  thClass,
+  type PanelTab,
+} from '../components/PanelShell';
+import { extractErrorMessage } from '../api/client';
+import { aiApi } from '../api/ai';
+import { AI_KEY_SOURCE_LABELS, systemAdminApi, type AdminAccountDto, type CreateManagerPayload } from '../api/systemAdmin';
+import { useAuth } from '../context/AuthContext';
+
+type AdminTab = 'accounts' | 'ai' | 'system' | 'errors';
+
+const TABS: PanelTab<AdminTab>[] = [
+  { key: 'accounts', label: 'Yönetici Hesapları', icon: <ShieldCheck className="w-4 h-4" /> },
+  { key: 'ai', label: 'Yapay Zekâ Ayarları', icon: <Bot className="w-4 h-4" /> },
+  { key: 'system', label: 'Sistem Bilgisi', icon: <Server className="w-4 h-4" /> },
+  { key: 'errors', label: 'Hata Kayıtları', icon: <TriangleAlert className="w-4 h-4" /> },
+];
+
+const fmt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('tr-TR') : '—');
+
+/**
+ * Bilgi İşlem Yöneticisi (Sistem Admini, hoca geri bildirimi madde 12). Yönetici hesapları, yönetici şifre sıfırlama ve
+ * teknik ayarlar. Akademik ekranlara (ders, sınav, not, rapor) erişimi yoktur.
+ */
+export const SystemAdminPage: React.FC = () => {
+  const [tab, setTab] = useState<AdminTab>('accounts');
+  return (
+    <AppLayout breadcrumbs={[{ label: 'Sınav Değerlendirme Sistemi', to: '/system-admin' }, { label: 'Sistem Yönetimi' }]}>
+      <PanelShell
+        title="Sistem Yönetimi"
+        description="Bilgi İşlem Yöneticisi: yönetici hesapları, yönetici şifreleri ve teknik ayarlar. Bu rol akademik verilere erişemez."
+        tabs={TABS}
+        activeTab={tab}
+        onTabChange={setTab}
+      >
+        {tab === 'accounts' && <AccountsSection />}
+        {tab === 'ai' && <AiSettingsSection />}
+        {tab === 'system' && <SystemInfoSection />}
+        {tab === 'errors' && <ErrorLogsSection />}
+      </PanelShell>
+    </AppLayout>
+  );
+};
+
+const roleText = (a: AdminAccountDto) => {
+  const parts: string[] = [];
+  if (a.isSystemAdmin) parts.push('Sistem Admini');
+  if (a.isFacultyManagement) parts.push('Dekanlık');
+  if (a.headOfDepartments.length) parts.push(`Bölüm Başkanı (${a.headOfDepartments.join(', ')})`);
+  return parts.join(' · ') || '—';
+};
+
+const AccountsSection: React.FC = () => {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const [error, setError] = useState<string | null>(null);
+  const [secret, setSecret] = useState<{ email: string; password: string } | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [form, setForm] = useState<CreateManagerPayload>({ fullName: '', email: '', personnelId: '', role: 'FacultyManagement' });
+  const { data = [], isLoading } = useQuery({ queryKey: ['admin-accounts'], queryFn: systemAdminApi.accounts });
+  const refresh = () => qc.invalidateQueries({ queryKey: ['admin-accounts'] });
+
+  const create = useMutation({
+    mutationFn: () => systemAdminApi.createAccount(form),
+    onSuccess: (r) => {
+      setSecret({ email: r.user.email, password: r.temporaryPassword });
+      setShowCreate(false);
+      setForm({ fullName: '', email: '', personnelId: '', role: 'FacultyManagement' });
+      setError(null);
+      refresh();
+    },
+    onError: (e) => setError(extractErrorMessage(e)),
+  });
+  const reset = useMutation({
+    mutationFn: (a: AdminAccountDto) => systemAdminApi.resetPassword(a.id).then((r) => ({ r, a })),
+    onSuccess: ({ r, a }) => {
+      setSecret({ email: a.email, password: r.temporaryPassword });
+      setError(null);
+      refresh();
+    },
+    onError: (e) => setError(extractErrorMessage(e)),
+  });
+  const toggleFaculty = useMutation({
+    mutationFn: (a: AdminAccountDto) => systemAdminApi.setFacultyManagement(a.id, !a.isFacultyManagement),
+    onSuccess: () => { setError(null); refresh(); },
+    onError: (e) => setError(extractErrorMessage(e)),
+  });
+  const toggleActive = useMutation({
+    mutationFn: (a: AdminAccountDto) => systemAdminApi.setActive(a.id, !a.isActive),
+    onSuccess: () => { setError(null); refresh(); },
+    onError: (e) => setError(extractErrorMessage(e)),
+  });
+
+  return (
+    <div className="space-y-4">
+      <SectionHeader
+        title="Yönetici Hesapları"
+        description="Dekanlık (müdürlük), Bölüm Başkanı ve Sistem Admini hesapları. Yeni hesaplar geçici şifreyle açılır ve ilk girişte şifre değiştirilmek zorundadır."
+        actions={
+          <button type="button" className={primaryButtonClass} onClick={() => setShowCreate(true)}>
+            <Plus className="w-4 h-4" aria-hidden="true" /> Yeni Yönetici Hesabı
+          </button>
+        }
+      />
+      <Alert kind="error" message={error} onClose={() => setError(null)} />
+      {secret && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm" role="status">
+          <p className="font-semibold text-emerald-900">Geçici şifre oluşturuldu: {secret.email}</p>
+          <p className="mt-1 font-mono text-base tracking-wider text-emerald-900">{secret.password}</p>
+          <p className="mt-1 text-xs text-emerald-800">
+            Şifre yalnızca bu kez gösterilir. Kişiye güvenli bir kanaldan iletin; ilk girişte değiştirmesi istenecektir.
+          </p>
+          <button type="button" className={`${secondaryButtonClass} mt-2`} onClick={() => setSecret(null)}>
+            Tamam
+          </button>
+        </div>
+      )}
+      <Card className="overflow-x-auto">
+        <table className="min-w-full">
+          <thead>
+            <tr>
+              <th className={thClass}>Ad soyad</th>
+              <th className={thClass}>E-posta</th>
+              <th className={thClass}>Rol</th>
+              <th className={thClass}>Durum</th>
+              <th className={thClass}>İşlemler</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {isLoading && (
+              <tr><td className={tdClass} colSpan={5}>Yükleniyor…</td></tr>
+            )}
+            {data.map((a) => (
+              <tr key={a.id}>
+                <td className={tdClass}>{a.fullName}<div className="text-[11px] text-gray-400">{a.personnelId}</div></td>
+                <td className={tdClass}>{a.email}</td>
+                <td className={tdClass}>{roleText(a)}</td>
+                <td className={tdClass}>
+                  {a.isActive ? 'Aktif' : 'Pasif'}
+                  {a.mustChangePassword && <div className="text-[11px] text-amber-700">Şifre değişikliği bekleniyor</div>}
+                </td>
+                <td className={tdClass}>
+                  <div className="flex flex-wrap gap-1.5">
+                    {a.id !== user?.id && (
+                      <button type="button" className={secondaryButtonClass} onClick={() => reset.mutate(a)} disabled={reset.isPending}>
+                        <KeyRound className="w-3.5 h-3.5" aria-hidden="true" /> Şifre Sıfırla
+                      </button>
+                    )}
+                    {!a.isSystemAdmin && (
+                      <button type="button" className={secondaryButtonClass} onClick={() => toggleFaculty.mutate(a)}>
+                        {a.isFacultyManagement ? 'Dekanlık rolünü al' : 'Dekanlık rolü ver'}
+                      </button>
+                    )}
+                    {a.id !== user?.id && (
+                      <button type="button" className={a.isActive ? dangerButtonClass : secondaryButtonClass} onClick={() => toggleActive.mutate(a)}>
+                        {a.isActive ? 'Pasifleştir' : 'Etkinleştir'}
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+      <p className="text-xs text-gray-500">
+        Öğretim elemanı hesapları ve şifreleri akademik birimde (Bölüm Başkanlığı / Dekanlık) yönetilir; Sistem Admini yalnızca yönetici hesaplarının şifresini sıfırlar.
+      </p>
+
+      {showCreate && (
+        <Modal title="Yeni Yönetici Hesabı" onClose={() => setShowCreate(false)}>
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              create.mutate();
+            }}
+          >
+            <Field label="Ad soyad" htmlFor="m-name">
+              <input id="m-name" className={inputClass} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} required />
+            </Field>
+            <Field label="Kurumsal e-posta" htmlFor="m-email">
+              <input id="m-email" type="email" className={inputClass} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+            </Field>
+            <Field label="Personel numarası" htmlFor="m-pid">
+              <input id="m-pid" className={inputClass} value={form.personnelId} onChange={(e) => setForm({ ...form, personnelId: e.target.value })} required />
+            </Field>
+            <Field label="Rol" htmlFor="m-role">
+              <select id="m-role" className={inputClass} value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as CreateManagerPayload['role'] })}>
+                <option value="FacultyManagement">Dekanlık / Müdürlük</option>
+                <option value="SystemAdmin">Sistem Admini (Bilgi İşlem)</option>
+              </select>
+            </Field>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" className={secondaryButtonClass} onClick={() => setShowCreate(false)}>Vazgeç</button>
+              <button type="submit" className={primaryButtonClass} disabled={create.isPending}>
+                {create.isPending ? 'Oluşturuluyor…' : 'Hesabı Oluştur'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </div>
+  );
+};
+
+const AiSettingsSection: React.FC = () => {
+  const qc = useQueryClient();
+  const [apiKey, setApiKey] = useState('');
+  const [model, setModel] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const { data } = useQuery({ queryKey: ['admin-ai'], queryFn: systemAdminApi.aiSettings });
+  const save = useMutation({
+    mutationFn: (payload: { apiKey?: string; clearKey?: boolean; model?: string }) => systemAdminApi.updateAiSettings(payload),
+    onSuccess: (d) => {
+      qc.setQueryData(['admin-ai'], d);
+      setApiKey('');
+      setModel(null);
+      setError(null);
+      setSuccess('Ayarlar kaydedildi.');
+    },
+    onError: (e) => { setSuccess(null); setError(extractErrorMessage(e)); },
+  });
+  const test = useMutation({
+    mutationFn: systemAdminApi.testAi,
+    onSuccess: (r) => {
+      if (r.success) { setError(null); setSuccess(`${r.message} (model: ${r.model}${r.elapsedMs ? `, ${r.elapsedMs} ms` : ''})`); }
+      else { setSuccess(null); setError(r.message); }
+    },
+    onError: (e) => setError(extractErrorMessage(e)),
+  });
+  const fromEnv = data?.keySource === 'Environment';
+
+  return (
+    <div className="space-y-4 max-w-3xl">
+      <SectionHeader
+        title="Yapay Zekâ Ayarları"
+        description="Google Gemini API anahtarı ve model. Anahtar veritabanında şifreli saklanır, ekranda yalnızca son 4 karakteri gösterilir ve kaynak koda/GitHub'a yazılmaz."
+      />
+      <Alert kind="error" message={error} onClose={() => setError(null)} />
+      <Alert kind="success" message={success} onClose={() => setSuccess(null)} />
+      <Card className="p-5 space-y-2 text-sm">
+        <div><span className="font-semibold">Anahtar kaynağı:</span> {data ? AI_KEY_SOURCE_LABELS[data.keySource] : '…'}</div>
+        <div><span className="font-semibold">Kayıtlı anahtar:</span> <span className="font-mono">{data?.maskedKey ?? '—'}</span></div>
+        <div><span className="font-semibold">Model:</span> {data?.model}</div>
+        <div className="text-xs text-gray-500">Son değişiklik: {fmt(data?.updatedAt)} {data?.updatedBy ? `· ${data.updatedBy}` : ''}</div>
+        {data?.storedKeyUnreadable && (
+          <p className="text-xs text-red-700">Kayıtlı anahtar çözülemedi (sunucu gizli anahtarı değişmiş olabilir). Anahtarı yeniden girin.</p>
+        )}
+        {fromEnv && (
+          <p className="text-xs text-amber-700">Anahtar sunucu ortam değişkeninden geliyor ve önceliklidir; bu ekrandan girilen anahtar kullanılmaz.</p>
+        )}
+        {data?.keySource === 'None' && (
+          <p className="text-xs text-gray-600">Anahtar tanımlı değilken sistem manuel modda eksiksiz çalışır; yapay zekâ düğmeleri “yapılandırılmamış” uyarısı verir.</p>
+        )}
+      </Card>
+      <Card className="p-5 space-y-3">
+        <Field label="Yeni API anahtarı" htmlFor="ai-key">
+          <input
+            id="ai-key"
+            type="password"
+            autoComplete="off"
+            className={inputClass}
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder="AIza…"
+            disabled={fromEnv}
+          />
+        </Field>
+        <Field label={`Model (boş: varsayılan ${data?.defaultModel ?? ''})`} htmlFor="ai-model">
+          <input id="ai-model" className={inputClass} value={model ?? data?.model ?? ''} onChange={(e) => setModel(e.target.value)} />
+        </Field>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={primaryButtonClass}
+            disabled={save.isPending || (!apiKey && model === null)}
+            onClick={() => save.mutate({ apiKey: apiKey || undefined, model: model ?? undefined })}
+          >
+            Kaydet
+          </button>
+          <button type="button" className={secondaryButtonClass} disabled={test.isPending} onClick={() => test.mutate()}>
+            {test.isPending ? 'Deneniyor…' : 'Bağlantıyı Test Et'}
+          </button>
+          {data?.keySource === 'AdminScreen' && (
+            <button type="button" className={dangerButtonClass} onClick={() => save.mutate({ clearKey: true })}>
+              Kayıtlı Anahtarı Sil
+            </button>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+const SystemInfoSection: React.FC = () => {
+  const { data } = useQuery({ queryKey: ['admin-system'], queryFn: systemAdminApi.systemInfo });
+  const rows: [string, React.ReactNode][] = data
+    ? [
+        ['Ortam', data.environment],
+        ['Sürüm', data.version],
+        ['Veritabanı', data.databaseProvider],
+        ['Uygulanan / bekleyen migration', `${data.appliedMigrations} / ${data.pendingMigrations}`],
+        ['Aktif kullanıcı', data.activeUsers],
+        ['Fakülte / bölüm', `${data.faculties} / ${data.departments}`],
+        ['Son 7 gün hata kaydı', data.errorsLast7Days],
+        ['Yapay zekâ anahtarı', AI_KEY_SOURCE_LABELS[data.aiKeySource]],
+        ['Sunucu saati', fmt(data.serverTimeUtc)],
+      ]
+    : [];
+  return (
+    <div className="space-y-4 max-w-2xl">
+      <SectionHeader title="Sistem Bilgisi" description="Sunucu ve veritabanı durumu. Yedekleme ve geri yükleme adımları docs/yedekleme-ve-geri-yukleme.md dosyasındadır." />
+      <Card className="divide-y divide-gray-100">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between px-5 py-3 text-sm">
+            <span className="text-gray-500">{k}</span>
+            <span className="font-medium text-gray-900">{v}</span>
+          </div>
+        ))}
+      </Card>
+    </div>
+  );
+};
+
+const ErrorLogsSection: React.FC = () => {
+  const { data, isLoading } = useQuery({ queryKey: ['error-logs'], queryFn: () => aiApi.errorLogs(1) });
+  return (
+    <div className="space-y-4">
+      <SectionHeader title="Hata Kayıtları" description="Sunucuda oluşan beklenmeyen hatalar. Öğrenci adı veya not içermez." />
+      <Card className="overflow-x-auto">
+        <table className="min-w-full">
+          <thead>
+            <tr>
+              <th className={thClass}>Zaman</th>
+              <th className={thClass}>İstek</th>
+              <th className={thClass}>Kod</th>
+              <th className={thClass}>Hata</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {isLoading && <tr><td className={tdClass} colSpan={4}>Yükleniyor…</td></tr>}
+            {!isLoading && (data?.items.length ?? 0) === 0 && (
+              <tr><td className={tdClass} colSpan={4}>Kayıt yok.</td></tr>
+            )}
+            {data?.items.map((e) => (
+              <tr key={e.id}>
+                <td className={tdClass}>{fmt(e.occurredAt)}</td>
+                <td className={tdClass}>{e.method} {e.path}</td>
+                <td className={tdClass}>{e.statusCode}</td>
+                <td className={tdClass}>{e.exceptionType}: {e.message}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+};

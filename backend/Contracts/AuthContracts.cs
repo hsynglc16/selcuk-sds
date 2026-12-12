@@ -41,7 +41,8 @@ public sealed record UserInfoDto(
     int? HomeDepartmentId,
     string? HomeDepartmentName,
     bool MustChangePassword,
-    bool IsFacultyManagement);
+    bool IsFacultyManagement,
+    bool IsSystemAdmin = false);
 
 public sealed record LoginResponse(
     string Token,

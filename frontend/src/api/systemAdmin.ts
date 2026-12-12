@@ -1,0 +1,81 @@
+import { apiClient } from './client';
+import type { CreateUserResponse, TemporaryPasswordResponse } from '../types';
+
+export interface AdminAccountDto {
+  id: number;
+  fullName: string;
+  email: string;
+  personnelId: string;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  isFacultyManagement: boolean;
+  isSystemAdmin: boolean;
+  headOfDepartments: string[];
+  createdAt: string;
+}
+
+export type AiKeySource = 'None' | 'Environment' | 'AdminScreen';
+
+export interface AiSettingsDto {
+  keySource: AiKeySource;
+  maskedKey?: string | null;
+  storedKeyUnreadable: boolean;
+  model: string;
+  defaultModel: string;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+}
+
+export interface AiTestResultDto {
+  success: boolean;
+  message: string;
+  model: string;
+  elapsedMs?: number | null;
+}
+
+export interface SystemInfoDto {
+  environment: string;
+  version: string;
+  databaseProvider: string;
+  appliedMigrations: number;
+  pendingMigrations: number;
+  activeUsers: number;
+  faculties: number;
+  departments: number;
+  errorsLast7Days: number;
+  aiKeySource: AiKeySource;
+  serverTimeUtc: string;
+}
+
+export interface CreateManagerPayload {
+  fullName: string;
+  email: string;
+  personnelId: string;
+  title?: string;
+  role: 'FacultyManagement' | 'SystemAdmin';
+}
+
+const base = '/system-admin';
+
+export const systemAdminApi = {
+  accounts: async () => (await apiClient.get<AdminAccountDto[]>(`${base}/accounts`)).data,
+  createAccount: async (payload: CreateManagerPayload) =>
+    (await apiClient.post<CreateUserResponse>(`${base}/accounts`, payload)).data,
+  setFacultyManagement: async (id: number, enabled: boolean) =>
+    (await apiClient.put<AdminAccountDto>(`${base}/accounts/${id}/faculty-management`, { enabled })).data,
+  setActive: async (id: number, value: boolean) =>
+    (await apiClient.post<AdminAccountDto>(`${base}/accounts/${id}/active`, null, { params: { value } })).data,
+  resetPassword: async (id: number) =>
+    (await apiClient.post<TemporaryPasswordResponse>(`${base}/accounts/${id}/reset-password`)).data,
+  aiSettings: async () => (await apiClient.get<AiSettingsDto>(`${base}/ai-settings`)).data,
+  updateAiSettings: async (payload: { apiKey?: string; clearKey?: boolean; model?: string }) =>
+    (await apiClient.put<AiSettingsDto>(`${base}/ai-settings`, payload)).data,
+  testAi: async () => (await apiClient.post<AiTestResultDto>(`${base}/ai-settings/test`)).data,
+  systemInfo: async () => (await apiClient.get<SystemInfoDto>(`${base}/system-info`)).data,
+};
+
+export const AI_KEY_SOURCE_LABELS: Record<AiKeySource, string> = {
+  None: 'Tanımlı değil (manuel mod)',
+  Environment: 'Sunucu ortam değişkeni (Gemini__ApiKey)',
+  AdminScreen: 'Bu ekrandan girildi (veritabanında şifreli)',
+};

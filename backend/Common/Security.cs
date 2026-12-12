@@ -12,10 +12,19 @@ public static class AppClaimTypes
 
     /// <summary>"true" ise kullanıcı Dekanlık rolündedir.</summary>
     public const string FacultyManagement = "fm";
+
+    /// <summary>"true" ise kullanıcı Bilgi İşlem Yöneticisidir (Sistem Admini).</summary>
+    public const string SystemAdmin = "sa";
 }
 
 public static class Policies
 {
     /// <summary>Yalnızca Dekanlık: dönem, bölüm, kurumsal rol ve fakülte ayarları.</summary>
     public const string FacultyManagement = "FacultyManagement";
+
+    /// <summary>Yalnızca Sistem Admini: yönetici hesapları, yönetici şifre sıfırlama ve teknik ayarlar.</summary>
+    public const string SystemAdmin = "SystemAdmin";
+
+    /// <summary>Dekanlık veya Sistem Admini (hata kayıtları gibi teknik izleme ekranları).</summary>
+    public const string FacultyManagementOrSystemAdmin = "FacultyManagementOrSystemAdmin";
 }

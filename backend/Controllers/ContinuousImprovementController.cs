@@ -44,9 +44,9 @@ public sealed class ContinuousImprovementController(IContinuousImprovementServic
         FromResult(await service.AddUsageAsync(offeringId, itemId, request, ct));
 }
 
-/// <summary>Server error log for faculty management (Dekanlık).</summary>
+/// <summary>Server error log for faculty management (Dekanlık) and the system administrator.</summary>
 [Route("api/error-logs")]
-[Authorize(Policy = Policies.FacultyManagement)]
+[Authorize(Policy = Policies.FacultyManagementOrSystemAdmin)]
 public sealed class ErrorLogsController(AppDbContext db) : ApiControllerBase
 {
     [HttpGet]
