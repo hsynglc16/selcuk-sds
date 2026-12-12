@@ -8,6 +8,30 @@ import { useAuth } from '../context/AuthContext';
 import { saveBlob } from '../lib/download';
 import type { AuditLogDto } from '../types';
 
+export const ENTITY_LABELS: Record<string, string> = {
+  Exam: 'Sınav',
+  CourseOffering: 'Ders açılışı',
+  CourseReport: 'Ders raporu',
+  AssessmentComponent: 'Değerlendirme bileşeni',
+  OfferingStaff: 'Ders ekibi',
+  User: 'Kullanıcı',
+  Course: 'Katalog dersi',
+  UserRoleAssignment: 'Rol ataması',
+  Department: 'Bölüm',
+  AcademicTerm: 'Dönem',
+  ImprovementAction: 'İyileştirme önlemi',
+  ImprovementSuggestion: 'İyileştirme önerisi',
+  BolognaImportBatch: 'Bologna aktarımı',
+  ExamResult: 'Öğrenci sonucu',
+  StudentExamResult: 'Öğrenci sonucu',
+  AssessmentPlan: 'Değerlendirme planı',
+  GradingRule: 'Not politikası',
+  OpticalFormSetting: 'Optik form şablonu',
+  PasswordResetRequest: 'Şifre talebi',
+};
+
+export const entityLabel = (type: string) => ENTITY_LABELS[type] ?? type;
+
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
   UserCreated: 'Kullanıcı açıldı',
   UserUpdated: 'Kullanıcı güncellendi',
@@ -277,7 +301,7 @@ export const AuditLogsPage: React.FC = () => {
                   <td className={tdClass}>{AUDIT_ACTION_LABELS[log.action] ?? log.action}</td>
                   <td className={tdClass}>{log.courseLabel ?? '—'}</td>
                   <td className={tdClass}>
-                    {log.entityType} #{log.entityId}
+                    {entityLabel(log.entityType)} #{log.entityId}
                   </td>
                   <td className={tdClass}>
                     {log.departmentId ? departmentNames.get(log.departmentId) ?? `#${log.departmentId}` : '—'}

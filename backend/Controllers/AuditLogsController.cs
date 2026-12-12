@@ -75,7 +75,7 @@ public sealed class AuditLogsController(AppDbContext db, IAccessScopeService acc
             sheet.Cell(r, 2).Value = a.ActorFullName ?? "Sistem";
             sheet.Cell(r, 3).Value = a.Action;
             sheet.Cell(r, 4).Value = a.CourseLabel ?? string.Empty;
-            sheet.Cell(r, 5).Value = a.EntityType;
+            sheet.Cell(r, 5).Value = EntityLabel(a.EntityType);
             sheet.Cell(r, 6).Value = a.EntityId;
             sheet.Cell(r, 7).Value = Truncate(a.OldValuesJson);
             sheet.Cell(r, 8).Value = Truncate(a.NewValuesJson);
@@ -152,4 +152,30 @@ public sealed class AuditLogsController(AppDbContext db, IAccessScopeService acc
 
     private static string Truncate(string? value) =>
         string.IsNullOrEmpty(value) ? string.Empty : value.Length > 30000 ? value[..30000] : value;
+
+    private static readonly Dictionary<string, string> EntityLabels = new()
+    {
+        ["Exam"] = "Sınav",
+        ["CourseOffering"] = "Ders açılışı",
+        ["CourseReport"] = "Ders raporu",
+        ["AssessmentComponent"] = "Değerlendirme bileşeni",
+        ["OfferingStaff"] = "Ders ekibi",
+        ["User"] = "Kullanıcı",
+        ["Course"] = "Katalog dersi",
+        ["UserRoleAssignment"] = "Rol ataması",
+        ["Department"] = "Bölüm",
+        ["AcademicTerm"] = "Dönem",
+        ["ImprovementAction"] = "İyileştirme önlemi",
+        ["ImprovementSuggestion"] = "İyileştirme önerisi",
+        ["BolognaImportBatch"] = "Bologna aktarımı",
+        ["ExamResult"] = "Öğrenci sonucu",
+        ["StudentExamResult"] = "Öğrenci sonucu",
+        ["AssessmentPlan"] = "Değerlendirme planı",
+        ["GradingRule"] = "Not politikası",
+        ["OpticalFormSetting"] = "Optik form şablonu",
+        ["PasswordResetRequest"] = "Şifre talebi",
+    };
+
+    /// <summary>Excel çıktısında kayıt türünün Türkçe adı.</summary>
+    internal static string EntityLabel(string type) => EntityLabels.TryGetValue(type, out var label) ? label : type;
 }
