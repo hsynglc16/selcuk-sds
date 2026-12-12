@@ -120,6 +120,12 @@ eksiksiz yapılabilir. Yapay zekâ önerileri öğretim elemanı onaylamadan hi�
 Kök dizindeki `Dockerfile` arayüzü derleyip API ile aynı servisten sunar; başka bir Docker barındırıcısında (Koyeb vb.)
 aynı ortam değişkenleriyle çalışır.
 
+## Belgeler
+
+- Kullanım kılavuzları (ekran görüntülü): [`docs/kullanim-kilavuzlari/`](docs/kullanim-kilavuzlari/) — Dekanlık, Bölüm Başkanı, Öğretim Elemanı, Yardımcı
+- Son kontrollerde yapılan düzeltmeler: [`docs/Duzeltme_Aciklamalari.pdf`](docs/Duzeltme_Aciklamalari.pdf)
+- Yedekleme ve geri yükleme: [`docs/yedekleme-ve-geri-yukleme.md`](docs/yedekleme-ve-geri-yukleme.md)
+
 ## Testler
 
 ```bash
