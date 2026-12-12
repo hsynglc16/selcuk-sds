@@ -396,6 +396,10 @@ export const ExamAnalysisPage: React.FC = () => {
           /* Soru Bazlı Başarı Analizi */
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
             <h2 className="text-sm font-bold text-gray-900">Soru Bazlı Başarı Analizi</h2>
+            <p className="text-[11px] text-gray-500">
+              p: güçlük indeksi (sorudan alınan puan oranı; 0,30 altı zor, 0,80 üstü kolay). D: ayırt edicilik (en yüksek ve en düşük
+              puanlı %27’lik grupların p farkı; 0,30 ve üstü iyi, 0,20 altı gözden geçirilmeli). En az 10 öğrenci gerekir.
+            </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
               {report.questions.map((q) => (
                 <div
@@ -418,6 +422,13 @@ export const ExamAnalysisPage: React.FC = () => {
                       </>
                     )}
                   </span>
+                  {q.difficultyIndex != null && (
+                    <span className="text-[10px] text-gray-500 mt-1" title="Güçlük indeksi p ve ayırt edicilik D (üst/alt %27)">
+                      p={q.difficultyIndex.toFixed(2)}
+                      {q.discriminationIndex != null && ` · D=${q.discriminationIndex.toFixed(2)}`}
+                    </span>
+                  )}
+                  {q.itemQuality && <span className="text-[10px] font-semibold text-gray-600">{q.itemQuality}</span>}
                 </div>
               ))}
             </div>

@@ -421,7 +421,10 @@ public sealed record QuestionAnalysisDto(
     decimal AccuracyRate,
     IReadOnlyList<OptionDistributionDto> OptionDistribution,
     int MultiMarkCount = 0,
-    bool IsCancelled = false);
+    bool IsCancelled = false,
+    decimal? DifficultyIndex = null,
+    decimal? DiscriminationIndex = null,
+    string? ItemQuality = null);
 
 public sealed record LearningOutcomeAnalysisDto(
     int Id,

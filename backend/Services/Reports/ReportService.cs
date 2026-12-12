@@ -102,11 +102,14 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
                 ["Aralık", "Öğrenci", "%"],
                 a.Histogram.Select(h => (IReadOnlyList<string>)[h.Label, h.Count.ToString(Tr), N(h.Percentage)]).ToList())),
             new("Soru bazlı analiz", Table: new ReportTable(
-                ["Soru", "Puan", "Doğru cevap", "Doğru", "Yanlış", "Boş", "Başarı (%)"],
+                ["Soru", "Puan", "Doğru cevap", "Doğru", "Yanlış", "Boş", "Başarı (%)", "Güçlük (p)", "Ayırt edicilik (D)", "Yorum"],
                 a.Questions.Select(q => (IReadOnlyList<string>)
                 [
                     $"S{q.QuestionNumber}", N(q.PointValue), q.CorrectOptions, q.CorrectCount.ToString(Tr),
-                    q.IncorrectCount.ToString(Tr), q.EmptyCount.ToString(Tr), N(q.AccuracyRate)
+                    q.IncorrectCount.ToString(Tr), q.EmptyCount.ToString(Tr), N(q.AccuracyRate),
+                    q.DifficultyIndex is { } p ? p.ToString("0.00", Tr) : "—",
+                    q.DiscriminationIndex is { } d ? d.ToString("0.00", Tr) : "—",
+                    q.ItemQuality ?? "—"
                 ]).ToList())),
         };
 

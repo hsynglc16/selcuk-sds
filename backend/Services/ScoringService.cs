@@ -1476,7 +1476,8 @@ public sealed class ScoringService(
         var qHeaders = new[]
         {
             "Soru No", "Doğru Şık(lar)", "Puan Değeri", "Doğru Sayısı", "Yanlış Sayısı", "Boş Sayısı",
-            "Doğruluk Oranı (%)", "A (%)", "B (%)", "C (%)", "D (%)", "E (%)", "Boş (%)", "Çift İşaret"
+            "Doğruluk Oranı (%)", "A (%)", "B (%)", "C (%)", "D (%)", "E (%)", "Boş (%)", "Çift İşaret",
+            "Güçlük (p)", "Ayırt Edicilik (D)", "Madde Yorumu"
         };
 
         for (int c = 0; c < qHeaders.Length; c++)
@@ -1503,6 +1504,9 @@ public sealed class ScoringService(
             questionSheet.Cell(qRow, 12).Value = dist.GetValueOrDefault("E");
             questionSheet.Cell(qRow, 13).Value = dist.GetValueOrDefault("Boş");
             questionSheet.Cell(qRow, 14).Value = q.MultiMarkCount;
+            if (q.DifficultyIndex is { } pIdx) questionSheet.Cell(qRow, 15).Value = pIdx;
+            if (q.DiscriminationIndex is { } dIdx) questionSheet.Cell(qRow, 16).Value = dIdx;
+            questionSheet.Cell(qRow, 17).Value = q.ItemQuality ?? string.Empty;
             qRow++;
         }
 
@@ -1745,8 +1749,12 @@ public sealed class ScoringService(
 
         int participatedCount = 0;
 
+        // Madde analizi (güçlük / ayırt edicilik) için öğrenci × soru başarı oranı matrisi (A numarasına göre, iptal hariç).
+        var itemMatrix = new List<(decimal Total, Dictionary<int, decimal> Ratios)>(students.Count);
+
         foreach (var student in students)
         {
+            var itemRatios = new Dictionary<int, decimal>();
             opticalByStudentId.TryGetValue(student.Id, out var record);
             bool hasOptical = record is not null;
             bool isAbsent = !hasOptical && (student.RawScore == -1m || student.FinalExamScore == -1m);
@@ -1827,6 +1835,11 @@ public sealed class ScoringService(
                         }
 
                         computedRaw += qEarned;
+                        if (maxPoints > 0m && studentQuestionScores.ContainsKey(qNo))
+                        {
+                            itemRatios[canon] = Math.Clamp(qEarned / maxPoints, 0m, 1m);
+                        }
+
                         answerDtos.Add(new StudentQuestionAnswerDto(
                             qNo,
                             $"{qEarned:0.##}",
@@ -1869,6 +1882,10 @@ public sealed class ScoringService(
                 bool isCorrect = markKind == MarkKind.Option && IsOptionCorrect(given, correctOptions);
                 decimal earned = isCorrect ? maxPoints : 0m;
                 computedRaw += earned;
+                if (!isAbsent && record is not null)
+                {
+                    itemRatios[canon] = isCorrect ? 1m : 0m;
+                }
 
                 if (isMulti)
                 {
@@ -1944,6 +1961,11 @@ public sealed class ScoringService(
                 finalScore = student.FinalExamScore ?? ClampScore(rawScore + student.ProjectScore + student.BonusScore + student.ManualAdjustment, exam.MaxScore);
             }
 
+            if (!isAbsent && itemRatios.Count > 0)
+            {
+                itemMatrix.Add((finalScore, itemRatios));
+            }
+
             studentDetails.Add(new StudentExamDetailDto(
                 student.Id,
                 student.StudentNumber,
@@ -2016,6 +2038,8 @@ public sealed class ScoringService(
             histogram.Add(new HistogramBucketDto(label, min, max, count, pct));
         }
 
+        var itemStats = ItemAnalysis.Compute(itemMatrix, exam.QuestionCount);
+
         // Soru bazlı doğruluk ve şık dağılımı
         var questionDtos = new List<QuestionAnalysisDto>(exam.QuestionCount);
         for (int qNo = 1; qNo <= exam.QuestionCount; qNo++)
@@ -2064,7 +2088,10 @@ public sealed class ScoringService(
                 accuracy,
                 optionDtos,
                 mCount,
-                qDef?.IsCancelled == true));
+                qDef?.IsCancelled == true,
+                qDef?.IsCancelled == true ? null : itemStats[qNo].Difficulty,
+                qDef?.IsCancelled == true ? null : itemStats[qNo].Discrimination,
+                qDef?.IsCancelled == true ? "İptal" : ItemAnalysis.Quality(itemStats[qNo].Difficulty, itemStats[qNo].Discrimination)));
         }
 
         var accuracyByQuestionNo = questionDtos.ToDictionary(q => q.QuestionNumber, q => q.AccuracyRate);

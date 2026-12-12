@@ -210,6 +210,11 @@ export interface QuestionAnalysisDto {
   optionDistribution: OptionDistributionDto[];
   multiMarkCount?: number;
   isCancelled?: boolean;
+  /** Madde güçlük indeksi p (0–1); yetersiz veride null. */
+  difficultyIndex?: number | null;
+  /** Ayırt edicilik D = p(üst %27) − p(alt %27); yetersiz veride null. */
+  discriminationIndex?: number | null;
+  itemQuality?: string | null;
 }
 
 export interface LearningOutcomeAnalysisDto {
