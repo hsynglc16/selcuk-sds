@@ -88,8 +88,25 @@ veya şifresini sıfırladığı her kullanıcı da geçici şifre alır ve ilk 
 ## Entegrasyonlar
 
 ### Bologna
-Bölüm Başkanı, "Dönem Kurulumu" ekranından bölümün Bologna programını (`https://bologna.selcuk.edu.tr`) okuyarak
-dersleri, AKTS/kredi ve öğrenme çıktılarını sisteme aktarır. Değişiklikler aktarılmadan önce farklar listesiyle gösterilir.
+Bölüm Başkanı, "Dönem Kurulumu" ekranından bölümün Bologna programını (`https://bolognayeni.selcuk.edu.tr`) okuyarak
+dersleri, AKTS ve T/U saatlerini, ders öğrenim çıktılarını ve dersin öğretim elemanlarını sisteme aktarır. Koordinatör dersin
+sorumlusu, dersin diğer öğretim elemanları yardımcı olarak atanır; sistemde hesabı olmayanlar için hesap açılır (e-posta
+selcuk.edu.tr personel rehberinden alınır, ilk girişte şifre değişimi zorunludur). Değişiklikler aktarılmadan önce farklar
+listesiyle gösterilir.
+
+Bölümün program kimliği, programın ders sayfası adresindeki kısımdır:
+`https://bolognayeni.selcuk.edu.tr/<program kimliği>/dersler`. Teknoloji Fakültesi bölümleri:
+
+| Bölüm | Program kimliği |
+|---|---|
+| Bilgisayar Mühendisliği | `teknoloji_fakultesi-bilgisayar_muhendisligi` |
+| Elektrik-Elektronik Mühendisliği | `teknoloji_fakultesi-elektrikelektronik_muhendisligi` |
+| Makine Mühendisliği | `teknoloji_fakultesi-makine_muhendisligi` |
+| Mekatronik Mühendisliği | `teknoloji_fakultesi-mekatronik_muhendisligi` |
+| Metalurji ve Malzeme Mühendisliği | `teknoloji_fakultesi-metalurji_ve_malzeme_muhendisligi` |
+
+Eski `bologna.selcuk.edu.tr` kimlikleri açılışta (migration ve başlangıç verisi) bu kimliklere taşınır. İkinci öğretim
+programları `-io` ekiyle (`teknoloji_fakultesi-bilgisayar_muhendisligi-io`) ayrıca tanımlanabilir.
 
 ### Yapay zekâ (Gemini)
 Anahtar iki yoldan verilir: `Gemini__ApiKey` ortam değişkeni (öncelikli) ya da Sistem Admini ekranı (veritabanında

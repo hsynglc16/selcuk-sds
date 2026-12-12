@@ -771,6 +771,8 @@ export interface TermSetupResultItemDto {
   userCreated: boolean;
   error?: string | null;
   warning?: string | null;
+  /** Bologna "Öğretim Elemanı" rows assigned to the new offering as assistants. */
+  assistantFullNames?: string[];
 }
 
 export interface TermSetupResultDto {

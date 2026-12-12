@@ -151,3 +151,12 @@ export function fetchProgress(summary: BolognaImportSummaryDto): { done: number;
 export function isDecidable(item: BolognaImportItemDto): boolean {
   return item.changeKind !== 'Unchanged' && !item.isBlocked;
 }
+
+/**
+ * Accepts a program id or a pasted bolognayeni.selcuk.edu.tr address
+ * (e.g. https://bolognayeni.selcuk.edu.tr/teknoloji_fakultesi-bilgisayar_muhendisligi/dersler) and returns the id.
+ */
+export function bolognaProgramIdFromInput(value: string): string {
+  const fromUrl = value.match(/bolognayeni\.selcuk\.edu\.tr\/([^/?#\s]+)/i);
+  return (fromUrl ? fromUrl[1] : value).toLowerCase();
+}

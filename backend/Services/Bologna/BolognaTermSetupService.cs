@@ -158,35 +158,32 @@ public sealed class BolognaTermSetupService(
                 audit.Record(AuditActions.OfferingCreated, nameof(CourseOffering), offering.Id,
                     newValues: new { offering.CourseId, offering.TermId, Source = "BolognaTermSetup" }, departmentId: departmentId);
 
-                var instructor = InstructorNames.Parse(listedCourse.CoordinatorName);
+                // Responsible = the list's coordinator (the detail page's when the list cell is empty).
+                var instructor = InstructorNames.Parse(listedCourse.CoordinatorName ?? detail.CoordinatorName);
                 string? responsibleName = null;
                 var userCreated = false;
-                if (instructor is null)
-                {
-                    warning = AppendWarning(warning, "Bologna'da koordinatör yok; sorumlu atanmadı.");
-                }
-                else
-                {
-                    var key = instructor.FullName.ToUpper(TrCulture);
-                    if (!users.TryGetValue(key, out var user))
-                    {
-                        directory ??= await LoadDirectoryAsync(ct);
-                        var entry = directory.GetValueOrDefault(InstructorNames.MatchKey(instructor.FullName));
-                        (user, var emailFromDirectory) = await CreateStaffUserAsync(instructor, departmentId, entry, ct);
-                        users[key] = user;
-                        userCreated = true;
-                        if (!emailFromDirectory)
-                        {
-                            warning = AppendWarning(warning,
-                                "Öğretim elemanı üniversite personel rehberinde bulunamadı; geçici e-posta atandı, Kullanıcılar'dan düzeltin.");
-                        }
-                    }
+                var directoryMisses = 0;
 
+                async Task<UserRef> EnsureUserAsync(InstructorName person)
+                {
+                    var key = person.FullName.ToUpper(TrCulture);
+                    if (users.TryGetValue(key, out var existing)) return existing;
+                    directory ??= await LoadDirectoryAsync(ct);
+                    var entry = directory.GetValueOrDefault(InstructorNames.MatchKey(person.FullName));
+                    var (created, emailFromDirectory) = await CreateStaffUserAsync(person, departmentId, entry, ct);
+                    users[key] = created;
+                    userCreated = true;
+                    if (!emailFromDirectory) directoryMisses++;
+                    return created;
+                }
+
+                async Task AssignAsync(UserRef user, StaffRole role)
+                {
                     var staff = new OfferingStaff
                     {
                         OfferingId = offering.Id,
                         UserId = user.Id,
-                        Role = StaffRole.Responsible,
+                        Role = role,
                         AssignedById = actorId,
                         AssignedAt = DateTime.UtcNow
                     };
@@ -194,11 +191,45 @@ public sealed class BolognaTermSetupService(
                     await db.SaveChangesAsync(ct);
                     audit.Record(AuditActions.StaffAssigned, nameof(OfferingStaff), staff.Id,
                         newValues: new { staff.OfferingId, staff.UserId, staff.Role, Source = "BolognaTermSetup" }, departmentId: departmentId);
+                }
+
+                var assigned = new HashSet<int>();
+                if (instructor is null)
+                {
+                    warning = AppendWarning(warning, "Bologna'da koordinatör yok; sorumlu atanmadı.");
+                }
+                else
+                {
+                    var user = await EnsureUserAsync(instructor);
+                    await AssignAsync(user, StaffRole.Responsible);
+                    assigned.Add(user.Id);
                     responsibleName = user.FullName;
                 }
 
+                // The other "Öğretim Elemanı" rows of the detail page join the offering as assistants (Yardımcı).
+                var assistantNames = new List<string>();
+                foreach (var other in detail.Instructors.Where(i => i.Role == BolognaInstructorRole.Instructor))
+                {
+                    var person = InstructorNames.Parse(other.Name);
+                    if (person is null) continue;
+                    var user = await EnsureUserAsync(person);
+                    if (!assigned.Add(user.Id)) continue;
+                    await AssignAsync(user, StaffRole.Assistant);
+                    assistantNames.Add(user.FullName);
+                }
+
+                if (directoryMisses > 0)
+                {
+                    warning = AppendWarning(warning, directoryMisses == 1
+                        ? "Öğretim elemanı üniversite personel rehberinde bulunamadı; geçici e-posta atandı, Kullanıcılar'dan düzeltin."
+                        : $"{directoryMisses} öğretim elemanı üniversite personel rehberinde bulunamadı; geçici e-posta atandı, Kullanıcılar'dan düzeltin.");
+                }
+
                 await db.SaveChangesAsync(ct);
-                results.Add(new TermSetupResultItemDto(id, code, TermSetupStatus.Created, offering.Id, responsibleName, userCreated, null, warning));
+                results.Add(new TermSetupResultItemDto(id, code, TermSetupStatus.Created, offering.Id, responsibleName, userCreated, null, warning)
+                {
+                    AssistantFullNames = assistantNames
+                });
             }
 
             await db.SaveChangesAsync(ct);
@@ -360,7 +391,7 @@ public sealed class BolognaTermSetupService(
         {
             PersonnelId = personnelId,
             FullName = instructor.FullName.Length > 150 ? instructor.FullName[..150] : instructor.FullName,
-            Title = instructor.Title is { Length: > 100 } t ? t[..100] : instructor.Title,
+            Title = (instructor.Title ?? entry?.Title) is { Length: > 0 } title ? (title.Length > 100 ? title[..100] : title) : null,
             Email = EmailNormalizer.Normalize(email),
             HomeDepartmentId = departmentId,
             PasswordHash = hasher.Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),

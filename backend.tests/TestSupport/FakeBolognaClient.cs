@@ -20,52 +20,63 @@ internal sealed class FakeBolognaClient : IBolognaClient
         return Task.FromResult(Details.GetValueOrDefault(bolognaCourseId, "<html></html>"));
     }
 
-    /// <summary>Minimal list page in the real site's structure.</summary>
-    public static string List(params (int semester, string code, string name, string id, int ects, bool compulsory)[] rows)
-    {
-        var html = new System.Text.StringBuilder();
-        foreach (var group in rows.GroupBy(r => r.semester))
-        {
-            html.Append($"<table><thead><tr><th colspan=\"8\">D&#246;nem {group.Key}</th></tr></thead><tbody>");
-            foreach (var r in group)
-            {
-                html.Append($"<tr><td><b>{r.code}</b></td><td><a onclick=\"sDgetir('{r.id}')\">{r.name}</a></td>" +
-                            $"<td><b>{r.ects}</b></td><td><label>{(r.compulsory ? "Normal Ders (Zorunlu)" : "Seçmeli Ders")}</label></td><td>X</td></tr>");
-            }
-            html.Append("</tbody></table>");
-        }
-        return html.ToString();
-    }
+    /// <summary>Minimal "Ders Planı" page in bolognayeni.selcuk.edu.tr's structure (no coordinator names).</summary>
+    public static string List(params (int semester, string code, string name, string id, int ects, bool compulsory)[] rows) =>
+        ListWithCoordinators(rows.Select(r => (r.semester, r.code, r.name, r.id, r.ects, r.compulsory, string.Empty)).ToArray());
 
-    /// <summary>List page whose last column carries the coordinator ("Koordinatör Adı").</summary>
+    /// <summary>
+    /// "Ders Planı" page: one card per class year ("N. Sınıf"), a season bar ("Güz/Bahar Dönemi") per semester and a
+    /// Kod | Ders Adı | Koordinatör | AKTS | Tip | Dil table whose course links carry the detail key in <c>data-hash</c>.
+    /// </summary>
     public static string ListWithCoordinators(params (int semester, string code, string name, string id, int ects, bool compulsory, string coordinator)[] rows)
     {
-        var html = new System.Text.StringBuilder();
-        foreach (var group in rows.GroupBy(r => r.semester))
+        var html = new System.Text.StringBuilder("<div class=\"card-body p-4 p-lg-5\">");
+        foreach (var year in rows.GroupBy(r => (r.semester + 1) / 2).OrderBy(g => g.Key))
         {
-            html.Append($"<table><thead><tr><th colspan=\"8\">D&#246;nem {group.Key}</th></tr></thead><tbody>");
-            foreach (var r in group)
+            html.Append($"<div class=\"card mb-4\"><div class=\"card-header bg-primary\"><i class=\"fas fa-layer-group\"></i> {year.Key}. S&#305;n&#305;f</div><div class=\"card-body p-0\">");
+            foreach (var group in year.GroupBy(r => r.semester).OrderBy(g => g.Key))
             {
-                html.Append($"<tr><td><b>{r.code}</b></td><td><a onclick=\"sDgetir('{r.id}')\">{r.name}</a></td>" +
-                            $"<td><b>{r.ects}</b></td><td><label>{(r.compulsory ? "Normal Ders (Zorunlu)" : "Seçmeli Ders")}</label></td>" +
-                            $"<td>{r.coordinator}</td></tr>");
+                html.Append($"<div class=\"p-3 bg-light border-bottom\"><i class=\"fas fa-leaf\"></i> {(group.Key % 2 == 1 ? "Güz" : "Bahar")} Dönemi</div>");
+                html.Append("<div class=\"table-responsive\"><table class=\"table\"><thead><tr><th>Kod</th><th>Ders Adı</th><th>Koordinatör</th>" +
+                            "<th>AKTS</th><th>Tip</th><th>Dil</th></tr></thead><tbody>");
+                foreach (var r in group)
+                {
+                    html.Append($"<tr><td class=\"ps-3 course-code\">{r.code}</td><td class=\"fw-bold\"><a href=\"javascript:void(0)\" " +
+                                $"class=\"course-detail-trigger\" data-hash=\"{r.id}\"> {r.name} </a></td><td class=\"small\">{r.coordinator}</td>" +
+                                $"<td class=\"text-center\">{r.ects}</td><td><span class=\"badge\">{(r.compulsory ? "Normal Ders (Zorunlu)" : "Seçmeli Ders")}</span></td>" +
+                                "<td>TÜRKÇE</td></tr>");
+                }
+                html.Append("</tbody></table></div>");
             }
-            html.Append("</tbody></table>");
+            html.Append("</div></div>");
         }
-        return html.ToString();
+        return html.Append("</div>").ToString();
     }
 
-    /// <summary>Detail page with the "Teorik Saati / Uygulama Saati" label, so the hours are parsed.</summary>
+    /// <summary>Detail fragment with the "Teorik Saati / Uygulama Saati" header, so the hours are parsed.</summary>
     public static string Detail(int theory, int practice, params string[] outcomes) =>
-        "<table><tbody><tr><td>Teorik Saati / Uygulama Saati</td>" +
-        $"<td><span class=\"arrowed-right\">{theory} / {practice}</span></td></tr></tbody></table>" +
-        OutcomeTable(outcomes);
+        DetailWithStaff(theory, practice, [], outcomes);
 
-    /// <summary>Detail page without the hours label: hours are unknown (null).</summary>
+    /// <summary>Detail fragment with a "DERS ÖĞRETİM ÜYELERİ" table: (type, name) rows such as ("Koordinatör", "SEMA SERVİ").</summary>
+    public static string DetailWithStaff(int theory, int practice, (string type, string name)[] staff, params string[] outcomes) =>
+        "<div class=\"course-detail-container px-3\"><table class=\"table\"><tr class=\"bg-light\"><th>Dönem</th><th>Dersin Kodu</th>" +
+        $"<th>Teorik Saati / Uygulama Saati</th><th>Dersin AKTS (ECTS)</th></tr><tr><td> 1 </td><td> X </td><td> {theory} / {practice} </td><td> 5 </td></tr></table>" +
+        StaffTable(staff) + OutcomeTable(outcomes) + "</div>";
+
+    /// <summary>Detail fragment without the hours header: hours are unknown (null).</summary>
     public static string DetailNoHours(params string[] outcomes) => OutcomeTable(outcomes);
 
+    private static string StaffTable((string type, string name)[] staff) =>
+        staff.Length == 0
+            ? string.Empty
+            : "<div class=\"mb-4\"><div class=\"bg-light border p-2\">DERS ÖĞRETİM ÜYELERİ</div><table class=\"table\"><thead><tr>" +
+              "<th>Öğretim Üye Tipi</th><th>Adı Soyadı</th></tr></thead><tbody>" +
+              string.Concat(staff.Select(x => $"<tr><td> {x.type} </td><td class=\"text-uppercase\"> {x.name} </td></tr>")) +
+              "</tbody></table></div>";
+
     private static string OutcomeTable(string[] outcomes) =>
-        "<table><thead><tr><th>DERS ÖĞRENİM ÇIKTILARI</th></tr></thead><tbody>" +
-        string.Concat(outcomes.Select((o, i) => $"<tr><td>D.Ö.Ç.{i + 1}</td><td>{o}</td><td>İyi</td></tr>")) +
-        "</tbody></table>";
+        "<div class=\"mb-4\"><div class=\"bg-light border p-2 text-uppercase\">Ders Öğrenim Çıktıları</div><table class=\"table\">" +
+        "<thead><tr><th>NO</th><th>DERS ÖĞRENİM ÇIKTILARI</th></tr></thead><tbody>" +
+        string.Concat(outcomes.Select((o, i) => $"<tr><td class=\"text-center\"> {i + 1} </td><td><div> {o} </div></td></tr>")) +
+        "</tbody></table></div>";
 }

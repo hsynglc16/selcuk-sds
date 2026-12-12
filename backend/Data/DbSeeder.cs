@@ -3,6 +3,7 @@ using SelcukSDS.Api.Common;
 using SelcukSDS.Api.Domain;
 using SelcukSDS.Api.Domain.Entities;
 using SelcukSDS.Api.Services;
+using SelcukSDS.Api.Services.Bologna;
 
 namespace SelcukSDS.Api.Data;
 
@@ -257,14 +258,14 @@ public static class DbSeeder
         logger.LogInformation("Seed: demo dönem, bölüm başkanı, öğretim elemanları ve ders açılışları hazır.");
     }
 
-    /// <summary>Technology Faculty departments and their program ids on bologna.selcuk.edu.tr (/tr/Dersler/{id}).</summary>
+    /// <summary>Technology Faculty departments and their program ids on bolognayeni.selcuk.edu.tr (/{id}/dersler).</summary>
     internal static readonly (string Code, string Name, string BolognaProgramId)[] TechnologyDepartments =
     [
-        ("BM", "Bilgisayar Mühendisliği", "teknoloji-bilgisayar_muhendisligi-bilgisayar_muhendisligi-lisans"),
-        ("EEM", "Elektrik-Elektronik Mühendisliği", "teknoloji-elektrik_elektronik_muhendisligi-elektrik_elektronik_muhendisligi-lisans"),
-        ("MM", "Makine Mühendisliği", "teknoloji-makine_muhendisligi-makine_muhendisligi-lisans"),
-        ("MEK", "Mekatronik Mühendisliği", "teknoloji-mekatronik_muhendisligi-mekatronik_muhendisligi-lisans"),
-        ("MMM", "Metalurji ve Malzeme Mühendisliği", "teknoloji-metalurji_ve_malzeme_muhendisligi-metalurji_ve_malzeme_muhendisligi-lisans")
+        ("BM", "Bilgisayar Mühendisliği", "teknoloji_fakultesi-bilgisayar_muhendisligi"),
+        ("EEM", "Elektrik-Elektronik Mühendisliği", "teknoloji_fakultesi-elektrikelektronik_muhendisligi"),
+        ("MM", "Makine Mühendisliği", "teknoloji_fakultesi-makine_muhendisligi"),
+        ("MEK", "Mekatronik Mühendisliği", "teknoloji_fakultesi-mekatronik_muhendisligi"),
+        ("MMM", "Metalurji ve Malzeme Mühendisliği", "teknoloji_fakultesi-metalurji_ve_malzeme_muhendisligi")
     ];
 
     private static async Task<Department> EnsureDepartmentAsync(
@@ -273,10 +274,13 @@ public static class DbSeeder
         var dept = await db.Departments.FirstOrDefaultAsync(d => d.FacultyId == facultyId && d.Code == code, ct);
         if (dept is not null)
         {
-            // Fill a missing program id only; one set by Dekanlık is never overwritten.
-            if (string.IsNullOrWhiteSpace(dept.BolognaProgramId))
+            // Fill a missing program id, or move an old bologna.selcuk.edu.tr id to the new site;
+            // any other id set by Dekanlık is never overwritten.
+            if (string.IsNullOrWhiteSpace(dept.BolognaProgramId) || BolognaPrograms.LegacyIds.ContainsKey(dept.BolognaProgramId))
             {
-                dept.BolognaProgramId = bolognaProgramId;
+                dept.BolognaProgramId = string.IsNullOrWhiteSpace(dept.BolognaProgramId)
+                    ? bolognaProgramId
+                    : BolognaPrograms.Normalize(dept.BolognaProgramId);
                 await db.SaveChangesAsync(ct);
             }
 

@@ -59,7 +59,7 @@ public sealed class CourseConfiguration : IEntityTypeConfiguration<Course>
         b.Property(x => x.CourseCode).HasMaxLength(20).IsRequired();
         b.Property(x => x.CourseName).HasMaxLength(200).IsRequired();
         b.Property(x => x.Ects).HasPrecision(4, 1);
-        b.Property(x => x.BolognaCourseId).HasMaxLength(20);
+        b.Property(x => x.BolognaCourseId).HasMaxLength(128);
         b.Property(x => x.CourseType).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.IsActiveInCatalog).HasDefaultValue(true);
 

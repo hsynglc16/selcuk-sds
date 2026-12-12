@@ -120,7 +120,7 @@ export const BolognaTermSetupPage: React.FC = () => {
     >
       <SectionHeader
         title="Dönemi Bologna'dan Başlat"
-        description="Dönemin tüm derslerini Bologna'dan getirin, bu dönem açılmayacak olanların işaretini kaldırın ve kaydedin. Dersler katalog ve öğrenme çıktılarıyla birlikte açılır, koordinatör sorumlu olarak atanır."
+        description="Dönemin tüm derslerini Bologna'dan getirin, bu dönem açılmayacak olanların işaretini kaldırın ve kaydedin. Dersler katalog ve öğrenme çıktılarıyla birlikte açılır; Bologna\'daki koordinatör sorumlu, dersin diğer öğretim elemanları yardımcı olarak atanır."
       />
       <Alert kind="error" message={error} onClose={() => setError(null)} />
 
@@ -251,6 +251,11 @@ export const BolognaTermSetupPage: React.FC = () => {
                       <td className={tdClass}>
                         {r.responsibleFullName ?? '—'}
                         {r.userCreated && <span className="ml-1 text-[11px] text-amber-800">(yeni hesap)</span>}
+                        {(r.assistantFullNames?.length ?? 0) > 0 && (
+                          <span className="block text-[11px] text-gray-500">
+                            Yardımcı: {r.assistantFullNames!.join(', ')}
+                          </span>
+                        )}
                       </td>
                       <td className={`${tdClass} text-gray-600`}>{r.error ?? r.warning ?? ''}</td>
                     </tr>

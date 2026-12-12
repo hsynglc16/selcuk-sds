@@ -85,6 +85,10 @@ public enum TermSetupStatus { Created, AlreadyOffered, Failed }
 
 public sealed record TermSetupResultItemDto(
     string BolognaCourseId, string? Code, TermSetupStatus Status, int? OfferingId, string? ResponsibleFullName,
-    bool UserCreated, string? Error, string? Warning);
+    bool UserCreated, string? Error, string? Warning)
+{
+    /// <summary>Bologna "Öğretim Elemanı" rows assigned to the new offering as assistants.</summary>
+    public IReadOnlyList<string> AssistantFullNames { get; init; } = [];
+}
 
 public sealed record TermSetupResultDto(IReadOnlyList<TermSetupResultItemDto> Results);

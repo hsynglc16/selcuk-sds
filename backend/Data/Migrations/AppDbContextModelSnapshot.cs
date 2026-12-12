@@ -337,8 +337,8 @@ namespace SelcukSDS.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("BolognaCourseId")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
 
                     b.Property<string>("ChangeKind")
                         .IsRequired()
@@ -460,8 +460,8 @@ namespace SelcukSDS.Api.Data.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("BolognaCourseId")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
 
                     b.Property<string>("CourseCode")
                         .IsRequired()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diffOutcomes, fetchProgress, fieldChanges, nextFetchAction } from '../lib/bologna';
+import { bolognaProgramIdFromInput, diffOutcomes, fetchProgress, fieldChanges, nextFetchAction } from '../lib/bologna';
 import { getOfferingCapabilities, outcomeSetUpgrade } from '../lib/access';
 import type { BolognaImportSummaryDto, CourseFieldsDto, MeProfileDto, TermStatus } from '../types';
 
@@ -96,5 +96,18 @@ describe('Çıktı sürümü yükseltme uç durumları', () => {
   it('Güncel sürümde veya açılış yokken bant bilgisi dönmez', () => {
     expect(outcomeSetUpgrade({ outcomeSetVersionNo: 2, latestOutcomeSetVersionNo: 2 })).toBeNull();
     expect(outcomeSetUpgrade(undefined)).toBeNull();
+  });
+});
+
+describe('bolognaProgramIdFromInput', () => {
+  it('extracts the program id from a pasted bolognayeni address', () => {
+    expect(bolognaProgramIdFromInput('https://bolognayeni.selcuk.edu.tr/teknoloji_fakultesi-bilgisayar_muhendisligi/dersler'))
+      .toBe('teknoloji_fakultesi-bilgisayar_muhendisligi');
+    expect(bolognaProgramIdFromInput('bolognayeni.selcuk.edu.tr/Teknoloji_Fakultesi-Makine_Muhendisligi'))
+      .toBe('teknoloji_fakultesi-makine_muhendisligi');
+  });
+
+  it('leaves a typed id as is (lower-cased)', () => {
+    expect(bolognaProgramIdFromInput('Teknoloji_fakultesi-mekatronik_muhendisligi')).toBe('teknoloji_fakultesi-mekatronik_muhendisligi');
   });
 });

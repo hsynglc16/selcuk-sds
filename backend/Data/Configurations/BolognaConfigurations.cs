@@ -62,7 +62,7 @@ public sealed class BolognaImportItemConfiguration : IEntityTypeConfiguration<Bo
         b.Property(x => x.CourseName).HasMaxLength(200).IsRequired();
         b.Property(x => x.Ects).HasPrecision(4, 1);
         b.Property(x => x.CourseType).HasConversion<string>().HasMaxLength(20);
-        b.Property(x => x.BolognaCourseId).HasMaxLength(20);
+        b.Property(x => x.BolognaCourseId).HasMaxLength(128);
         b.Property(x => x.OutcomesJson).HasColumnType("jsonb").IsRequired();
         b.Property(x => x.ChangeKind).HasConversion<string>().HasMaxLength(20).IsRequired();
         b.Property(x => x.DetailStatus).HasConversion<string>().HasMaxLength(20).IsRequired();

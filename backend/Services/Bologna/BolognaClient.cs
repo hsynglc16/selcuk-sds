@@ -4,25 +4,28 @@ public sealed class BolognaUnavailableException(string message, Exception? inner
 
 public interface IBolognaClient
 {
+    /// <summary>The program's "Ders Planı" page: <c>/{programId}/dersler</c>.</summary>
     Task<string> GetCourseListHtmlAsync(string programId, CancellationToken ct);
+
+    /// <summary>Course detail fragment; <paramref name="bolognaCourseId"/> is the list row's <c>data-hash</c>.</summary>
     Task<string> GetCourseDetailHtmlAsync(string programId, string bolognaCourseId, CancellationToken ct);
 }
 
-/// <summary>HTTP access to bologna.selcuk.edu.tr. No caching: every import reads the live site.</summary>
+/// <summary>HTTP access to bolognayeni.selcuk.edu.tr. No caching: every import reads the live site.</summary>
 public sealed class BolognaClient(HttpClient http) : IBolognaClient
 {
-    public const string BaseUrl = "https://bologna.selcuk.edu.tr";
+    public const string BaseUrl = BolognaPrograms.BaseUrl;
 
     public Task<string> GetCourseListHtmlAsync(string programId, CancellationToken ct) =>
-        GetAsync($"{BaseUrl}/tr/Dersler/{Uri.EscapeDataString(programId)}", ct);
+        GetAsync(BolognaPrograms.CourseListUrl(programId), ct);
 
     public Task<string> GetCourseDetailHtmlAsync(string programId, string bolognaCourseId, CancellationToken ct) =>
-        GetAsync($"{BaseUrl}/Home/IDersAyrinti?id={Uri.EscapeDataString(bolognaCourseId)}&lang=tr&programId={Uri.EscapeDataString(programId)}", ct);
+        GetAsync($"{BaseUrl}/ajax/ajax_course_details.php?hash={Uri.EscapeDataString(bolognaCourseId)}", ct);
 
     private async Task<string> GetAsync(string url, CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(TimeSpan.FromSeconds(15));
+        cts.CancelAfter(TimeSpan.FromSeconds(20));
         try
         {
             using var response = await http.GetAsync(url, cts.Token);
@@ -38,4 +41,33 @@ public sealed class BolognaClient(HttpClient http) : IBolognaClient
             throw new BolognaUnavailableException("Bologna sitesine ulaşılamadı.", ex);
         }
     }
+}
+
+/// <summary>
+/// Program ids of bolognayeni.selcuk.edu.tr: the first path segment of a program page, e.g.
+/// <c>teknoloji_fakultesi-bilgisayar_muhendisligi</c> in <c>/teknoloji_fakultesi-bilgisayar_muhendisligi/dersler</c>.
+/// </summary>
+public static class BolognaPrograms
+{
+    public const string BaseUrl = "https://bolognayeni.selcuk.edu.tr";
+
+    /// <summary>Technology Faculty programs: old bologna.selcuk.edu.tr id → new site id.</summary>
+    public static readonly IReadOnlyDictionary<string, string> LegacyIds = new Dictionary<string, string>
+    {
+        ["teknoloji-bilgisayar_muhendisligi-bilgisayar_muhendisligi-lisans"] = "teknoloji_fakultesi-bilgisayar_muhendisligi",
+        ["teknoloji-elektrik_elektronik_muhendisligi-elektrik_elektronik_muhendisligi-lisans"] = "teknoloji_fakultesi-elektrikelektronik_muhendisligi",
+        ["teknoloji-makine_muhendisligi-makine_muhendisligi-lisans"] = "teknoloji_fakultesi-makine_muhendisligi",
+        ["teknoloji-mekatronik_muhendisligi-mekatronik_muhendisligi-lisans"] = "teknoloji_fakultesi-mekatronik_muhendisligi",
+        ["teknoloji-metalurji_ve_malzeme_muhendisligi-metalurji_ve_malzeme_muhendisligi-lisans"] = "teknoloji_fakultesi-metalurji_ve_malzeme_muhendisligi"
+    };
+
+    /// <summary>Maps a known old-site id to its new id; anything else is returned unchanged.</summary>
+    public static string Normalize(string programId)
+    {
+        var id = programId.Trim();
+        return LegacyIds.TryGetValue(id, out var mapped) ? mapped : id;
+    }
+
+    public static string CourseListUrl(string programId) =>
+        $"{BaseUrl}/{Uri.EscapeDataString(Normalize(programId))}/dersler";
 }

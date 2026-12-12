@@ -41,6 +41,48 @@ public class BolognaTermSetupTests
     }
 
     [Fact]
+    public async Task Instructors_on_the_detail_page_join_the_offering_as_assistants_with_one_account_each()
+    {
+        var (f, client, esmaId) = await ArrangeAsync();
+        client.Details["38467"] = FakeBolognaClient.DetailWithStaff(4, 0,
+            [("Öğretim Elemanı", "ESMA ERYILMAZ DOĞAN"), ("Öğretim Elemanı", "AHMET YENİ"), ("Koordinatör", "SEMA SERVİ"), ("", "SEMA SERVİ")],
+            "Türev alabilme");
+        var directory = new FakeStaffDirectory(new StaffDirectoryEntry(
+            "Doç. Dr.", "Ahmet Yeni", "ayeni@selcuk.edu.tr", null, "Bilgisayar Mühendisliği", "Teknoloji Fakültesi"));
+
+        var result = Ok(await Controller(f, f.HeadBmId, client, directory).Setup(f.BmId,
+            new TermSetupRequest { TermId = f.ActiveTermId, BolognaCourseIds = ["38467"] }, default));
+
+        var item = Assert.Single(result.Results);
+        Assert.Equal((TermSetupStatus.Created, "Sema Servi"), (item.Status, item.ResponsibleFullName));
+        Assert.Equal(new[] { "Esma Eryılmaz Doğan", "Ahmet Yeni" }, item.AssistantFullNames);
+
+        var staff = await f.Db.OfferingStaff.Where(s => s.OfferingId == item.OfferingId).ToListAsync();
+        Assert.Equal(3, staff.Count);
+        Assert.Contains(staff, s => s.UserId == esmaId && s.Role == StaffRole.Assistant);
+        var ahmet = await f.Db.Users.SingleAsync(u => u.FullName == "Ahmet Yeni");
+        Assert.Equal(("ayeni@selcuk.edu.tr", "Doç. Dr.", true), (ahmet.Email, ahmet.Title, ahmet.MustChangePassword));
+        Assert.Contains(staff, s => s.UserId == ahmet.Id && s.Role == StaffRole.Assistant);
+        Assert.Equal(1, await f.Db.Users.CountAsync(u => u.FullName == "Sema Servi"));
+        Assert.Equal(3, await f.Db.AuditLogs.CountAsync(a => a.Action == AuditActions.StaffAssigned));
+        // Sema Servi is not in this directory: one placeholder e-mail, one warning.
+        Assert.Contains("personel rehberinde bulunamadı", item.Warning);
+    }
+
+    [Fact]
+    public async Task Empty_list_coordinator_falls_back_to_the_detail_page_coordinator()
+    {
+        var (f, client, _) = await ArrangeAsync();
+        client.ListHtml = FakeBolognaClient.ListWithCoordinators((1, "3301158", "LİNEER CEBİR", "60000", 6, true, ""));
+        client.Details["60000"] = FakeBolognaClient.DetailWithStaff(3, 0, [("Koordinatör", "NURETTİN DOĞAN")], "Matris işlemleri yapar");
+
+        var result = Ok(await Controller(f, f.HeadBmId, client).Setup(f.BmId,
+            new TermSetupRequest { TermId = f.ActiveTermId, BolognaCourseIds = ["60000"] }, default));
+
+        Assert.Equal("Nurettin Doğan", Assert.Single(result.Results).ResponsibleFullName);
+    }
+
+    [Fact]
     public async Task Coordinator_missing_from_the_directory_gets_a_placeholder_and_a_warning()
     {
         var (f, client, _) = await ArrangeAsync();

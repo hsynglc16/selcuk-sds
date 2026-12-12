@@ -7,6 +7,7 @@ using SelcukSDS.Api.Data;
 using SelcukSDS.Api.Domain;
 using SelcukSDS.Api.Domain.Entities;
 using SelcukSDS.Api.Services.Audit;
+using SelcukSDS.Api.Services.Bologna;
 
 namespace SelcukSDS.Api.Controllers;
 
@@ -74,9 +75,12 @@ public sealed class DepartmentsController(AppDbContext db, IAuditLogger audit) :
         return Ok(await Project(db.Departments.AsNoTracking().Where(d => d.Id == id)).FirstAsync(ct));
     }
 
-    /// <summary>The request regex already rejects whitespace; an empty value clears the program id.</summary>
+    /// <summary>
+    /// The request regex already rejects whitespace; an empty value clears the program id and a known
+    /// old bologna.selcuk.edu.tr id is stored as its bolognayeni.selcuk.edu.tr id.
+    /// </summary>
     private static string? NormalizeProgramId(string? programId) =>
-        string.IsNullOrEmpty(programId) ? null : programId;
+        string.IsNullOrEmpty(programId) ? null : BolognaPrograms.Normalize(programId);
 
     private IQueryable<DepartmentDto> Project(IQueryable<Department> query) =>
         query.Select(d => new DepartmentDto(

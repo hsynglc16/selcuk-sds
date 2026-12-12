@@ -30,6 +30,7 @@ import {
 } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { TERM_SEASON_LABELS, TERM_STATUS_LABELS, nextTermStatus } from '../lib/access';
+import { bolognaProgramIdFromInput } from '../lib/bologna';
 import type { DepartmentDto, OrgRole, TermDto, TermSeason } from '../types';
 
 type FacultyTab = 'terms' | 'departments' | 'roles' | 'grading' | 'optical' | 'reports';
@@ -407,11 +408,11 @@ export const DepartmentsSection: React.FC = () => {
                 id="dept-bologna"
                 maxLength={200}
                 pattern="[a-z0-9_\-]+"
-                placeholder="teknoloji-bilgisayar_muhendisligi-bilgisayar_muhendisligi-lisans"
+                placeholder="teknoloji_fakultesi-bilgisayar_muhendisligi"
                 value={form.bolognaProgramId}
                 onChange={(e) => {
                   setBolognaError(null);
-                  setForm({ ...form, bolognaProgramId: e.target.value.toLowerCase() });
+                  setForm({ ...form, bolognaProgramId: bolognaProgramIdFromInput(e.target.value) });
                 }}
                 onBlur={() => setForm((f) => ({ ...f, bolognaProgramId: f.bolognaProgramId.trim() }))}
                 title="Yalnızca küçük harf (a-z), rakam, alt çizgi (_) ve tire (-)"
@@ -420,7 +421,8 @@ export const DepartmentsSection: React.FC = () => {
                 className={inputClass}
               />
               <p id="dept-bologna-help" className="mt-1 text-[11px] text-gray-500">
-                bologna.selcuk.edu.tr/tr/Dersler/<strong>kimlik</strong> adresindeki son bölüm. Boş bırakılabilir.
+                bolognayeni.selcuk.edu.tr/<strong>kimlik</strong>/dersler adresindeki program kısmı; ders sayfasının adresini
+                yapıştırabilirsiniz. Boş bırakılabilir.
               </p>
               {bolognaError && (
                 <p id="dept-bologna-error" role="alert" className="mt-1 text-[11px] font-semibold text-red-600">
