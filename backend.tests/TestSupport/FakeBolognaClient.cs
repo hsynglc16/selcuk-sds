@@ -13,6 +13,15 @@ internal sealed class FakeBolognaClient : IBolognaClient
     public Task<string> GetCourseListHtmlAsync(string programId, CancellationToken ct) =>
         ListUnavailable ? throw new BolognaUnavailableException("down") : Task.FromResult(ListHtml ?? string.Empty);
 
+    /// <summary>Base addresses asked for by the explicit-address overload (System Admin connection test).</summary>
+    public List<string> RequestedBaseUrls { get; } = new();
+
+    public Task<string> GetCourseListHtmlAsync(string baseUrl, string programId, CancellationToken ct)
+    {
+        RequestedBaseUrls.Add(baseUrl);
+        return GetCourseListHtmlAsync(programId, ct);
+    }
+
     public Task<string> GetCourseDetailHtmlAsync(string programId, string bolognaCourseId, CancellationToken ct)
     {
         Interlocked.Increment(ref DetailCalls);

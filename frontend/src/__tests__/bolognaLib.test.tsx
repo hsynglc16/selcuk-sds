@@ -110,4 +110,21 @@ describe('bolognaProgramIdFromInput', () => {
   it('leaves a typed id as is (lower-cased)', () => {
     expect(bolognaProgramIdFromInput('Teknoloji_fakultesi-mekatronik_muhendisligi')).toBe('teknoloji_fakultesi-mekatronik_muhendisligi');
   });
+
+  it('uses the Bologna address configured by the System Admin', () => {
+    const base = 'https://bologna2.selcuk.edu.tr/';
+    expect(bolognaProgramIdFromInput('https://bologna2.selcuk.edu.tr/teknoloji_fakultesi-makine_muhendisligi/dersler', base))
+      .toBe('teknoloji_fakultesi-makine_muhendisligi');
+    expect(bolognaProgramIdFromInput('http://www.bologna2.selcuk.edu.tr/Teknoloji_Fakultesi-Mekatronik_Muhendisligi', base))
+      .toBe('teknoloji_fakultesi-mekatronik_muhendisligi');
+    // A site under a sub-path, e.g. https://www.selcuk.edu.tr/bologna
+    expect(bolognaProgramIdFromInput('https://www.selcuk.edu.tr/bologna/teknoloji_fakultesi-bilgisayar_muhendisligi/dersler', 'https://www.selcuk.edu.tr/bologna'))
+      .toBe('teknoloji_fakultesi-bilgisayar_muhendisligi');
+  });
+
+  it('does not take a path from another site as a program id source', () => {
+    // An address on a different host is left untouched; the backend validation then rejects it.
+    expect(bolognaProgramIdFromInput('https://bolognayeni.selcuk.edu.tr/x/dersler', 'https://bologna2.selcuk.edu.tr'))
+      .toBe('https://bolognayeni.selcuk.edu.tr/x/dersler');
+  });
 });

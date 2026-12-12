@@ -18,6 +18,11 @@ public sealed class DepartmentsController(AppDbContext db, IAuditLogger audit) :
     public async Task<ActionResult<IReadOnlyList<DepartmentDto>>> List(CancellationToken ct) =>
         Ok(await Project(db.Departments.AsNoTracking().OrderBy(d => d.Name)).ToListAsync(ct));
 
+    /// <summary>The Bologna site address in use (System Admin setting), e.g. to read program ids from pasted page addresses.</summary>
+    [HttpGet("bologna-source")]
+    public ActionResult<BolognaSourceInfoDto> BolognaSource([FromServices] BolognaSourceSettings source) =>
+        Ok(new BolognaSourceInfoDto(source.BaseUrl));
+
     [HttpPost]
     [Authorize(Policy = Policies.FacultyManagement)]
     public async Task<ActionResult<DepartmentDto>> Create([FromBody] SaveDepartmentRequest request, CancellationToken ct)

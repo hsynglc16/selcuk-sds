@@ -140,3 +140,6 @@ public sealed record AuditLogFilterOptionsDto(
 public sealed record AuditLogOptionDto(int Id, string Label);
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
+
+/// <summary>Bologna sitesinin kullanımdaki adresi (Sistem Admini ayarı).</summary>
+public sealed record BolognaSourceInfoDto(string BaseUrl);

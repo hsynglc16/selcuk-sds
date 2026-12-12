@@ -112,6 +112,14 @@ Bölümün program kimliği, programın ders sayfası adresindeki kısımdır:
 Eski `bologna.selcuk.edu.tr` kimlikleri açılışta (migration ve başlangıç verisi) bu kimliklere taşınır. İkinci öğretim
 programları `-io` ekiyle (`teknoloji_fakultesi-bilgisayar_muhendisligi-io`) ayrıca tanımlanabilir.
 
+**Bologna adresi değişirse:** Sistem Admini, Sistem Yönetimi > **Bologna Kaynağı** sekmesinde yeni site adresini girer
+(varsayılan `https://bolognayeni.selcuk.edu.tr`). "Bağlantıyı Test Et" bir Teknoloji Fakültesi programının ders listesini
+yeni adresten okuyup ders sayısını gösterir; test başarısızsa kaydetmeden önce uyarı verilir. Adres http(s) olmalı; soru
+işareti, `#`, kullanıcı adı/şifre ve yerel/iç ağ adresleri kabul edilmez. Değişiklik işlem kaydına yazılır ve yeniden
+başlatma gerekmeden sonraki aktarımlar bu adresten yapılır; Dekanlık > Bölümler'deki adres yapıştırma da bu adresi tanır.
+Ekranda değer yoksa yerleşik varsayılan kullanılır. Yalnızca adres değiştiyse kod değişikliği gerekmez; sitenin sayfa yapısı
+(tablolar, başlıklar) değişirse okuyucunun (`BolognaHtmlParser`) güncellenmesi gerekir.
+
 ### Yapay zekâ (Gemini)
 Anahtar iki yoldan verilir: `Gemini__ApiKey` ortam değişkeni (öncelikli) ya da Sistem Admini ekranı (veritabanında
 AES-GCM ile şifreli saklanır, ekranda yalnızca son 4 karakteri görünür). Anahtar hiçbir zaman depoya yazılmaz. Kullanıldığı yerler:

@@ -12,6 +12,7 @@ using SelcukSDS.Api.Domain.Entities;
 using SelcukSDS.Api.Services;
 using SelcukSDS.Api.Services.Ai;
 using SelcukSDS.Api.Services.Audit;
+using SelcukSDS.Api.Services.Bologna;
 using SelcukSDS.Api.Services.SystemAdmin;
 
 namespace SelcukSDS.Api.Controllers;
@@ -31,6 +32,8 @@ public sealed class SystemAdminController(
     AiRuntimeSettings aiSettings,
     SettingsProtector protector,
     IGeminiClient gemini,
+    BolognaSourceSettings bolognaSource,
+    IBolognaClient bologna,
     IWebHostEnvironment environment) : ApiControllerBase
 {
     private const string EntityUser = nameof(User);
@@ -277,6 +280,88 @@ public sealed class SystemAdminController(
         }
     }
 
+    // ---------- Bologna kaynak adresi ----------
+
+    [HttpGet("bologna-settings")]
+    public async Task<ActionResult<BolognaSourceDto>> GetBolognaSettings(CancellationToken ct) => Ok(await BolognaDtoAsync(ct));
+
+    /// <summary>
+    /// Bologna sitesinin adresi. Site adresi değişirse kod değiştirmeden buradan güncellenir; tüm aktarımlar
+    /// (ders listesi, ders ayrıntısı, öğrenim çıktıları, öğretim elemanları) yeni adresten okunur. Boş: yerleşik adres.
+    /// </summary>
+    [HttpPut("bologna-settings")]
+    public async Task<ActionResult<BolognaSourceDto>> UpdateBolognaSettings([FromBody] UpdateBolognaSourceRequest request, CancellationToken ct)
+    {
+        var old = bolognaSource.BaseUrl;
+        string next;
+        if (string.IsNullOrWhiteSpace(request.BaseUrl))
+        {
+            var existing = await db.SystemSettings.FindAsync([BolognaSourceSettings.BaseUrlSetting], ct);
+            if (existing is not null) db.SystemSettings.Remove(existing);
+            next = BolognaSourceSettings.DefaultBaseUrl;
+        }
+        else
+        {
+            var normalized = BolognaSourceSettings.Normalize(request.BaseUrl);
+            if (normalized is null)
+                return ValidationFailure(["Geçerli bir http(s) adresi girin (ör. https://bolognayeni.selcuk.edu.tr). Soru işareti (?) veya # içeremez."]);
+            await UpsertAsync(BolognaSourceSettings.BaseUrlSetting, normalized, secret: false, currentUser.RequireUserId(), ct);
+            next = normalized;
+        }
+
+        audit.Record(AuditActions.SystemSettingChanged, "SystemSetting", "Bologna",
+            oldValues: new { BolognaAdresi = old }, newValues: new { BolognaAdresi = next });
+        await db.SaveChangesAsync(ct);
+        bolognaSource.Invalidate();
+        return Ok(await BolognaDtoAsync(ct));
+    }
+
+    /// <summary>
+    /// Verilen (ya da kayıtlı) adreste bir programın ders listesini okumayı dener; kaç ders okunduğunu ya da
+    /// anlaşılır hatayı döndürür. Hiçbir veri kaydedilmez.
+    /// </summary>
+    [HttpPost("bologna-settings/test")]
+    public async Task<ActionResult<BolognaSourceTestDto>> TestBologna([FromBody] TestBolognaSourceRequest? request, CancellationToken ct)
+    {
+        var baseUrl = string.IsNullOrWhiteSpace(request?.BaseUrl) ? bolognaSource.BaseUrl : BolognaSourceSettings.Normalize(request.BaseUrl);
+        if (baseUrl is null)
+            return ValidationFailure(["Geçerli bir http(s) adresi girin (ör. https://bolognayeni.selcuk.edu.tr). Soru işareti (?) veya # içeremez."]);
+
+        var programId = string.IsNullOrWhiteSpace(request?.ProgramId)
+            ? await db.Departments.AsNoTracking().Where(d => d.IsActive && d.BolognaProgramId != null && d.BolognaProgramId != "")
+                .OrderBy(d => d.Id).Select(d => d.BolognaProgramId).FirstOrDefaultAsync(ct)
+            : request.ProgramId.Trim();
+        if (string.IsNullOrWhiteSpace(programId))
+            return Ok(new BolognaSourceTestDto(false, "Denenecek program yok: hiçbir bölüme Bologna program kimliği tanımlanmamış.", baseUrl, null, 0, null));
+
+        var watch = Stopwatch.StartNew();
+        string html;
+        try
+        {
+            html = await bologna.GetCourseListHtmlAsync(baseUrl, programId, ct);
+        }
+        catch (BolognaUnavailableException e)
+        {
+            return Ok(new BolognaSourceTestDto(false, $"Adrese ulaşılamadı ({e.Message}).", baseUrl, programId, 0, watch.ElapsedMilliseconds));
+        }
+
+        int count;
+        try
+        {
+            count = BolognaHtmlParser.ParseCourseList(html).Count;
+        }
+        catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
+        {
+            count = 0;
+        }
+
+        return count > 0
+            ? Ok(new BolognaSourceTestDto(true, $"Bağlantı başarılı: {programId} programında {count} ders okundu.", baseUrl, programId, count, watch.ElapsedMilliseconds))
+            : Ok(new BolognaSourceTestDto(false,
+                $"Adres yanıt verdi ama {programId} programının ders listesi okunamadı. Adres yanlış olabilir ya da sitenin sayfa yapısı değişmiş olabilir; " +
+                "yapı değiştiyse yazılımın güncellenmesi gerekir.", baseUrl, programId, 0, watch.ElapsedMilliseconds));
+    }
+
     // ---------- Sistem bilgisi ----------
 
     [HttpGet("system-info")]
@@ -334,6 +419,15 @@ public sealed class SystemAdminController(
             by = await db.Users.AsNoTracking().Where(u => u.Id == uid).Select(u => u.FullName).FirstOrDefaultAsync(ct);
         return new AiSettingsDto(aiSettings.KeySource.ToString(), aiSettings.MaskedKey, aiSettings.StoredKeyUnreadable,
             aiSettings.Model, GeminiOptions.DefaultModel, last?.UpdatedAt, by);
+    }
+
+    private async Task<BolognaSourceDto> BolognaDtoAsync(CancellationToken ct)
+    {
+        var row = await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == BolognaSourceSettings.BaseUrlSetting, ct);
+        string? by = null;
+        if (row?.UpdatedById is int uid)
+            by = await db.Users.AsNoTracking().Where(u => u.Id == uid).Select(u => u.FullName).FirstOrDefaultAsync(ct);
+        return new BolognaSourceDto(bolognaSource.BaseUrl, BolognaSourceSettings.DefaultBaseUrl, !bolognaSource.IsCustom, row?.UpdatedAt, by);
     }
 
     private async Task<ActionResult<AdminAccountDto>> AccountAsync(int id, CancellationToken ct)

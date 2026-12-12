@@ -15,6 +15,7 @@ using SelcukSDS.Api.Domain.Entities;
 using SelcukSDS.Api.Services;
 using SelcukSDS.Api.Services.Ai;
 using SelcukSDS.Api.Services.Audit;
+using SelcukSDS.Api.Services.Bologna;
 using SelcukSDS.Api.Services.SystemAdmin;
 using SelcukSDS.Tests.TestSupport;
 
@@ -47,8 +48,112 @@ public class SystemAdminTests : IDisposable
             Options.Create(new GeminiOptions { ApiKey = envKey }), _protector);
         var current = new FakeCurrentUser(actorId);
         var controller = new SystemAdminController(_db, current, new TemporaryPasswordService(_hasher),
-            new AuditLogger(_db, current), ai, _protector, new StubGemini(ai), new StubEnv());
+            new AuditLogger(_db, current), ai, _protector, new StubGemini(ai),
+            new BolognaSourceSettings(services.GetRequiredService<IServiceScopeFactory>()), new FakeBolognaClient(), new StubEnv());
         return (controller, ai);
+    }
+
+    private (SystemAdminController controller, BolognaSourceSettings source) BolognaController(int actorId, FakeBolognaClient client)
+    {
+        var services = new ServiceCollection().AddSingleton(_db).BuildServiceProvider();
+        var scopes = services.GetRequiredService<IServiceScopeFactory>();
+        var ai = new AiRuntimeSettings(scopes, Options.Create(new GeminiOptions()), _protector);
+        var source = new BolognaSourceSettings(scopes);
+        var current = new FakeCurrentUser(actorId);
+        var controller = new SystemAdminController(_db, current, new TemporaryPasswordService(_hasher),
+            new AuditLogger(_db, current), ai, _protector, new StubGemini(ai), source, client, new StubEnv());
+        return (controller, source);
+    }
+
+    private static T OkValue<T>(ActionResult<T> result) => Assert.IsType<T>(Assert.IsType<OkObjectResult>(result.Result).Value);
+
+    [Fact]
+    public async Task Bologna_address_defaults_to_the_new_site_and_can_be_changed_without_code()
+    {
+        var (admin, _, _) = await SeedAsync();
+        var (controller, source) = BolognaController(admin.Id, new FakeBolognaClient());
+
+        var initial = OkValue(await controller.GetBolognaSettings(default));
+        Assert.Equal(("https://bolognayeni.selcuk.edu.tr", true), (initial.BaseUrl, initial.IsDefault));
+
+        var saved = OkValue(await controller.UpdateBolognaSettings(new UpdateBolognaSourceRequest { BaseUrl = "  HTTPS://Bologna-Yedek.Selcuk.edu.tr/ " }, default));
+        Assert.Equal(("https://bologna-yedek.selcuk.edu.tr", false), (saved.BaseUrl, saved.IsDefault));
+        Assert.Equal("https://bologna-yedek.selcuk.edu.tr", source.BaseUrl); // cache refreshed, no restart
+        Assert.Equal(admin.FullName, saved.UpdatedBy);
+
+        var log = await _db.AuditLogs.SingleAsync(a => a.Action == AuditActions.SystemSettingChanged);
+        Assert.Contains("bolognayeni.selcuk.edu.tr", log.OldValuesJson);
+        Assert.Contains("bologna-yedek.selcuk.edu.tr", log.NewValuesJson);
+
+        var reset = OkValue(await controller.UpdateBolognaSettings(new UpdateBolognaSourceRequest { BaseUrl = "" }, default));
+        Assert.Equal(("https://bolognayeni.selcuk.edu.tr", true), (reset.BaseUrl, reset.IsDefault));
+        Assert.False(await _db.SystemSettings.AnyAsync(s => s.Key == BolognaSourceSettings.BaseUrlSetting));
+    }
+
+    [Theory]
+    [InlineData("ftp://bologna.selcuk.edu.tr")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("https://bologna.selcuk.edu.tr/?x=1")]
+    [InlineData("https://bologna.selcuk.edu.tr/#a")]
+    [InlineData("https://kullanici:sifre@bologna.selcuk.edu.tr")]
+    [InlineData("http://localhost:5000")]
+    [InlineData("http://127.0.0.1")]
+    [InlineData("http://169.254.169.254/latest")]
+    [InlineData("http://10.0.0.5")]
+    [InlineData("http://192.168.1.10")]
+    [InlineData("http://172.16.0.1")]
+    [InlineData("http://[::1]")]
+    [InlineData("http://sunucu.internal")]
+    [InlineData("bologna")]
+    public async Task Bologna_address_rejects_unsafe_or_invalid_values(string value)
+    {
+        var (admin, _, _) = await SeedAsync();
+        var (controller, source) = BolognaController(admin.Id, new FakeBolognaClient());
+
+        var result = await controller.UpdateBolognaSettings(new UpdateBolognaSourceRequest { BaseUrl = value }, default);
+
+        Assert.IsNotType<OkObjectResult>(result.Result);
+        Assert.Equal(BolognaSourceSettings.DefaultBaseUrl, source.BaseUrl);
+        Assert.False(await _db.AuditLogs.AnyAsync(a => a.Action == AuditActions.SystemSettingChanged));
+    }
+
+    [Theory]
+    [InlineData("bolognayeni.selcuk.edu.tr", "https://bolognayeni.selcuk.edu.tr")]
+    [InlineData("https://bolognayeni.selcuk.edu.tr/teknoloji_fakultesi-bilgisayar_muhendisligi/dersler", "https://bolognayeni.selcuk.edu.tr")]
+    [InlineData("https://www.selcuk.edu.tr/bologna/", "https://www.selcuk.edu.tr/bologna")]
+    [InlineData("http://bologna.selcuk.edu.tr:8080", "http://bologna.selcuk.edu.tr:8080")]
+    public void Bologna_address_is_normalized(string input, string expected) =>
+        Assert.Equal(expected, BolognaSourceSettings.Normalize(input));
+
+    [Fact]
+    public async Task Bologna_connection_test_reads_a_course_list_from_the_typed_address_without_saving()
+    {
+        var (admin, _, _) = await SeedAsync();
+        var client = new FakeBolognaClient
+        {
+            ListHtml = FakeBolognaClient.List((1, "3301151", "MATEMATİK-1", "a1", 6, true), (2, "3301251", "MATEMATİK-2", "a2", 6, true))
+        };
+        var (controller, source) = BolognaController(admin.Id, client);
+
+        var ok = OkValue(await controller.TestBologna(new TestBolognaSourceRequest { BaseUrl = "https://bologna-yedek.selcuk.edu.tr/" }, default));
+        Assert.True(ok.Success);
+        Assert.Equal(2, ok.CourseCount);
+        Assert.Equal("teknoloji_fakultesi-bilgisayar_muhendisligi", ok.ProgramId); // first department with a program id
+        Assert.Equal("https://bologna-yedek.selcuk.edu.tr", Assert.Single(client.RequestedBaseUrls));
+        Assert.Equal(BolognaSourceSettings.DefaultBaseUrl, source.BaseUrl);
+        Assert.False(await _db.SystemSettings.AnyAsync(s => s.Key == BolognaSourceSettings.BaseUrlSetting));
+
+        client.ListHtml = "<html>Sayfa bulunamadı</html>";
+        var unreadable = OkValue(await controller.TestBologna(new TestBolognaSourceRequest(), default));
+        Assert.False(unreadable.Success);
+        Assert.Contains("okunamadı", unreadable.Message);
+
+        client.ListUnavailable = true;
+        var down = OkValue(await controller.TestBologna(new TestBolognaSourceRequest(), default));
+        Assert.False(down.Success);
+        Assert.Contains("ulaşılamadı", down.Message);
+
+        Assert.IsNotType<OkObjectResult>((await controller.TestBologna(new TestBolognaSourceRequest { BaseUrl = "http://127.0.0.1" }, default)).Result);
     }
 
     [Fact]

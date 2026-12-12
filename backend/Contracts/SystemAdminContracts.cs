@@ -63,3 +63,23 @@ public sealed record SystemInfoDto(
     int ErrorsLast7Days,
     string AiKeySource,
     DateTime ServerTimeUtc);
+
+/// <summary>Bologna kaynak adresi (Sistem Admini). <see cref="IsDefault"/>: ekrandan adres girilmemiş, yerleşik adres kullanılıyor.</summary>
+public sealed record BolognaSourceDto(string BaseUrl, string DefaultBaseUrl, bool IsDefault, DateTime? UpdatedAt, string? UpdatedBy);
+
+public sealed class UpdateBolognaSourceRequest
+{
+    /// <summary>Yeni adres; boş bırakılırsa yerleşik adrese dönülür.</summary>
+    public string? BaseUrl { get; set; }
+}
+
+public sealed class TestBolognaSourceRequest
+{
+    /// <summary>Denenecek adres; boşsa kayıtlı adres denenir.</summary>
+    public string? BaseUrl { get; set; }
+
+    /// <summary>Ders listesi okunacak program; boşsa Bologna program kimliği tanımlı ilk bölüm.</summary>
+    public string? ProgramId { get; set; }
+}
+
+public sealed record BolognaSourceTestDto(bool Success, string Message, string BaseUrl, string? ProgramId, int CourseCount, long? ElapsedMs);

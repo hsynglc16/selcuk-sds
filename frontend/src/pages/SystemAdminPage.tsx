@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, KeyRound, Server, ShieldCheck, TriangleAlert, Plus } from 'lucide-react';
+import { Bot, Globe, KeyRound, Server, ShieldCheck, TriangleAlert, Plus } from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
 import {
   Alert,
@@ -22,11 +22,12 @@ import { aiApi } from '../api/ai';
 import { AI_KEY_SOURCE_LABELS, systemAdminApi, type AdminAccountDto, type CreateManagerPayload } from '../api/systemAdmin';
 import { useAuth } from '../context/AuthContext';
 
-type AdminTab = 'accounts' | 'ai' | 'system' | 'errors';
+type AdminTab = 'accounts' | 'ai' | 'bologna' | 'system' | 'errors';
 
 const TABS: PanelTab<AdminTab>[] = [
   { key: 'accounts', label: 'Yönetici Hesapları', icon: <ShieldCheck className="w-4 h-4" /> },
   { key: 'ai', label: 'Yapay Zekâ Ayarları', icon: <Bot className="w-4 h-4" /> },
+  { key: 'bologna', label: 'Bologna Kaynağı', icon: <Globe className="w-4 h-4" /> },
   { key: 'system', label: 'Sistem Bilgisi', icon: <Server className="w-4 h-4" /> },
   { key: 'errors', label: 'Hata Kayıtları', icon: <TriangleAlert className="w-4 h-4" /> },
 ];
@@ -50,6 +51,7 @@ export const SystemAdminPage: React.FC = () => {
       >
         {tab === 'accounts' && <AccountsSection />}
         {tab === 'ai' && <AiSettingsSection />}
+        {tab === 'bologna' && <BolognaSourceSection />}
         {tab === 'system' && <SystemInfoSection />}
         {tab === 'errors' && <ErrorLogsSection />}
       </PanelShell>
@@ -301,6 +303,133 @@ const AiSettingsSection: React.FC = () => {
           {data?.keySource === 'AdminScreen' && (
             <button type="button" className={dangerButtonClass} onClick={() => save.mutate({ clearKey: true })}>
               Kayıtlı Anahtarı Sil
+            </button>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+/**
+ * Bologna site address (hoca isteği): if the university moves the Bologna site again, the new address is entered here
+ * and course lists, outcomes and staff are read from it without a code change. A changed page layout still needs a
+ * software update; the connection test makes that visible before saving.
+ */
+export const BolognaSourceSection: React.FC = () => {
+  const qc = useQueryClient();
+  const [address, setAddress] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [pendingWarning, setPendingWarning] = useState<string | null>(null);
+  const { data } = useQuery({ queryKey: ['admin-bologna'], queryFn: systemAdminApi.bolognaSettings });
+  const value = address ?? data?.baseUrl ?? '';
+
+  const save = useMutation({
+    mutationFn: (baseUrl: string) => systemAdminApi.updateBolognaSettings(baseUrl),
+    onSuccess: (d) => {
+      qc.setQueryData(['admin-bologna'], d);
+      qc.invalidateQueries({ queryKey: ['bologna-source'] });
+      setAddress(null);
+      setPendingWarning(null);
+      setError(null);
+      setSuccess(d.isDefault ? `Varsayılan adrese dönüldü: ${d.baseUrl}` : `Bologna adresi kaydedildi: ${d.baseUrl}. Sonraki Bologna aktarımları bu adresten yapılır.`);
+    },
+    onError: (e) => { setSuccess(null); setError(extractErrorMessage(e)); },
+  });
+  const test = useMutation({
+    mutationFn: (baseUrl: string) => systemAdminApi.testBologna({ baseUrl: baseUrl || undefined }),
+  });
+
+  const runTest = async () => {
+    setPendingWarning(null);
+    try {
+      const r = await test.mutateAsync(value.trim());
+      if (r.success) { setError(null); setSuccess(`${r.message}${r.elapsedMs ? ` (${r.elapsedMs} ms)` : ''}`); }
+      else { setSuccess(null); setError(r.message); }
+      return r.success ? null : r.message;
+    } catch (e) {
+      const message = extractErrorMessage(e);
+      setSuccess(null);
+      setError(message);
+      return message;
+    }
+  };
+
+  /** Saving runs the connection test first; a failed test asks for confirmation instead of saving silently. */
+  const trySave = async () => {
+    const trimmed = value.trim();
+    if (!trimmed) { save.mutate(''); return; }
+    const failure = await runTest();
+    if (failure === null) save.mutate(trimmed);
+    else setPendingWarning(failure);
+  };
+
+  const dirty = address !== null && address.trim() !== (data?.baseUrl ?? '');
+  const busy = save.isPending || test.isPending;
+
+  return (
+    <div className="space-y-4 max-w-3xl">
+      <SectionHeader
+        title="Bologna Kaynağı"
+        description="Ders listesi, ders öğrenme çıktıları ve öğretim elemanları bu adresteki Bologna sitesinden çekilir. Site adresi değişirse yeni adresi buraya girmeniz yeterlidir; kod değişikliği gerekmez."
+      />
+      <Alert kind="error" message={error} onClose={() => setError(null)} />
+      <Alert kind="success" message={success} onClose={() => setSuccess(null)} />
+      <Card className="p-5 space-y-2 text-sm">
+        <div>
+          <span className="font-semibold">Kullanılan adres:</span> <span className="font-mono">{data?.baseUrl ?? '…'}</span>{' '}
+          {data && <span className="text-xs text-gray-500">({data.isDefault ? 'varsayılan' : 'bu ekrandan girildi'})</span>}
+        </div>
+        <div className="text-xs text-gray-500">Varsayılan: <span className="font-mono">{data?.defaultBaseUrl ?? '—'}</span></div>
+        <div className="text-xs text-gray-500">Son değişiklik: {fmt(data?.updatedAt)} {data?.updatedBy ? `· ${data.updatedBy}` : ''}</div>
+        <p className="text-xs text-amber-700">
+          Yalnızca adres değiştiyse bu ekran yeterlidir. Bologna sitesinin sayfa yapısı (tablo ve başlıklar) değişirse okuyucunun
+          yazılımda güncellenmesi gerekir; bu durumda bağlantı testi “ders okunamadı” uyarısı verir.
+        </p>
+      </Card>
+      <Card className="p-5 space-y-3">
+        <Field label="Bologna site adresi" htmlFor="bologna-url">
+          <input
+            id="bologna-url"
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            className={inputClass}
+            value={value}
+            maxLength={300}
+            placeholder={data?.defaultBaseUrl ?? 'https://bolognayeni.selcuk.edu.tr'}
+            onChange={(e) => { setAddress(e.target.value); setPendingWarning(null); }}
+            aria-describedby="bologna-url-help"
+          />
+        </Field>
+        <p id="bologna-url-help" className="text-[11px] text-gray-500">
+          http(s) ile başlayan site adresi, ör. https://bolognayeni.selcuk.edu.tr. Bir ders planı sayfasının adresini
+          (…/program/dersler) yapıştırırsanız site kısmı alınır. Boş bırakıp kaydederseniz varsayılan adrese dönülür.
+        </p>
+        {pendingWarning && (
+          <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+            <p><strong>Bağlantı testi başarısız.</strong> {pendingWarning} Bu adres kaydedilirse Bologna aktarımları başarısız olabilir.</p>
+            <div className="flex gap-2">
+              <button type="button" className={dangerButtonClass} disabled={busy} onClick={() => save.mutate(value.trim())}>
+                Yine de Kaydet
+              </button>
+              <button type="button" className={secondaryButtonClass} onClick={() => setPendingWarning(null)}>
+                Vazgeç
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={primaryButtonClass} disabled={busy || !dirty} onClick={() => void trySave()}>
+            {save.isPending ? 'Kaydediliyor…' : 'Kaydet'}
+          </button>
+          <button type="button" className={secondaryButtonClass} disabled={busy} onClick={() => void runTest()}>
+            {test.isPending ? 'Deneniyor…' : 'Bağlantıyı Test Et'}
+          </button>
+          {data && !data.isDefault && (
+            <button type="button" className={secondaryButtonClass} disabled={busy} onClick={() => save.mutate('')}>
+              Varsayılana Dön
             </button>
           )}
         </div>

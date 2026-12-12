@@ -328,6 +328,11 @@ export const departmentsApi = {
     const { data } = await apiClient.put<DepartmentDto>(`/departments/${id}`, payload);
     return data;
   },
+  /** Bologna site address set by the System Admin (default https://bolognayeni.selcuk.edu.tr). */
+  bolognaSource: async (): Promise<{ baseUrl: string }> => {
+    const { data } = await apiClient.get<{ baseUrl: string }>('/departments/bologna-source');
+    return data;
+  },
 };
 
 export const roleAssignmentsApi = {

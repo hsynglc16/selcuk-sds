@@ -192,7 +192,7 @@ public class BolognaHtmlParserTests
     public void Old_program_ids_map_to_the_new_site(string id, string expected)
     {
         Assert.Equal(expected, BolognaPrograms.Normalize(id));
-        Assert.Equal($"https://bolognayeni.selcuk.edu.tr/{expected}/dersler", BolognaPrograms.CourseListUrl(id));
+        Assert.Equal($"https://bolognayeni.selcuk.edu.tr/{expected}/dersler", BolognaPrograms.CourseListUrl("https://bolognayeni.selcuk.edu.tr/", id));
     }
 
     /// <summary>Course-plan page with one course per (year heading, season bar).</summary>

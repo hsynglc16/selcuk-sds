@@ -52,6 +52,7 @@ builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 builder.Services.AddSingleton<IFileParsingService, FileParsingService>();
+builder.Services.AddSingleton<BolognaSourceSettings>();
 builder.Services.AddHttpClient<IBolognaClient, BolognaClient>(client =>
     {
         client.DefaultRequestHeaders.UserAgent.ParseAdd("SelcukSDS-BolognaClient/2.0");

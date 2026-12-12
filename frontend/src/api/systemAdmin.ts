@@ -55,6 +55,23 @@ export interface CreateManagerPayload {
   role: 'FacultyManagement' | 'SystemAdmin';
 }
 
+export interface BolognaSourceDto {
+  baseUrl: string;
+  defaultBaseUrl: string;
+  isDefault: boolean;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+}
+
+export interface BolognaSourceTestDto {
+  success: boolean;
+  message: string;
+  baseUrl: string;
+  programId?: string | null;
+  courseCount?: number | null;
+  elapsedMs?: number | null;
+}
+
 const base = '/system-admin';
 
 export const systemAdminApi = {
@@ -71,6 +88,11 @@ export const systemAdminApi = {
   updateAiSettings: async (payload: { apiKey?: string; clearKey?: boolean; model?: string }) =>
     (await apiClient.put<AiSettingsDto>(`${base}/ai-settings`, payload)).data,
   testAi: async () => (await apiClient.post<AiTestResultDto>(`${base}/ai-settings/test`)).data,
+  bolognaSettings: async () => (await apiClient.get<BolognaSourceDto>(`${base}/bologna-settings`)).data,
+  updateBolognaSettings: async (baseUrl: string) =>
+    (await apiClient.put<BolognaSourceDto>(`${base}/bologna-settings`, { baseUrl })).data,
+  testBologna: async (payload: { baseUrl?: string; programId?: string }) =>
+    (await apiClient.post<BolognaSourceTestDto>(`${base}/bologna-settings/test`, payload)).data,
   systemInfo: async () => (await apiClient.get<SystemInfoDto>(`${base}/system-info`)).data,
 };
 

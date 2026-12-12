@@ -4,23 +4,30 @@ public sealed class BolognaUnavailableException(string message, Exception? inner
 
 public interface IBolognaClient
 {
-    /// <summary>The program's "Ders Planı" page: <c>/{programId}/dersler</c>.</summary>
+    /// <summary>The program's "Ders Planı" page: <c>/{programId}/dersler</c> on the configured site.</summary>
     Task<string> GetCourseListHtmlAsync(string programId, CancellationToken ct);
+
+    /// <summary>Same page on an explicit site address (System Admin "Bağlantıyı test et").</summary>
+    Task<string> GetCourseListHtmlAsync(string baseUrl, string programId, CancellationToken ct);
 
     /// <summary>Course detail fragment; <paramref name="bolognaCourseId"/> is the list row's <c>data-hash</c>.</summary>
     Task<string> GetCourseDetailHtmlAsync(string programId, string bolognaCourseId, CancellationToken ct);
 }
 
-/// <summary>HTTP access to bolognayeni.selcuk.edu.tr. No caching: every import reads the live site.</summary>
-public sealed class BolognaClient(HttpClient http) : IBolognaClient
+/// <summary>
+/// HTTP access to the Bologna site. The address comes from <see cref="BolognaSourceSettings"/> (System Admin screen,
+/// default bolognayeni.selcuk.edu.tr). No caching: every import reads the live site.
+/// </summary>
+public sealed class BolognaClient(HttpClient http, BolognaSourceSettings source) : IBolognaClient
 {
-    public const string BaseUrl = BolognaPrograms.BaseUrl;
-
     public Task<string> GetCourseListHtmlAsync(string programId, CancellationToken ct) =>
-        GetAsync(BolognaPrograms.CourseListUrl(programId), ct);
+        GetAsync(BolognaPrograms.CourseListUrl(source.BaseUrl, programId), ct);
+
+    public Task<string> GetCourseListHtmlAsync(string baseUrl, string programId, CancellationToken ct) =>
+        GetAsync(BolognaPrograms.CourseListUrl(baseUrl, programId), ct);
 
     public Task<string> GetCourseDetailHtmlAsync(string programId, string bolognaCourseId, CancellationToken ct) =>
-        GetAsync($"{BaseUrl}/ajax/ajax_course_details.php?hash={Uri.EscapeDataString(bolognaCourseId)}", ct);
+        GetAsync($"{source.BaseUrl}/ajax/ajax_course_details.php?hash={Uri.EscapeDataString(bolognaCourseId)}", ct);
 
     private async Task<string> GetAsync(string url, CancellationToken ct)
     {
@@ -49,7 +56,8 @@ public sealed class BolognaClient(HttpClient http) : IBolognaClient
 /// </summary>
 public static class BolognaPrograms
 {
-    public const string BaseUrl = "https://bolognayeni.selcuk.edu.tr";
+    /// <summary>Built-in site address, used until the System Admin sets another one.</summary>
+    public const string DefaultBaseUrl = "https://bolognayeni.selcuk.edu.tr";
 
     /// <summary>Technology Faculty programs: old bologna.selcuk.edu.tr id → new site id.</summary>
     public static readonly IReadOnlyDictionary<string, string> LegacyIds = new Dictionary<string, string>
@@ -68,6 +76,6 @@ public static class BolognaPrograms
         return LegacyIds.TryGetValue(id, out var mapped) ? mapped : id;
     }
 
-    public static string CourseListUrl(string programId) =>
-        $"{BaseUrl}/{Uri.EscapeDataString(Normalize(programId))}/dersler";
+    public static string CourseListUrl(string baseUrl, string programId) =>
+        $"{baseUrl.TrimEnd('/')}/{Uri.EscapeDataString(Normalize(programId))}/dersler";
 }

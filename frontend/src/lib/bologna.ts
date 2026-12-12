@@ -152,11 +152,23 @@ export function isDecidable(item: BolognaImportItemDto): boolean {
   return item.changeKind !== 'Unchanged' && !item.isBlocked;
 }
 
+export const DEFAULT_BOLOGNA_BASE_URL = 'https://bolognayeni.selcuk.edu.tr';
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** "https://host/path/" → "host/path" (scheme, "www." and trailing slashes dropped) for matching pasted addresses. */
+function hostAndPath(baseUrl: string): string {
+  return baseUrl.trim().replace(/^[a-z]+:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/, '');
+}
+
 /**
- * Accepts a program id or a pasted bolognayeni.selcuk.edu.tr address
+ * Accepts a program id or a pasted course-plan address on the configured Bologna site
  * (e.g. https://bolognayeni.selcuk.edu.tr/teknoloji_fakultesi-bilgisayar_muhendisligi/dersler) and returns the id.
+ * The site address comes from System Admin settings, so a new Bologna address needs no code change here.
  */
-export function bolognaProgramIdFromInput(value: string): string {
-  const fromUrl = value.match(/bolognayeni\.selcuk\.edu\.tr\/([^/?#\s]+)/i);
+export function bolognaProgramIdFromInput(value: string, baseUrl: string = DEFAULT_BOLOGNA_BASE_URL): string {
+  const site = hostAndPath(baseUrl || DEFAULT_BOLOGNA_BASE_URL);
+  const pattern = new RegExp(`^\\s*(?:[a-z]+:\\/\\/)?(?:www\\.)?${escapeRegExp(site)}\\/([^/?#\\s]+)`, 'i');
+  const fromUrl = value.match(pattern);
   return (fromUrl ? fromUrl[1] : value).toLowerCase();
 }

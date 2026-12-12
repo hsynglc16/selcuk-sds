@@ -30,7 +30,7 @@ import {
 } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { TERM_SEASON_LABELS, TERM_STATUS_LABELS, nextTermStatus } from '../lib/access';
-import { bolognaProgramIdFromInput } from '../lib/bologna';
+import { DEFAULT_BOLOGNA_BASE_URL, bolognaProgramIdFromInput } from '../lib/bologna';
 import type { DepartmentDto, OrgRole, TermDto, TermSeason } from '../types';
 
 type FacultyTab = 'terms' | 'departments' | 'roles' | 'grading' | 'optical' | 'reports';
@@ -273,6 +273,13 @@ export const DepartmentsSection: React.FC = () => {
     queryKey: ['departments'],
     queryFn: () => departmentsApi.list(),
   });
+  const { data: bolognaSource } = useQuery({
+    queryKey: ['bologna-source'],
+    queryFn: () => departmentsApi.bolognaSource(),
+    staleTime: 5 * 60_000,
+  });
+  const bolognaBaseUrl = bolognaSource?.baseUrl ?? DEFAULT_BOLOGNA_BASE_URL;
+  const bolognaHost = bolognaBaseUrl.replace(/^[a-z]+:\/\//i, '');
 
   const saveMutation = useMutation({
     mutationFn: () => {
@@ -412,7 +419,7 @@ export const DepartmentsSection: React.FC = () => {
                 value={form.bolognaProgramId}
                 onChange={(e) => {
                   setBolognaError(null);
-                  setForm({ ...form, bolognaProgramId: bolognaProgramIdFromInput(e.target.value) });
+                  setForm({ ...form, bolognaProgramId: bolognaProgramIdFromInput(e.target.value, bolognaBaseUrl) });
                 }}
                 onBlur={() => setForm((f) => ({ ...f, bolognaProgramId: f.bolognaProgramId.trim() }))}
                 title="Yalnızca küçük harf (a-z), rakam, alt çizgi (_) ve tire (-)"
@@ -421,7 +428,7 @@ export const DepartmentsSection: React.FC = () => {
                 className={inputClass}
               />
               <p id="dept-bologna-help" className="mt-1 text-[11px] text-gray-500">
-                bolognayeni.selcuk.edu.tr/<strong>kimlik</strong>/dersler adresindeki program kısmı; ders sayfasının adresini
+                {bolognaHost}/<strong>kimlik</strong>/dersler adresindeki program kısmı; ders sayfasının adresini
                 yapıştırabilirsiniz. Boş bırakılabilir.
               </p>
               {bolognaError && (
