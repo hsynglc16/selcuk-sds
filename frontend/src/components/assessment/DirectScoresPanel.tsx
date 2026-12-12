@@ -9,10 +9,12 @@ interface Props {
   componentId: number;
   componentName: string;
   canEdit: boolean;
+  /** Bonus bileşeni için en yüksek puan (yoksa 100). */
+  maxScore?: number;
 }
 
 /** Doğrudan not girişi: proje, ödev, uygulama ve kısa sınav bileşenleri (yönerge §3 bileşenler, proje puanı). */
-export const DirectScoresPanel: React.FC<Props> = ({ offeringId, componentId, componentName, canEdit }) => {
+export const DirectScoresPanel: React.FC<Props> = ({ offeringId, componentId, componentName, canEdit, maxScore = 100 }) => {
   const queryClient = useQueryClient();
   const queryKey = ['component-scores', offeringId, componentId];
   const { data, isLoading, error } = useQuery({
@@ -63,12 +65,12 @@ export const DirectScoresPanel: React.FC<Props> = ({ offeringId, componentId, co
   if (isLoading) return <p className="text-xs text-gray-500">Notlar yükleniyor…</p>;
   if (error) return <p role="alert" className="text-xs text-red-600">{extractErrorMessage(error)}</p>;
 
-  const invalid = rows.some((r) => r.score !== null && (r.score < 0 || r.score > 100));
+  const invalid = rows.some((r) => r.score !== null && (r.score < 0 || r.score > maxScore));
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-gray-900">{componentName} — not girişi (0–100)</h3>
+        <h3 className="text-sm font-bold text-gray-900">{componentName} — not girişi (0–{maxScore})</h3>
         {canEdit && (
           <label className="px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-50 flex items-center gap-1.5 cursor-pointer">
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
@@ -111,7 +113,7 @@ export const DirectScoresPanel: React.FC<Props> = ({ offeringId, componentId, co
                       <input
                         type="number"
                         min={0}
-                        max={100}
+                        max={maxScore}
                         step="0.5"
                         aria-label={`${r.studentNumber} notu`}
                         value={r.score ?? ''}

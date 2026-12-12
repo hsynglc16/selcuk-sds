@@ -133,12 +133,18 @@ namespace SelcukSDS.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("GroupWeight")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
                     b.Property<int>("OrderNo")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ParentComponentId")
                         .HasColumnType("integer");
 
                     b.Property<int>("PlanId")
@@ -157,6 +163,8 @@ namespace SelcukSDS.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ParentComponentId");
+
                     b.HasIndex("ReplacesComponentId");
 
                     b.HasIndex("PlanId", "Name")
@@ -172,6 +180,12 @@ namespace SelcukSDS.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("BonusMaxPoints")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(5m);
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1518,6 +1532,11 @@ namespace SelcukSDS.Api.Data.Migrations
 
             modelBuilder.Entity("SelcukSDS.Api.Domain.Entities.AssessmentComponent", b =>
                 {
+                    b.HasOne("SelcukSDS.Api.Domain.Entities.AssessmentComponent", null)
+                        .WithMany()
+                        .HasForeignKey("ParentComponentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SelcukSDS.Api.Domain.Entities.AssessmentPlan", "Plan")
                         .WithMany("Components")
                         .HasForeignKey("PlanId")

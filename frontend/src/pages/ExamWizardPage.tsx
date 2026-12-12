@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -472,17 +472,6 @@ export const ExamWizardPage: React.FC = () => {
     mutationFn: () => examsApi.calculateScores(numericExamId),
     onSuccess: () => {
       setErrorMsg(null);
-      refetchScores();
-      invalidateAll();
-    },
-    onError: (err) => setErrorMsg(extractErrorMessage(err)),
-  });
-
-  const uploadProjectMutation = useMutation({
-    mutationFn: (file: File) => examsApi.uploadProjectScores(numericExamId, file),
-    onSuccess: () => {
-      setErrorMsg(null);
-      setSuccessMsg('Proje notları başarıyla yüklendi.');
       refetchScores();
       invalidateAll();
     },
@@ -1825,7 +1814,7 @@ export const ExamWizardPage: React.FC = () => {
                 <div>
                   <h2 className="text-lg font-bold text-gray-900">Not Düzenleme</h2>
                   <p className="text-xs text-gray-500 mt-1">
-                    Öğrencilerin ham puanlarını inceleyin, proje notu veya bonus puan ekleyin. Sınava girmeyen (-1) öğrenciler istatistiklere dahil edilmez.
+                    Öğrencilerin ham puanlarını inceleyin ve gerekirse gerekçeli manuel düzeltme yapın. Proje, ödev, kısa sınav ve bonus bu sınavın puanına eklenmez; dersin Değerlendirme Planı'nda ilgili sınav grubunun içinde grup içi ağırlıkla veya ayrı bonus olarak tanımlanır. Sınava girmeyen (-1) öğrenciler istatistiklere dahil edilmez.
                   </p>
                 </div>
                 <div className="flex items-center flex-wrap gap-2.5">
@@ -1844,27 +1833,14 @@ export const ExamWizardPage: React.FC = () => {
                     <Download className="w-4 h-4 text-blue-600" />
                     Excel İndir
                   </button>
-                  <label className="px-4 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-800 cursor-pointer flex items-center gap-1.5">
-                    <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                    Proje Notları Yükle
-                    <input
-                      type="file"
-                      accept=".xlsx,.xls"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) uploadProjectMutation.mutate(file);
-                      }}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowBonusModal(true)}
+                  <Link
+                    to={`/offerings/${numericOfferingId}`}
                     className="px-4 py-2 rounded-xl bg-[#F5C518] hover:bg-[#E0B10F] text-xs font-semibold text-gray-900 flex items-center gap-1.5"
+                    title="Proje, ödev, kısa sınav ve bonus dersin Değerlendirme Planı'nda tanımlanır ve girilir."
                   >
                     <Plus className="w-4 h-4" />
-                    Bonus Ekle
-                  </button>
+                    Proje / Quiz / Bonus → Değerlendirme Planı
+                  </Link>
                 </div>
               </div>
 
@@ -1888,7 +1864,7 @@ export const ExamWizardPage: React.FC = () => {
                       <th className="px-4 py-3">Öğrenci No</th>
                       <th className="px-4 py-3">Ad Soyad</th>
                       <th className="px-4 py-3">Ham Puan</th>
-                      <th className="px-4 py-3">Eklemeler (Proje / Bonus / Manuel)</th>
+                      <th className="px-4 py-3">Manuel Düzeltme</th>
                       <th className="px-4 py-3">Düzeltilmiş Puan</th>
                       <th className="px-4 py-3">Geçmiş</th>
                       {showLiveLetterGrade && (
@@ -1961,9 +1937,12 @@ export const ExamWizardPage: React.FC = () => {
                               </span>
                             ) : (
                               <div className="flex items-center gap-2">
-                                <span className="text-gray-500">
-                                  P:{st.projectScore} / B:{st.bonusScore} / M:
-                                </span>
+                                {(st.projectScore || st.bonusScore) ? (
+                                  <span className="text-gray-500" title="Eski sürümden kalan proje/bonus eklemesi">
+                                    P:{st.projectScore} / B:{st.bonusScore} /
+                                  </span>
+                                ) : null}
+                                <span className="text-gray-500">M:</span>
                                 <input
                                   type="number"
                                   value={adjVal}

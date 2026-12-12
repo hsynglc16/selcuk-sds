@@ -76,3 +76,30 @@ describe('AssessmentPlanEditor', () => {
     expect(screen.getByRole('button', { name: /Planı kaydet/ })).toBeEnabled();
   });
 });
+
+describe('grouped plan validation (madde 7)', () => {
+  const g = (name: string, type: SaveAssessmentComponent['type'], weight: number, extra: Partial<SaveAssessmentComponent> = {}): SaveAssessmentComponent => ({
+    id: null, name, type, weight, replacesIndex: null, parentIndex: null, groupWeight: 0, ...extra,
+  });
+
+  it('accepts midterm group 70/20/10 at 40% and a capped bonus', () => {
+    const plan = [
+      g('Vize', 'Midterm', 40, { groupWeight: 70 }),
+      g('Final', 'Final', 60),
+      g('Proje', 'Project', 0, { parentIndex: 0, groupWeight: 20 }),
+      g('Quiz', 'Quiz', 0, { parentIndex: 0, groupWeight: 10 }),
+      g('Bonus', 'Bonus', 0),
+    ];
+    expect(validatePlan(plan, 5)).toEqual([]);
+    expect(planWeightTotal(plan)).toBe(100);
+  });
+
+  it('rejects a group whose in-group weights do not sum to 100', () => {
+    const plan = [
+      g('Vize', 'Midterm', 40, { groupWeight: 70 }),
+      g('Final', 'Final', 60),
+      g('Proje', 'Project', 0, { parentIndex: 0, groupWeight: 20 }),
+    ];
+    expect(validatePlan(plan, 5).some((e) => e.includes('grup içi ağırlıkların toplamı 100'))).toBe(true);
+  });
+});

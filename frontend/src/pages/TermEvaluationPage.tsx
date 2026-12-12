@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Award, Download, FileText, History, Printer, TrendingUp, Users } from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
 import { offeringsApi, extractErrorMessage } from '../api/client';
-import { assessmentApi, COMPONENT_TYPE_LABELS } from '../api/assessment';
+import { assessmentApi, COMPONENT_TYPE_LABELS, type TermComponentColumnDto } from '../api/assessment';
 import { AssessmentPlanEditor } from '../components/assessment/AssessmentPlanEditor';
 import { DirectScoresPanel } from '../components/assessment/DirectScoresPanel';
 import { useAuth } from '../context/AuthContext';
@@ -60,6 +60,11 @@ export const TermEvaluationPage: React.FC = () => {
     }
   };
 
+  const groupHeads = (evalData?.components ?? []).filter((c) =>
+    (evalData?.components ?? []).some((x) => x.parentComponentId === c.id),
+  );
+  const hasBonus = (evalData?.components ?? []).some((c) => c.type === 'Bonus');
+
   const scoreCell = (value: number | null | undefined, absent: boolean, replaced: boolean) => {
     if (value === null || value === undefined || value < 0 || absent) {
       return <span className="text-gray-400">Girmedi</span>;
@@ -106,6 +111,7 @@ export const TermEvaluationPage: React.FC = () => {
                 componentId={selectedDirect.id}
                 componentName={selectedDirect.name}
                 canEdit={caps.canEditExams}
+                maxScore={selectedDirect.type === 'Bonus' ? (plan?.bonusMaxPoints ?? 5) : 100}
               />
             )}
           </div>
@@ -129,15 +135,7 @@ export const TermEvaluationPage: React.FC = () => {
                   {responsibles ? ` • ${responsibles}` : ''} • Rapor tarihi{' '}
                   {new Date().toLocaleDateString('tr-TR')}
                 </p>
-                <p className="text-xs text-gray-600 mt-1">
-                  {evalData.components
-                    .map((c) =>
-                      c.replacesComponentId === null
-                        ? `${c.name} %${c.weight}`
-                        : `${c.name} (${evalData.components.find((x) => x.id === c.replacesComponentId)?.name ?? ''} yerine)`,
-                    )
-                    .join(' + ')}
-                </p>
+                <p className="text-xs text-gray-600 mt-1">{planDescription(evalData.components, evalData.bonusMaxPoints ?? 0).join(' • ')}</p>
               </div>
               <div className="flex items-center gap-2.5 print:hidden">
                 <Link
@@ -268,9 +266,15 @@ export const TermEvaluationPage: React.FC = () => {
                       <th className="px-3 py-2">Ad Soyad</th>
                       {evalData.components.map((c) => (
                         <th key={c.id} className="px-3 py-2 whitespace-nowrap">
-                          {c.name} {c.replacesComponentId === null ? `(%${c.weight})` : '(yerine geçer)'}
+                          {c.name} {columnSuffix(c, evalData.bonusMaxPoints ?? 0)}
                         </th>
                       ))}
+                      {groupHeads.map((h) => (
+                        <th key={`g-${h.id}`} className="px-3 py-2 whitespace-nowrap bg-amber-50">
+                          {h.name} grubu (%{h.weight})
+                        </th>
+                      ))}
+                      {hasBonus && <th className="px-3 py-2 whitespace-nowrap">Eklenen bonus</th>}
                       <th className="px-3 py-2">Dönem Puanı</th>
                       <th className="px-3 py-2">Harf</th>
                       <th className="px-3 py-2">Durum</th>
@@ -292,6 +296,12 @@ export const TermEvaluationPage: React.FC = () => {
                                 )}
                           </td>
                         ))}
+                        {groupHeads.map((h) => (
+                          <td key={`g-${h.id}`} className="px-3 py-2 bg-amber-50 font-semibold">
+                            {s.groupScores?.[h.id] ?? '—'}
+                          </td>
+                        ))}
+                        {hasBonus && <td className="px-3 py-2">{s.bonusApplied ? `+${s.bonusApplied}` : '—'}</td>}
                         <td className="px-3 py-2 font-bold">{s.termScore}</td>
                         <td className="px-3 py-2 font-bold">{s.letterGrade}</td>
                         <td
@@ -307,7 +317,9 @@ export const TermEvaluationPage: React.FC = () => {
                 </table>
               </div>
               <p className="text-[11px] text-gray-500">
-                Üstü çizili not, yerine geçen bileşen (bütünleme) daha yüksek olduğu için hesaba katılmamıştır.
+                Üstü çizili not, yerine geçen bileşen (bütünleme) daha yüksek olduğu için hesaba katılmamıştır. Grup sütunları,
+                sınav ve gruba bağlı bileşenlerin grup içi ağırlıklarla birleşmiş puanıdır; dönem puanına grubun ağırlığıyla yansır.
+                Bonus ayrıca eklenir ve dönem puanı 100'ü geçemez.
               </p>
             </div>
           </>
@@ -316,3 +328,29 @@ export const TermEvaluationPage: React.FC = () => {
     </AppLayout>
   );
 };
+
+function columnSuffix(c: TermComponentColumnDto, bonusMax: number): string {
+  if (c.replacesComponentId !== null) return '(yerine geçer)';
+  if (c.type === 'Bonus') return `(ek puan, en fazla ${bonusMax})`;
+  if (c.parentComponentId != null) return `(grup içi %${c.groupWeight ?? 0})`;
+  if ((c.groupWeight ?? 0) > 0) return `(grup içi %${c.groupWeight})`;
+  return `(%${c.weight})`;
+}
+
+function planDescription(components: TermComponentColumnDto[], bonusMax: number): string[] {
+  const lines: string[] = [];
+  for (const head of components) {
+    if (head.replacesComponentId !== null || head.parentComponentId != null || head.type === 'Bonus') continue;
+    const members = components.filter((c) => c.parentComponentId === head.id);
+    const replacer = components.find((c) => c.replacesComponentId === head.id);
+    const headText = replacer ? `${head.name} (lehine ise ${replacer.name})` : head.name;
+    if (members.length === 0) lines.push(`${headText} %${head.weight}`);
+    else
+      lines.push(
+        `${head.name} grubu %${head.weight} = ${[`${headText} %${head.groupWeight ?? 0}`, ...members.map((m) => `${m.name} %${m.groupWeight ?? 0}`)].join(' + ')}`,
+      );
+  }
+  const bonus = components.find((c) => c.type === 'Bonus');
+  if (bonus) lines.push(`${bonus.name}: ayrıca eklenir, en fazla ${bonusMax} puan`);
+  return lines;
+}
