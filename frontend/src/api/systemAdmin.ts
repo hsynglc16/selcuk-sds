@@ -5,7 +5,6 @@ export interface AdminAccountDto {
   id: number;
   fullName: string;
   email: string;
-  personnelId: string;
   isActive: boolean;
   mustChangePassword: boolean;
   isFacultyManagement: boolean;
@@ -60,7 +59,6 @@ export interface SmtpStatusDto {
 export interface CreateManagerPayload {
   fullName: string;
   email: string;
-  personnelId: string;
   title?: string;
   role: 'FacultyManagement' | 'SystemAdmin';
 }
@@ -99,7 +97,6 @@ export interface CreateDepartmentHeadPayload {
   fullName: string;
   title?: string;
   email: string;
-  personnelId: string;
 }
 
 export interface BolognaSourceDto {

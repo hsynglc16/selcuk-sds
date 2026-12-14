@@ -178,7 +178,7 @@ public class LoginCredentialsTests
         var f = await OrgFixture.CreateAsync();
         var candidate = new User
         {
-            Email = "aday@selcuk.edu.tr", PersonnelId = "ADAY1", FullName = "Aday", PasswordHash = "x",
+            Email = "aday@selcuk.edu.tr", FullName = "Aday", PasswordHash = "x",
             HomeDepartmentId = f.BmId, IsHeadCandidate = true
         };
         f.Db.Users.Add(candidate);
@@ -194,7 +194,7 @@ public class LoginCredentialsTests
             new PasswordResetService(f.Db, new TemporaryPasswordService(_hasher), new AuditLogger(f.Db, new FakeCurrentUser(f.HeadBmId)),
                 NullLogger<PasswordResetService>.Instance),
             new AccessScopeService(f.Db, new FakeCurrentUser(f.HeadBmId)), new FakeCurrentUser(f.HeadBmId));
-        var edit = new SaveUserRequest { PersonnelId = "ADAY1", FullName = "Aday", Email = "ele.gecir@selcuk.edu.tr", HomeDepartmentId = f.BmId };
+        var edit = new SaveUserRequest { FullName = "Aday", Email = "ele.gecir@selcuk.edu.tr", HomeDepartmentId = f.BmId };
 
         Assert.Equal(403, Status(await users.ResetPassword(candidate.Id, default)));
         Assert.Equal(403, Status(await users.Update(candidate.Id, edit, default)));

@@ -44,7 +44,6 @@ const result = (over: Partial<LoginCredentialResultDto>): LoginCredentialResultD
 
 const staff = (id: number, fullName: string): UserDto => ({
   id,
-  personnelId: `P${id}`,
   fullName,
   email: `u${id}@selcuk.edu.tr`,
   isActive: true,

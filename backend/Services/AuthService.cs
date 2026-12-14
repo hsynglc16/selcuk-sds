@@ -223,7 +223,6 @@ public sealed class AuthService(
     public static IQueryable<UserInfoDto> ProjectUserInfo(IQueryable<User> query) =>
         query.Select(u => new UserInfoDto(
             u.Id,
-            u.PersonnelId,
             u.FullName,
             u.Email,
             u.Title,

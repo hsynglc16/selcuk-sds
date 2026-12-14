@@ -4,8 +4,6 @@ public class User
 {
     public int Id { get; set; }
 
-    public string PersonnelId { get; set; } = string.Empty;
-
     public string FullName { get; set; } = string.Empty;
 
     /// <summary>Örn. "Dr. Öğr. Üyesi"</summary>
@@ -41,6 +39,12 @@ public class User
     /// bilgisi gönderilmez; başkan adresi düzeltince veya rehberden güncellenince temizlenir.
     /// </summary>
     public bool EmailIsPlaceholder { get; set; }
+
+    /// <summary>
+    /// Hesap Bologna dönem kurulumunda ders koordinatöründen açıldı. "Rehberden e-posta güncelle" yalnızca bu hesaplara
+    /// dokunur; elle açılan hesaplar değişmez.
+    /// </summary>
+    public bool CreatedFromBologna { get; set; }
 
     public bool IsActive { get; set; } = true;
 

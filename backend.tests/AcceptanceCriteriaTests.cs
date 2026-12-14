@@ -61,7 +61,7 @@ public class AcceptanceCriteriaTests
 
         var create = await users.Create(new SaveUserRequest
         {
-            PersonnelId = "X1", FullName = "Yeni", Email = "yeni@selcuk.edu.tr", HomeDepartmentId = f.EemId
+            FullName = "Yeni", Email = "yeni@selcuk.edu.tr", HomeDepartmentId = f.EemId
         }, CancellationToken.None);
         Assert.Equal(403, Assert.IsType<ObjectResult>(create.Result).StatusCode);
     }

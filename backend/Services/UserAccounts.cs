@@ -15,11 +15,11 @@ public static class UserAccounts
     /// <summary>null when the request is valid; otherwise the error to return.</summary>
     public static Task<(ServiceErrorType Type, string Message)?> ValidateAsync(
         AppDbContext db, SaveUserRequest request, int? existingUserId, CancellationToken ct) =>
-        ValidateAsync(db, request.PersonnelId, request.Email, request.HomeDepartmentId, existingUserId, ct);
+        ValidateAsync(db, request.Email, request.HomeDepartmentId, existingUserId, ct);
 
     /// <param name="homeDepartmentId">null: kadro bölümü yok (yalnızca Dekanlık'ın yönettiği hesaplarda).</param>
     public static async Task<(ServiceErrorType Type, string Message)?> ValidateAsync(
-        AppDbContext db, string personnelIdInput, string emailInput, int? homeDepartmentId, int? existingUserId, CancellationToken ct)
+        AppDbContext db, string emailInput, int? homeDepartmentId, int? existingUserId, CancellationToken ct)
     {
         if (homeDepartmentId is not null && !await db.Departments.AnyAsync(d => d.Id == homeDepartmentId && d.IsActive, ct))
         {
@@ -30,12 +30,6 @@ public static class UserAccounts
         if (await db.Users.AnyAsync(u => u.Email == email && u.Id != existingUserId, ct))
         {
             return (ServiceErrorType.Conflict, "Bu e-posta adresiyle kayıtlı bir kullanıcı zaten var.");
-        }
-
-        var personnelId = personnelIdInput.Trim();
-        if (await db.Users.AnyAsync(u => u.PersonnelId == personnelId && u.Id != existingUserId, ct))
-        {
-            return (ServiceErrorType.Conflict, "Bu personel ID ile kayıtlı bir kullanıcı zaten var.");
         }
 
         return null;
@@ -75,7 +69,6 @@ public static class UserAccounts
         var now = DateTime.UtcNow;
         var user = new User
         {
-            PersonnelId = request.PersonnelId.Trim(),
             FullName = request.FullName.Trim(),
             Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(),
             Email = EmailNormalizer.Normalize(request.Email),
@@ -89,7 +82,7 @@ public static class UserAccounts
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
         audit.Record(AuditActions.UserCreated, nameof(User), user.Id,
-            newValues: new { user.Email, user.PersonnelId, user.FullName, user.HomeDepartmentId, HeadCandidate = true },
+            newValues: new { user.Email, user.FullName, user.HomeDepartmentId, HeadCandidate = true },
             departmentId: user.HomeDepartmentId);
 
         if (headOfDepartmentId is int departmentId)
@@ -143,7 +136,7 @@ public static class UserAccounts
         db.UserRoleAssignments.RemoveRange(await db.UserRoleAssignments.Where(a => a.UserId == user.Id).ToListAsync(ct));
         db.PasswordResetRequests.RemoveRange(await db.PasswordResetRequests.Where(r => r.UserId == user.Id).ToListAsync(ct));
         audit.Record(AuditActions.UserDeleted, nameof(User), user.Id,
-            oldValues: new { user.Email, user.PersonnelId, user.FullName, user.HomeDepartmentId },
+            oldValues: new { user.Email, user.FullName, user.HomeDepartmentId },
             departmentId: user.HomeDepartmentId);
         db.Users.Remove(user);
         await db.SaveChangesAsync(ct);
@@ -154,7 +147,6 @@ public static class UserAccounts
     public static IQueryable<UserDto> Project(IQueryable<User> query) =>
         query.Select(u => new UserDto(
             u.Id,
-            u.PersonnelId,
             u.FullName,
             u.Title,
             u.Email,

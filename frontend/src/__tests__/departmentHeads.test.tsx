@@ -39,10 +39,9 @@ const renderCard = (onCreated = vi.fn()) =>
     </QueryClientProvider>
   );
 
-const fillAndSubmit = async (label: string, name: string, email: string, personnelId: string) => {
+const fillAndSubmit = async (label: string, name: string, email: string) => {
   fireEvent.change(await screen.findByLabelText(`${label} ad soyad`), { target: { value: name } });
   fireEvent.change(screen.getByLabelText(`${label} e-posta`), { target: { value: email } });
-  fireEvent.change(screen.getByLabelText(`${label} personel no`), { target: { value: personnelId } });
 };
 
 afterEach(() => vi.clearAllMocks());
@@ -73,12 +72,11 @@ describe('Sistem Admini: dekan ve bölüm başkanları', () => {
     renderCard(onCreated);
 
     expect(await screen.findByLabelText('Teknoloji Fakültesi Dekanı ad soyad')).toHaveValue('Deniz Dekan');
-    fireEvent.change(screen.getByLabelText('Teknoloji Fakültesi Dekanı personel no'), { target: { value: '50001' } });
     fireEvent.click(screen.getByRole('button', { name: 'Hesap Aç' }));
 
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('dd@selcuk.edu.tr', 'Gecici-1'));
     expect(api.createAccount).toHaveBeenCalledWith({
-      title: 'Prof. Dr.', fullName: 'Deniz Dekan', email: 'dd@selcuk.edu.tr', personnelId: '50001', role: 'FacultyManagement',
+      title: 'Prof. Dr.', fullName: 'Deniz Dekan', email: 'dd@selcuk.edu.tr', role: 'FacultyManagement',
     });
   });
 
@@ -88,12 +86,12 @@ describe('Sistem Admini: dekan ve bölüm başkanları', () => {
     const onCreated = vi.fn();
     renderCard(onCreated);
 
-    await fillAndSubmit('Makine', 'Mehmet Kaya', 'mehmet@selcuk.edu.tr', '40001');
+    await fillAndSubmit('Makine', 'Mehmet Kaya', 'mehmet@selcuk.edu.tr');
     fireEvent.click(screen.getByRole('button', { name: 'Hesap Aç' }));
 
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('mehmet@selcuk.edu.tr', 'Gecici-123'));
     expect(api.createDepartmentHead).toHaveBeenCalledWith({
-      departmentId: 7, title: undefined, fullName: 'Mehmet Kaya', email: 'mehmet@selcuk.edu.tr', personnelId: '40001',
+      departmentId: 7, title: undefined, fullName: 'Mehmet Kaya', email: 'mehmet@selcuk.edu.tr',
     });
   });
 
@@ -120,7 +118,7 @@ describe('Sistem Admini: dekan ve bölüm başkanları', () => {
     api.createDepartmentHead.mockRejectedValue({ response: { data: { message: 'Bu bölümün zaten aktif bir başkanı var.' } } });
     renderCard();
 
-    await fillAndSubmit('Makine', 'Mehmet Kaya', 'mehmet@selcuk.edu.tr', '40001');
+    await fillAndSubmit('Makine', 'Mehmet Kaya', 'mehmet@selcuk.edu.tr');
     fireEvent.click(screen.getByRole('button', { name: 'Hesap Aç' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Bu bölümün zaten aktif bir başkanı var.');

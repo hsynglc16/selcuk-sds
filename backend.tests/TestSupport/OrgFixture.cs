@@ -105,7 +105,6 @@ internal sealed class OrgFixture
     private static User NewUser(string key, int? departmentId) => new()
     {
         Email = $"{key}@selcuk.edu.tr",
-        PersonnelId = key.ToUpperInvariant(),
         FullName = key,
         PasswordHash = "x",
         HomeDepartmentId = departmentId

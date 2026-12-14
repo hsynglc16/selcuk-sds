@@ -7,7 +7,6 @@ public sealed record AdminAccountDto(
     int Id,
     string FullName,
     string Email,
-    string PersonnelId,
     bool IsActive,
     bool MustChangePassword,
     bool IsFacultyManagement,
@@ -19,7 +18,6 @@ public sealed class CreateManagerRequest
 {
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
-    public string PersonnelId { get; set; } = string.Empty;
     public string? Title { get; set; }
 
     /// <summary>"FacultyManagement" (Dekanlık / Müdürlük) ya da "SystemAdmin".</summary>
@@ -129,11 +127,6 @@ public sealed class CreateDepartmentHeadRequest
 {
     [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir bölüm seçilmelidir.")]
     public int DepartmentId { get; set; }
-
-    [Required(ErrorMessage = "Personel ID zorunludur.")]
-    [MaxLength(20)]
-    [RegularExpression(@"^[0-9A-Za-z]+$", ErrorMessage = "Personel ID yalnızca harf ve rakam içerebilir.")]
-    public string PersonnelId { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Ad soyad zorunludur.")]
     [MaxLength(150)]

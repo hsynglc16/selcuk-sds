@@ -36,7 +36,7 @@ public class SystemAdminTests : IDisposable
         await DbSeeder.SeedAsync(_db, _hasher, NullLogger.Instance, new SeedOptions());
         var admin = await _db.Users.SingleAsync(u => u.IsSystemAdmin);
         var dean = await _db.Users.SingleAsync(u => u.Email == DbSeeder.DeanEmail);
-        var instructor = new User { Email = "hoca@selcuk.edu.tr", PersonnelId = "30001", FullName = "Hoca", PasswordHash = "x" };
+        var instructor = new User { Email = "hoca@selcuk.edu.tr", FullName = "Hoca", PasswordHash = "x" };
         _db.Users.Add(instructor);
         await _db.SaveChangesAsync();
         return (admin, dean, instructor);
@@ -203,7 +203,7 @@ public class SystemAdminTests : IDisposable
 
         var result = await c.CreateAccount(new CreateManagerRequest
         {
-            FullName = "Yeni Dekan", Email = "Yeni.Dekan@selcuk.edu.tr", PersonnelId = "40001", Role = "FacultyManagement"
+            FullName = "Yeni Dekan", Email = "Yeni.Dekan@selcuk.edu.tr", Role = "FacultyManagement"
         }, default);
 
         var body = Assert.IsType<CreateUserResponse>(Assert.IsType<OkObjectResult>(result.Result).Value);
@@ -365,7 +365,7 @@ public class SystemAdminTests : IDisposable
         var (controller, _) = Controller(admin.Id);
         var request = new CreateDepartmentHeadRequest
         {
-            DepartmentId = dept.Id, FullName = " Ayşe Çelik ", Title = "Prof. Dr.", Email = "Ayse.Celik@selcuk.edu.tr", PersonnelId = "40001"
+            DepartmentId = dept.Id, FullName = " Ayşe Çelik ", Title = "Prof. Dr.", Email = "Ayse.Celik@selcuk.edu.tr"
         };
 
         var created = OkValue(await controller.CreateDepartmentHead(request, default));
@@ -384,7 +384,6 @@ public class SystemAdminTests : IDisposable
 
         // A second head for the same department is refused.
         request.Email = "baska@selcuk.edu.tr";
-        request.PersonnelId = "40002";
         var second = await controller.CreateDepartmentHead(request, default);
         Assert.Equal(StatusCodes.Status409Conflict, Assert.IsAssignableFrom<ObjectResult>(second.Result).StatusCode);
         Assert.False(await _db.Users.AnyAsync(u => u.Email == "baska@selcuk.edu.tr"));
@@ -402,7 +401,7 @@ public class SystemAdminTests : IDisposable
 
         var created = OkValue(await controller.CreateAccount(new CreateManagerRequest
         {
-            FullName = "Yanlış Hesap", Email = "yanlis@selcuk.edu.tr", PersonnelId = "77777", Role = "FacultyManagement"
+            FullName = "Yanlış Hesap", Email = "yanlis@selcuk.edu.tr", Role = "FacultyManagement"
         }, default));
         Assert.Equal(204, Status(await controller.DeleteAccount(created.User.Id, default)));
         Assert.False(await _db.Users.AnyAsync(u => u.Id == created.User.Id));

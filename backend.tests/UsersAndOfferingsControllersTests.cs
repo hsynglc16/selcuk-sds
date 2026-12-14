@@ -43,7 +43,7 @@ public class UsersAndOfferingsControllersTests
         var f = await OrgFixture.CreateAsync();
         var result = await Users(f, f.HeadBmId).Create(new SaveUserRequest
         {
-            PersonnelId = "30001", FullName = "Yeni Hoca", Email = "Yeni@Selcuk.edu.tr", HomeDepartmentId = f.BmId
+            FullName = "Yeni Hoca", Email = "Yeni@Selcuk.edu.tr", HomeDepartmentId = f.BmId
         }, CancellationToken.None);
 
         var created = Assert.IsType<CreateUserResponse>(Assert.IsType<CreatedAtActionResult>(result.Result).Value);

@@ -96,20 +96,19 @@ public sealed class FacultyAccountsController(
             return Failure(ServiceErrorType.NotFound, AccountNotFoundMessage);
         }
 
-        if (await UserAccounts.ValidateAsync(db, request.PersonnelId, request.Email, request.HomeDepartmentId, existingUserId: id, ct) is { } invalid)
+        if (await UserAccounts.ValidateAsync(db, request.Email, request.HomeDepartmentId, existingUserId: id, ct) is { } invalid)
         {
             return Failure(invalid.Type, invalid.Message);
         }
 
-        var old = new { user.Email, user.PersonnelId, user.FullName, user.Title, user.HomeDepartmentId };
+        var old = new { user.Email, user.FullName, user.Title, user.HomeDepartmentId };
         if (EmailNormalizer.Normalize(request.Email) != user.Email) user.EmailIsPlaceholder = false;
-        user.PersonnelId = request.PersonnelId.Trim();
         user.FullName = request.FullName.Trim();
         user.Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim();
         user.Email = EmailNormalizer.Normalize(request.Email);
         user.HomeDepartmentId = request.HomeDepartmentId;
         audit.Record(AuditActions.UserUpdated, nameof(User), user.Id, oldValues: old,
-            newValues: new { user.Email, user.PersonnelId, user.FullName, user.Title, user.HomeDepartmentId },
+            newValues: new { user.Email, user.FullName, user.Title, user.HomeDepartmentId },
             departmentId: user.HomeDepartmentId);
         await db.SaveChangesAsync(ct);
 

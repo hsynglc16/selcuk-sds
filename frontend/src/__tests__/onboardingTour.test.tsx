@@ -16,7 +16,6 @@ const BM = { id: 1, code: 'BM', name: 'Bilgisayar Mühendisliği' };
 
 const baseUser: UserInfoDto = {
   id: 10,
-  personnelId: '10',
   fullName: 'Test Kullanıcı',
   email: 'test@selcuk.edu.tr',
   mustChangePassword: false,

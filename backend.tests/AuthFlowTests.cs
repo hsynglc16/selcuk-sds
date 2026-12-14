@@ -34,8 +34,8 @@ public class AuthFlowTests : IDisposable
         _auth = new AuthService(_db, _hasher, new JwtTokenService(jwt), NullLogger<AuthService>.Instance);
         _resets = new PasswordResetService(_db, new TemporaryPasswordService(_hasher), new AuditLogger(_db, new FakeCurrentUser(null)), NullLogger<PasswordResetService>.Instance);
 
-        _admin = AddUser("admin@selcuk.edu.tr", "10001", "admin10001*");
-        _instructor = AddUser("ali@selcuk.edu.tr", "12345", "EskiSifre2026");
+        _admin = AddUser("admin@selcuk.edu.tr", "admin10001*");
+        _instructor = AddUser("ali@selcuk.edu.tr", "EskiSifre2026");
         _db.SaveChanges();
     }
 
@@ -172,12 +172,11 @@ public class AuthFlowTests : IDisposable
         Assert.False(result.IsSuccess);
     }
 
-    private User AddUser(string email, string personnelId, string password)
+    private User AddUser(string email, string password)
     {
         var user = new User
         {
             Email = email,
-            PersonnelId = personnelId,
             FullName = email,
             PasswordHash = _hasher.Hash(password)
         };

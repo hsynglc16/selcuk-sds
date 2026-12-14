@@ -64,7 +64,6 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenSer
                 [AppClaimTypes.SecurityStamp] = user.SecurityStamp,
                 [AppClaimTypes.FacultyManagement] = isFacultyManagement ? "true" : "false",
                 [AppClaimTypes.SystemAdmin] = isSystemAdmin ? "true" : "false",
-                [AppClaimTypes.PersonnelId] = user.PersonnelId,
                 [AppClaimTypes.MustChangePassword] = user.MustChangePassword,
                 [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("N")
             }

@@ -25,9 +25,6 @@ public sealed class UsersController(
     ICurrentUser currentUser,
     IStaffDirectory staffDirectory) : ApiControllerBase
 {
-    /// <summary>Prefix of personnel numbers generated for accounts opened from Bologna (no real number is published).</summary>
-    public const string BolognaPersonnelPrefix = "BLG";
-
     /// <summary>
     /// Replaces the e-mails of a department's Bologna-created accounts with the ones on their profile in the
     /// university staff directory (selcuk.edu.tr telefon rehberi). Manually created accounts are never touched.
@@ -51,7 +48,7 @@ public sealed class UsersController(
         }
 
         var users = await db.Users
-            .Where(u => u.HomeDepartmentId == departmentId && u.PersonnelId.StartsWith(BolognaPersonnelPrefix))
+            .Where(u => u.HomeDepartmentId == departmentId && u.CreatedFromBologna)
             .OrderBy(u => u.FullName)
             .ToListAsync(ct);
 
@@ -143,7 +140,6 @@ public sealed class UsersController(
 
         var user = new User
         {
-            PersonnelId = request.PersonnelId.Trim(),
             FullName = request.FullName.Trim(),
             Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(),
             Email = EmailNormalizer.Normalize(request.Email),
@@ -156,7 +152,7 @@ public sealed class UsersController(
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
         audit.Record(AuditActions.UserCreated, nameof(User), user.Id,
-            newValues: new { user.Email, user.PersonnelId, user.FullName, user.HomeDepartmentId }, departmentId: user.HomeDepartmentId);
+            newValues: new { user.Email, user.FullName, user.HomeDepartmentId }, departmentId: user.HomeDepartmentId);
         await db.SaveChangesAsync(ct);
         if (tx is not null) await tx.CommitAsync(ct);
 
@@ -194,16 +190,15 @@ public sealed class UsersController(
             return invalid;
         }
 
-        var old = new { user.Email, user.PersonnelId, user.FullName, user.Title, user.HomeDepartmentId };
+        var old = new { user.Email, user.FullName, user.Title, user.HomeDepartmentId };
         var newEmail = EmailNormalizer.Normalize(request.Email);
         if (newEmail != user.Email) user.EmailIsPlaceholder = false;
-        user.PersonnelId = request.PersonnelId.Trim();
         user.FullName = request.FullName.Trim();
         user.Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim();
         user.Email = EmailNormalizer.Normalize(request.Email);
         user.HomeDepartmentId = request.HomeDepartmentId;
         audit.Record(AuditActions.UserUpdated, nameof(User), user.Id, oldValues: old,
-            newValues: new { user.Email, user.PersonnelId, user.FullName, user.Title, user.HomeDepartmentId },
+            newValues: new { user.Email, user.FullName, user.Title, user.HomeDepartmentId },
             departmentId: user.HomeDepartmentId);
         await db.SaveChangesAsync(ct);
 

@@ -6,7 +6,6 @@ public static class AppClaimTypes
     public const string UserId = "sub";
     public const string Name = "name";
     public const string Email = "email";
-    public const string PersonnelId = "personnel_id";
     public const string MustChangePassword = "must_change_password";
     public const string SecurityStamp = "stamp";
 

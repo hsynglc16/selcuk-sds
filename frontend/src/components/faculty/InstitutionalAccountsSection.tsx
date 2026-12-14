@@ -20,7 +20,6 @@ import { useAuth } from '../../context/AuthContext';
 import type { CreateHeadAccountRequest, UserDto } from '../../types';
 
 interface AccountForm {
-  personnelId: string;
   fullName: string;
   title: string;
   email: string;
@@ -30,7 +29,6 @@ interface AccountForm {
 }
 
 const emptyForm = (): AccountForm => ({
-  personnelId: '',
   fullName: '',
   title: '',
   email: '',
@@ -70,8 +68,7 @@ export const InstitutionalAccountsSection: React.FC = () => {
       ? accounts.filter(
           (u) =>
             u.fullName.toLocaleLowerCase('tr-TR').includes(q) ||
-            u.email.toLowerCase().includes(q) ||
-            u.personnelId.toLocaleLowerCase('tr-TR').includes(q)
+            u.email.toLowerCase().includes(q)
         )
       : accounts;
   }, [accounts, search]);
@@ -86,7 +83,6 @@ export const InstitutionalAccountsSection: React.FC = () => {
   const saveMutation = useMutation({
     mutationFn: async () => {
       const base = {
-        personnelId: form.personnelId,
         fullName: form.fullName,
         title: form.title.trim() || null,
         email: form.email,
@@ -159,7 +155,6 @@ export const InstitutionalAccountsSection: React.FC = () => {
       u === 'new'
         ? emptyForm()
         : {
-            personnelId: u.personnelId,
             fullName: u.fullName,
             title: u.title ?? '',
             email: u.email,
@@ -188,7 +183,7 @@ export const InstitutionalAccountsSection: React.FC = () => {
       <input
         type="search"
         aria-label="Hesap ara"
-        placeholder="Ad, e-posta veya personel no ile ara"
+        placeholder="Ad veya e-posta ile ara"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         className={`${inputClass} mb-4 max-w-sm`}
@@ -199,7 +194,7 @@ export const InstitutionalAccountsSection: React.FC = () => {
           <thead className="bg-gray-50/80 border-b border-gray-100">
             <tr>
               <th className={thClass}>Ad Soyad</th>
-              <th className={thClass}>E-posta / Personel No</th>
+              <th className={thClass}>E-posta</th>
               <th className={thClass}>Rol</th>
               <th className={thClass}>Kadro Bölümü</th>
               <th className={thClass}>Durum</th>
@@ -234,7 +229,6 @@ export const InstitutionalAccountsSection: React.FC = () => {
                 </td>
                 <td className={tdClass}>
                   <div>{u.email}</div>
-                  <div className="text-gray-500">{u.personnelId}</div>
                 </td>
                 <td className={tdClass}>
                   <div className="flex flex-wrap gap-1">
@@ -321,17 +315,6 @@ export const InstitutionalAccountsSection: React.FC = () => {
               saveMutation.mutate();
             }}
           >
-            <Field label="Personel No" htmlFor="account-pid">
-              <input
-                id="account-pid"
-                required
-                maxLength={20}
-                pattern="[0-9A-Za-z]+"
-                value={form.personnelId}
-                onChange={(e) => setForm({ ...form, personnelId: e.target.value })}
-                className={inputClass}
-              />
-            </Field>
             <Field label="Unvan" htmlFor="account-title">
               <input
                 id="account-title"

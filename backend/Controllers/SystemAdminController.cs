@@ -50,14 +50,14 @@ public sealed class SystemAdminController(
             .OrderByDescending(u => u.IsSystemAdmin).ThenBy(u => u.FullName)
             .Select(u => new
             {
-                u.Id, u.FullName, u.Email, u.PersonnelId, u.IsActive, u.MustChangePassword, u.IsSystemAdmin, u.CreatedAt,
+                u.Id, u.FullName, u.Email, u.IsActive, u.MustChangePassword, u.IsSystemAdmin, u.CreatedAt,
                 Faculty = u.RoleAssignments.Any(a => a.RevokedAt == null && a.Role == OrgRole.FacultyManagement),
                 Heads = u.RoleAssignments.Where(a => a.RevokedAt == null && a.Role == OrgRole.DepartmentHead && a.Department != null)
                     .Select(a => a.Department!.Name).ToList()
             })
             .ToListAsync(ct);
 
-        return Ok(users.Select(u => new AdminAccountDto(u.Id, u.FullName, u.Email, u.PersonnelId, u.IsActive, u.MustChangePassword,
+        return Ok(users.Select(u => new AdminAccountDto(u.Id, u.FullName, u.Email, u.IsActive, u.MustChangePassword,
             u.Faculty, u.IsSystemAdmin, u.Heads, u.CreatedAt)).ToList());
     }
 
@@ -67,7 +67,6 @@ public sealed class SystemAdminController(
     {
         var errors = new List<string>();
         if (string.IsNullOrWhiteSpace(request.FullName)) errors.Add("Ad soyad zorunludur.");
-        if (string.IsNullOrWhiteSpace(request.PersonnelId)) errors.Add("Personel numarası zorunludur.");
         var email = EmailNormalizer.Normalize(request.Email ?? string.Empty);
         if (string.IsNullOrWhiteSpace(email) || !email.Contains('@')) errors.Add("Geçerli bir e-posta adresi girin.");
         var isAdmin = string.Equals(request.Role, "SystemAdmin", StringComparison.OrdinalIgnoreCase);
@@ -77,9 +76,6 @@ public sealed class SystemAdminController(
 
         if (await db.Users.AnyAsync(u => u.Email == email, ct))
             return Failure(ServiceErrorType.Conflict, "Bu e-posta adresiyle kayıtlı bir kullanıcı var. Var olan kullanıcıya rolü listeden verin.");
-        var personnelId = request.PersonnelId.Trim();
-        if (await db.Users.AnyAsync(u => u.PersonnelId == personnelId, ct))
-            return Failure(ServiceErrorType.Conflict, "Bu personel numarasıyla kayıtlı bir kullanıcı var.");
 
         var faculty = await db.Faculties.OrderBy(f => f.Id).FirstOrDefaultAsync(ct);
         if (!isAdmin && faculty is null) return Failure(ServiceErrorType.Validation, "Sistemde fakülte tanımlı değil.");
@@ -89,7 +85,6 @@ public sealed class SystemAdminController(
         {
             FullName = request.FullName.Trim(),
             Email = email,
-            PersonnelId = personnelId,
             Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(),
             IsSystemAdmin = isAdmin,
             CreatedAt = DateTime.UtcNow
@@ -308,7 +303,6 @@ public sealed class SystemAdminController(
 
         var fields = new SaveUserRequest
         {
-            PersonnelId = request.PersonnelId,
             FullName = request.FullName,
             Title = request.Title,
             Email = request.Email,
@@ -565,12 +559,12 @@ public sealed class SystemAdminController(
         var row = list.FirstOrDefault(a => a.Id == id);
         if (row is not null) return Ok(row);
         var u = await db.Users.AsNoTracking().FirstAsync(x => x.Id == id, ct);
-        return Ok(new AdminAccountDto(u.Id, u.FullName, u.Email, u.PersonnelId, u.IsActive, u.MustChangePassword, false, u.IsSystemAdmin, [], u.CreatedAt));
+        return Ok(new AdminAccountDto(u.Id, u.FullName, u.Email, u.IsActive, u.MustChangePassword, false, u.IsSystemAdmin, [], u.CreatedAt));
     }
 
     private Task<UserDto> UsersProjection(int id, CancellationToken ct) =>
         db.Users.AsNoTracking().Where(u => u.Id == id).Select(u => new UserDto(
-            u.Id, u.PersonnelId, u.FullName, u.Title, u.Email, u.HomeDepartmentId,
+            u.Id, u.FullName, u.Title, u.Email, u.HomeDepartmentId,
             u.HomeDepartment != null ? u.HomeDepartment.Name : null, u.IsActive, u.MustChangePassword, u.CreatedAt,
             u.RoleAssignments.Any(a => a.RevokedAt == null && a.Role == OrgRole.FacultyManagement),
             u.RoleAssignments.Where(a => a.RevokedAt == null && a.Role == OrgRole.DepartmentHead && a.DepartmentId != null)

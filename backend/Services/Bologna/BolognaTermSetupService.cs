@@ -380,16 +380,9 @@ public sealed class BolognaTermSetupService(
             }
         }
 
-        string personnelId;
-        do
-        {
-            personnelId = $"BLG{RandomNumberGenerator.GetInt32(10_000_000, 100_000_000)}";
-        }
-        while (await db.Users.AnyAsync(u => u.PersonnelId == personnelId, ct) || db.Users.Local.Any(u => u.PersonnelId == personnelId));
-
         var user = new User
         {
-            PersonnelId = personnelId,
+            CreatedFromBologna = true,
             FullName = instructor.FullName.Length > 150 ? instructor.FullName[..150] : instructor.FullName,
             Title = (instructor.Title ?? entry?.Title) is { Length: > 0 } title ? (title.Length > 100 ? title[..100] : title) : null,
             Email = EmailNormalizer.Normalize(email),
@@ -402,7 +395,7 @@ public sealed class BolognaTermSetupService(
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
         audit.Record(AuditActions.UserCreated, nameof(User), user.Id,
-            newValues: new { user.Email, user.PersonnelId, user.FullName, user.HomeDepartmentId, Source = "BolognaTermSetup",
+            newValues: new { user.Email, user.FullName, user.HomeDepartmentId, Source = "BolognaTermSetup",
                 EmailSource = emailFromDirectory ? entry!.ProfileUrl : null },
             departmentId: departmentId);
         return (new UserRef(user.Id, user.FullName), emailFromDirectory);

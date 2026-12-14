@@ -119,7 +119,6 @@ public sealed class PasswordResetService(
             r.UserId,
             r.User.FullName,
             r.User.Email,
-            r.User.PersonnelId,
             r.User.HomeDepartmentId,
             r.RequestDate,
             r.Status,

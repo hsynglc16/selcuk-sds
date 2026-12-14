@@ -43,7 +43,7 @@ public static class DbSeeder
         var dean = await db.Users.FirstOrDefaultAsync(u => u.Email == DeanEmail, ct);
         if (dean is null)
         {
-            dean = new User { Email = DeanEmail, PersonnelId = "10001", FullName = "Dekanlık Yöneticisi" };
+            dean = new User { Email = DeanEmail, FullName = "Dekanlık Yöneticisi" };
             if (options.Demo)
             {
                 dean.PasswordHash = hasher.Hash(options.DemoPassword!);
@@ -128,7 +128,6 @@ public static class DbSeeder
         var head = new User
         {
             Email = email,
-            PersonnelId = "10002",
             FullName = options.InitialDepartmentHeadName,
             HomeDepartmentId = dept.Id
         };
@@ -154,8 +153,7 @@ public static class DbSeeder
         var email = options.InitialSystemAdminEmail.Trim().ToLowerInvariant();
         if (await db.Users.AnyAsync(u => u.Email == email, ct)) return;
 
-        var admin = new User { Email = email, PersonnelId = "10000", FullName = "Bilgi İşlem Yöneticisi", IsSystemAdmin = true };
-        if (await db.Users.AnyAsync(u => u.PersonnelId == admin.PersonnelId, ct)) admin.PersonnelId = "SYS-ADMIN";
+        var admin = new User { Email = email, FullName = "Bilgi İşlem Yöneticisi", IsSystemAdmin = true };
         if (options.Demo)
         {
             admin.PasswordHash = hasher.Hash(options.DemoPassword!);
@@ -215,9 +213,9 @@ public static class DbSeeder
             await db.SaveChangesAsync(ct);
         }
 
-        var head = await EnsureDemoUserAsync(db, hasher, password, DepartmentHeadEmail, "12345", "Sunum Demo Öğretim Üyesi", "Doç. Dr.", bm.Id, ct);
-        var ahmet = await EnsureDemoUserAsync(db, hasher, password, InstructorEmail, "20002", "Ahmet Yılmaz", "Dr. Öğr. Üyesi", bm.Id, ct);
-        var zeynep = await EnsureDemoUserAsync(db, hasher, password, SecondInstructorEmail, "20003", "Zeynep Kaya", "Arş. Gör.", bm.Id, ct);
+        var head = await EnsureDemoUserAsync(db, hasher, password, DepartmentHeadEmail, "Sunum Demo Öğretim Üyesi", "Doç. Dr.", bm.Id, ct);
+        var ahmet = await EnsureDemoUserAsync(db, hasher, password, InstructorEmail, "Ahmet Yılmaz", "Dr. Öğr. Üyesi", bm.Id, ct);
+        var zeynep = await EnsureDemoUserAsync(db, hasher, password, SecondInstructorEmail, "Zeynep Kaya", "Arş. Gör.", bm.Id, ct);
 
         if (!await db.UserRoleAssignments.AnyAsync(a => a.DepartmentId == bm.Id && a.Role == OrgRole.DepartmentHead && a.RevokedAt == null, ct))
         {
@@ -228,12 +226,11 @@ public static class DbSeeder
         }
 
         // One demo head per other Technology department, so each can start its own term from Bologna.
-        var personnelNo = 12346;
         foreach (var (code, name, _) in TechnologyDepartments.Where(d => d.Code != "BM"))
         {
             var dept = await db.Departments.FirstAsync(d => d.FacultyId == faculty.Id && d.Code == code, ct);
             var deptHead = await EnsureDemoUserAsync(db, hasher, password, $"{code.ToLowerInvariant()}.baskan@selcuk.edu.tr",
-                (personnelNo++).ToString(System.Globalization.CultureInfo.InvariantCulture), $"Demo Bölüm Başkanı ({name})", "Prof. Dr.", dept.Id, ct);
+                $"Demo Bölüm Başkanı ({name})", "Prof. Dr.", dept.Id, ct);
             if (!await db.UserRoleAssignments.AnyAsync(a => a.DepartmentId == dept.Id && a.Role == OrgRole.DepartmentHead && a.RevokedAt == null, ct))
             {
                 db.UserRoleAssignments.Add(new UserRoleAssignment
@@ -294,7 +291,7 @@ public static class DbSeeder
     }
 
     private static async Task<User> EnsureDemoUserAsync(
-        AppDbContext db, IPasswordHasher hasher, string password, string email, string personnelId,
+        AppDbContext db, IPasswordHasher hasher, string password, string email,
         string fullName, string title, int departmentId, CancellationToken ct)
     {
         var normalized = EmailNormalizer.Normalize(email);
@@ -307,7 +304,6 @@ public static class DbSeeder
         user = new User
         {
             Email = normalized,
-            PersonnelId = personnelId,
             FullName = fullName,
             Title = title,
             HomeDepartmentId = departmentId,

@@ -62,7 +62,7 @@ describe('Getirme döngüsü uç durumları', () => {
 
 describe('Çıktı sürümü yükseltme uç durumları', () => {
   const base: MeProfileDto = {
-    user: { id: 10, personnelId: '10', fullName: 'X', email: 'x@selcuk.edu.tr', mustChangePassword: false, isFacultyManagement: false },
+    user: { id: 10, fullName: 'X', email: 'x@selcuk.edu.tr', mustChangePassword: false, isFacultyManagement: false },
     isFacultyManagement: false,
     headOfDepartments: [],
     offerings: [],

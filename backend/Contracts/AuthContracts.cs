@@ -45,7 +45,6 @@ public sealed class ForgotPasswordRequest
 
 public sealed record UserInfoDto(
     int Id,
-    string PersonnelId,
     string FullName,
     string Email,
     string? Title,

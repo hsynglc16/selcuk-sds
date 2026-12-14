@@ -28,7 +28,7 @@ public class ScoreChangeHistoryTests : IDisposable
 
     private async Task<(Exam Exam, ExamStudent A, ExamStudent B)> SeedAsync()
     {
-        _db.Users.Add(new User { Id = UserId, FullName = "Dr. Test Hoca", Email = "t@x", PersonnelId = "P7" });
+        _db.Users.Add(new User { Id = UserId, FullName = "Dr. Test Hoca", Email = "t@x" });
         var exam = new Exam { OfferingId = 1, QuestionCount = 1, MaxScore = 100m, EvaluationType = SelcukSDS.Api.Domain.EvaluationType.OpenEnded };
         _db.Exams.Add(exam);
         await _db.SaveChangesAsync();

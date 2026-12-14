@@ -143,7 +143,7 @@ describe('Soru eşlemesi yardımcıları', () => {
 describe('Çıktı sürümü yükseltme yetkisi ve bandı', () => {
   const BM = { id: 1, code: 'BM', name: 'Bilgisayar Mühendisliği' };
   const base: MeProfileDto = {
-    user: { id: 10, personnelId: '10', fullName: 'X', email: 'x@selcuk.edu.tr', mustChangePassword: false, isFacultyManagement: false },
+    user: { id: 10, fullName: 'X', email: 'x@selcuk.edu.tr', mustChangePassword: false, isFacultyManagement: false },
     isFacultyManagement: false,
     headOfDepartments: [],
     offerings: [],

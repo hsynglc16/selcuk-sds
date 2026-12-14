@@ -33,7 +33,7 @@ public class UserDeletionTests
     {
         var user = new User
         {
-            Email = $"{key}@selcuk.edu.tr", PersonnelId = key.ToUpperInvariant(), FullName = key, PasswordHash = "x",
+            Email = $"{key}@selcuk.edu.tr", FullName = key, PasswordHash = "x",
             HomeDepartmentId = departmentId, IsHeadCandidate = headCandidate
         };
         f.Db.Users.Add(user);

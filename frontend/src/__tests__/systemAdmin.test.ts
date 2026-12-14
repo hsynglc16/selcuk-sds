@@ -4,7 +4,7 @@ import type { MeProfileDto } from '../types';
 
 const profile = (over: Partial<MeProfileDto>, isSystemAdmin = false): MeProfileDto =>
   ({
-    user: { id: 1, fullName: 'Admin', email: 'a@x', personnelId: '1', mustChangePassword: false, isFacultyManagement: false, isSystemAdmin },
+    user: { id: 1, fullName: 'Admin', email: 'a@x', mustChangePassword: false, isFacultyManagement: false, isSystemAdmin },
     isFacultyManagement: false,
     headOfDepartments: [],
     offerings: [],

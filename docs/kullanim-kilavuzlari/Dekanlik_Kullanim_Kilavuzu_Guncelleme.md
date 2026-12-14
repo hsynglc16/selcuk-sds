@@ -47,12 +47,12 @@ Bu sekmede Dekanlık'ın yönettiği hesaplar listelenir:
 
 Sistem Admini hesapları bu listede yer almaz; onları Sistem Admini yönetir. Diğer personeli kadro bölümünün başkanı
 Bölüm Paneli'nden yönetir. Tablodaki "Rol" sütunu hesabın türünü gösterir: Dekanlık, Bölüm Başkanı (bölüm adı),
-"Başkan adayı (rol verilmedi)" veya "Rol yok". Üstteki arama kutusu ad, e-posta veya personel numarasıyla süzer.
+"Başkan adayı (rol verilmedi)" veya "Rol yok". Üstteki arama kutusu ad veya e-postayla süzer.
 
 ### Başkan adayına hesap açma
 
 1. **Başkan Adayına Hesap Aç** düğmesine basın.
-2. Personel No, Unvan, Ad Soyad, E-posta ve Kadro Bölümü alanlarını doldurun.
+2. Unvan, Ad Soyad, E-posta ve Kadro Bölümü alanlarını doldurun.
 3. "Başkan olarak ata" listesinden bir bölüm seçerseniz, aday hesap açıldığı anda o bölümün başkanı olur.
    Aktif başkanı olan bölümler listede seçilemez. "Şimdi atama" seçilirse yalnızca hesap açılır; aday bu listede
    "Başkan adayı (rol verilmedi)" olarak kalır, başkanlık rolü daha sonra **Kurumsal Roller** sekmesinden verilir.
@@ -63,7 +63,7 @@ Bölüm Paneli'nden yönetir. Tablodaki "Rol" sütunu hesabın türünü göster
 
 Her satırda şu işlemler vardır:
 
-- **Düzenle**: personel no, unvan, ad soyad, e-posta ve kadro bölümü. Kadro bölümü boş bırakılabilir
+- **Düzenle**: unvan, ad soyad, e-posta ve kadro bölümü. Kadro bölümü boş bırakılabilir
   ("Kadro bölümü yok"); Dekanlık hesaplarında genellikle boştur.
 - **Geçici Şifre**: talep beklemeden yeni geçici şifre üretir; mevcut şifre geçersiz olur. Süresi dolan bir başkan
   adayına da buradan yeni geçici şifre verilir.

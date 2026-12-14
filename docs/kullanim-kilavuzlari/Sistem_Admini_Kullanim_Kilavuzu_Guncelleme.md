@@ -65,8 +65,7 @@ kullanıldığını gösterir. Yeni anahtarı kaydettikten sonra **Bağlantıyı
 başkanlarını listeler. Bologna sitesi bu bilgiyi yayımlamadığı için kaynak, selcuk.edu.tr telefon rehberindeki görev
 bilgisidir ("Dekan", "Bölüm Başkanı"; başkan yardımcıları ve anabilim dalı başkanları alınmaz). Hesabı olan dekan ve
 başkanın adı ve e-postası görünür. Hesabı yoksa ad, unvan ve e-posta rehberden doldurulur ("Personel rehberinden
-alındı"); rehberde yoksa ya da rehbere ulaşılamazsa elle girilir. Personel numarası rehberde olmadığı için her zaman
-elle girilir. **Hesap Aç** ile hesap geçici şifreyle açılır ve geçici şifre bir kez gösterilir: dekan Dekanlık rolüyle,
+alındı"); rehberde yoksa ya da rehbere ulaşılamazsa elle girilir. **Hesap Aç** ile hesap geçici şifreyle açılır ve geçici şifre bir kez gösterilir: dekan Dekanlık rolüyle,
 bölüm başkanı bölüme başkan atanarak açılır. Rehberde başkanı olan ama sistemde henüz bulunmayan bölüm de listelenir;
 bu satırda hesap, Dekanlık bölümü Dekanlık Paneli → Bölümler sekmesinden ekledikten sonra açılabilir. Başkanı olan bir
 bölüme ikinci başkan atanamaz; önce mevcut başkanın rolü Dekanlık Paneli'nden kaldırılmalıdır.
@@ -75,3 +74,9 @@ bölüme ikinci başkan atanamaz; önce mevcut başkanın rolü Dekanlık Paneli
 
 Yönetici Hesapları tablosunda kendi hesabınız dışındaki her satırda **Sil** düğmesi vardır. Yalnızca yönetici hesapları (Dekanlık, Bölüm Başkanı, Sistem Admini) silinir; öğretim elemanı hesapları akademik birimde silinir.
 Silme geri alınamaz; onay penceresinde **Tamam** dediğinizde hesap, rol atamaları ve şifre talepleriyle birlikte kalıcı olarak silinir. İşlem Kayıtları'nda "Kullanıcı silindi" olarak kişinin e-postasıyla kalır. Ders görevlendirmesi olan ya da Bologna aktarımı başlatmış hesaplar, geçmiş korunduğu için silinmez; bunları **Pasifleştir** ile kapatın. Kendi hesabınızı ve son etkin Sistem Admini hesabını silemezsiniz. Sistemdeki tek Dekanlık hesabını silebilir ya da Dekanlık rolünü alabilirsiniz; yeni Dekanlık hesabını bu ekrandan açarsınız (Dekanlık Paneli ve Bölüm Paneli son Dekanlık hesabını silmez).
+
+## Personel numarası kaldırıldı
+
+Selçuk Üniversitesi'nde personel numarası sistemi olmadığı için hesaplarda personel numarası alanı kaldırıldı. Hesap
+açarken ve düzenlerken yalnızca unvan, ad soyad ve e-posta girilir; kişiyi e-posta adresi tanımlar (giriş zaten
+e-postayla yapılır).

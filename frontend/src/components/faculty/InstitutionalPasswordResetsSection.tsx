@@ -112,7 +112,7 @@ export const InstitutionalPasswordResetsSection: React.FC = () => {
                 <td className={tdClass}>
                   <div className="font-semibold">{r.userFullName}</div>
                   <div className="text-gray-500">
-                    {r.userEmail} · {r.personnelId}
+                    {r.userEmail}
                   </div>
                 </td>
                 <td className={tdClass}>{new Date(r.requestDate).toLocaleString('tr-TR')}</td>

@@ -11,7 +11,6 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.ToTable("Users");
         b.HasKey(x => x.Id);
 
-        b.Property(x => x.PersonnelId).HasMaxLength(20).IsRequired();
         b.Property(x => x.FullName).HasMaxLength(150).IsRequired();
         b.Property(x => x.Title).HasMaxLength(100);
         b.Property(x => x.Email).HasMaxLength(150).IsRequired();
@@ -22,7 +21,6 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.HasOne(x => x.HomeDepartment).WithMany().HasForeignKey(x => x.HomeDepartmentId).OnDelete(DeleteBehavior.Restrict);
 
         b.HasIndex(x => x.Email).IsUnique();
-        b.HasIndex(x => x.PersonnelId).IsUnique();
     }
 }
 

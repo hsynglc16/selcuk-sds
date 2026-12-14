@@ -53,7 +53,7 @@ public class DekanlikDepartmentPanelAccessTests
 
     private static SaveUserRequest NewUser(int departmentId, string key = "yeni") => new()
     {
-        PersonnelId = $"P{key}", FullName = $"Yeni {key}", Email = $"{key}@selcuk.edu.tr", HomeDepartmentId = departmentId
+        FullName = $"Yeni {key}", Email = $"{key}@selcuk.edu.tr", HomeDepartmentId = departmentId
     };
 
     private static async Task<int> AddResetRequestAsync(OrgFixture f, int userId)
@@ -212,7 +212,7 @@ public class DekanlikDepartmentPanelAccessTests
 
         var request = new CreateHeadAccountRequest
         {
-            PersonnelId = "B1", FullName = "Aday Başkan", Email = "Aday@Selcuk.edu.tr", HomeDepartmentId = f.EemId, HeadOfDepartmentId = f.EemId
+            FullName = "Aday Başkan", Email = "Aday@Selcuk.edu.tr", HomeDepartmentId = f.EemId, HeadOfDepartmentId = f.EemId
         };
         var created = Assert.IsType<CreateUserResponse>(
             Assert.IsType<OkObjectResult>((await Faculty(f, f.DeanId).CreateHeadAccount(request, default)).Result).Value);
@@ -238,7 +238,7 @@ public class DekanlikDepartmentPanelAccessTests
         // Department already has an active head: nothing is created.
         var clash = new CreateHeadAccountRequest
         {
-            PersonnelId = "B2", FullName = "Aday", Email = "aday2@selcuk.edu.tr", HomeDepartmentId = f.BmId, HeadOfDepartmentId = f.BmId
+            FullName = "Aday", Email = "aday2@selcuk.edu.tr", HomeDepartmentId = f.BmId, HeadOfDepartmentId = f.BmId
         };
         Assert.Equal(409, Status(await Faculty(f, f.DeanId).CreateHeadAccount(clash, default)));
         Assert.False(await f.Db.Users.AnyAsync(u => u.Email == "aday2@selcuk.edu.tr"));
@@ -268,9 +268,9 @@ public class DekanlikDepartmentPanelAccessTests
     public async Task Dekanlik_edits_and_deactivates_dekanlik_and_department_less_accounts_but_not_system_admins()
     {
         var f = await OrgFixture.CreateAsync();
-        var secondDean = new User { Email = "dean2@selcuk.edu.tr", PersonnelId = "DEAN2", FullName = "İkinci Dekanlık", PasswordHash = "x" };
-        var noDepartment = new User { Email = "bolumsuz@selcuk.edu.tr", PersonnelId = "NODEPT", FullName = "Bölümsüz", PasswordHash = "x" };
-        var sysAdmin = new User { Email = "bidb@selcuk.edu.tr", PersonnelId = "BIDB", FullName = "Bilgi İşlem", PasswordHash = "x", IsSystemAdmin = true };
+        var secondDean = new User { Email = "dean2@selcuk.edu.tr", FullName = "İkinci Dekanlık", PasswordHash = "x" };
+        var noDepartment = new User { Email = "bolumsuz@selcuk.edu.tr", FullName = "Bölümsüz", PasswordHash = "x" };
+        var sysAdmin = new User { Email = "bidb@selcuk.edu.tr", FullName = "Bilgi İşlem", PasswordHash = "x", IsSystemAdmin = true };
         f.Db.Users.AddRange(secondDean, noDepartment, sysAdmin);
         await f.Db.SaveChangesAsync();
         f.Db.UserRoleAssignments.Add(new UserRoleAssignment
@@ -287,13 +287,13 @@ public class DekanlikDepartmentPanelAccessTests
         Assert.DoesNotContain(sysAdmin.Id, listed);
         Assert.DoesNotContain(f.OutsiderId, listed);
 
-        var edit = new UpdateFacultyAccountRequest { PersonnelId = "DEAN2", FullName = "İkinci Dekanlık", Title = "Prof. Dr.", Email = "dean2@selcuk.edu.tr", HomeDepartmentId = f.EemId };
+        var edit = new UpdateFacultyAccountRequest { FullName = "İkinci Dekanlık", Title = "Prof. Dr.", Email = "dean2@selcuk.edu.tr", HomeDepartmentId = f.EemId };
         Assert.Equal(200, Status(await faculty.UpdateAccount(secondDean.Id, edit, default)));
         Assert.Equal(200, Status(await faculty.DeactivateAccount(secondDean.Id, default)));
         Assert.Equal(200, Status(await faculty.DeactivateAccount(noDepartment.Id, default)));
 
         // A Dekanlık account without a home department is edited without being given one.
-        var self = new UpdateFacultyAccountRequest { PersonnelId = "DEAN", FullName = "Dekan", Email = "dean@selcuk.edu.tr", HomeDepartmentId = null };
+        var self = new UpdateFacultyAccountRequest { FullName = "Dekan", Email = "dean@selcuk.edu.tr", HomeDepartmentId = null };
         Assert.Equal(200, Status(await faculty.UpdateAccount(f.DeanId, self, default)));
         var stored = await f.Db.Users.AsNoTracking().SingleAsync(u => u.Id == f.DeanId);
         Assert.Equal(("Dekan", (int?)null), (stored.FullName, stored.HomeDepartmentId));
@@ -312,7 +312,7 @@ public class DekanlikDepartmentPanelAccessTests
         var faculty = Faculty(f, f.DeanId);
         var edit = new UpdateFacultyAccountRequest
         {
-            PersonnelId = "HEADBM", FullName = "Bölüm Başkanı BM", Title = "Prof. Dr.", Email = "headbm@selcuk.edu.tr", HomeDepartmentId = f.BmId
+            FullName = "Bölüm Başkanı BM", Title = "Prof. Dr.", Email = "headbm@selcuk.edu.tr", HomeDepartmentId = f.BmId
         };
 
         Assert.Equal(200, Status(await faculty.UpdateAccount(f.HeadBmId, edit, default)));
@@ -338,7 +338,7 @@ public class DekanlikDepartmentPanelAccessTests
             Assert.Equal(403, Status(await faculty.Accounts(default)));
             Assert.Equal(403, Status(await faculty.CreateHeadAccount(new CreateHeadAccountRequest
             {
-                PersonnelId = "X1", FullName = "X", Email = "x@selcuk.edu.tr", HomeDepartmentId = f.BmId
+                FullName = "X", Email = "x@selcuk.edu.tr", HomeDepartmentId = f.BmId
             }, default)));
             Assert.Equal(403, Status(await faculty.ResetAccountPassword(f.HeadEemId, default)));
             Assert.Equal(403, Status(await faculty.PasswordResets(PasswordResetStatus.Pending, default)));
@@ -392,7 +392,7 @@ public class DekanlikDepartmentPanelAccessTests
         var f = await OrgFixture.CreateAsync();
         var admin = new User
         {
-            Email = "bidb@selcuk.edu.tr", PersonnelId = "BIDB", FullName = "Bilgi İşlem", PasswordHash = "x",
+            Email = "bidb@selcuk.edu.tr", FullName = "Bilgi İşlem", PasswordHash = "x",
             IsSystemAdmin = true, HomeDepartmentId = null
         };
         f.Db.Users.Add(admin);
@@ -414,7 +414,7 @@ public class DekanlikDepartmentPanelAccessTests
         (await f.Db.Users.SingleAsync(u => u.Id == f.DeanId)).HomeDepartmentId = f.BmId;
         await f.Db.SaveChangesAsync();
         var users = Users(f, f.HeadBmId);
-        var edit = new SaveUserRequest { PersonnelId = "DEAN", FullName = "dean", Email = "ele.gecir@selcuk.edu.tr", HomeDepartmentId = f.BmId };
+        var edit = new SaveUserRequest { FullName = "dean", Email = "ele.gecir@selcuk.edu.tr", HomeDepartmentId = f.BmId };
 
         Assert.Equal(403, Status(await users.ResetPassword(f.DeanId, default)));
         Assert.Equal(403, Status(await users.Update(f.DeanId, edit, default)));

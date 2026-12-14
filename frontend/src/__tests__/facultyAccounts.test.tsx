@@ -38,7 +38,6 @@ const EEM: DepartmentDto = { id: 2, code: 'EEM', name: 'Elektrik-Elektronik Müh
 
 const head = (over: Partial<UserDto> = {}): UserDto => ({
   id: 5,
-  personnelId: 'P5',
   fullName: 'Ayşe Başkan',
   title: 'Prof. Dr.',
   email: 'ayse@selcuk.edu.tr',
@@ -108,7 +107,6 @@ describe('Dekanlık Paneli → Kurumsal Hesaplar', () => {
 
     await waitFor(() =>
       expect(facultyAccountsApi.updateAccount).toHaveBeenCalledWith(6, {
-        personnelId: 'P5',
         fullName: 'Deniz Dekan',
         title: 'Prof. Dr.',
         email: 'ayse@selcuk.edu.tr',
@@ -128,7 +126,6 @@ describe('Dekanlık Paneli → Kurumsal Hesaplar', () => {
     renderWithClient(<InstitutionalAccountsSection />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Başkan Adayına Hesap Aç/ }));
-    fireEvent.change(screen.getByLabelText('Personel No'), { target: { value: 'P7' } });
     fireEvent.change(screen.getByLabelText('Ad Soyad'), { target: { value: 'Can Aday' } });
     fireEvent.change(screen.getByLabelText('E-posta'), { target: { value: 'can@selcuk.edu.tr' } });
     await waitFor(() => expect(screen.getAllByRole('option', { name: 'Elektrik-Elektronik Mühendisliği' }).length).toBe(2));
@@ -141,7 +138,6 @@ describe('Dekanlık Paneli → Kurumsal Hesaplar', () => {
 
     await waitFor(() =>
       expect(facultyAccountsApi.createHeadCandidate).toHaveBeenCalledWith({
-        personnelId: 'P7',
         fullName: 'Can Aday',
         title: null,
         email: 'can@selcuk.edu.tr',
@@ -187,7 +183,6 @@ describe('Dekanlık Paneli → Şifre Talepleri', () => {
     userId: 5,
     userFullName: 'Ayşe Başkan',
     userEmail: 'ayse@selcuk.edu.tr',
-    personnelId: 'P5',
     homeDepartmentId: 1,
     requestDate: '2026-12-14T08:00:00Z',
     status: 'Pending',

@@ -329,7 +329,6 @@ describe('4. Hata Mesajı Ayrıştırma ve UI Bileşen Render Testleri', () => {
       USER_STORAGE_KEY,
       JSON.stringify({
         id: 3,
-        personnelId: '20002',
         fullName: 'Ahmet Yılmaz',
         email: 'ahmet@selcuk.edu.tr',
         title: 'Dr. Öğr. Üyesi',

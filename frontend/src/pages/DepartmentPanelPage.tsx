@@ -210,7 +210,6 @@ interface SectionProps {
 // ==================== KULLANICILAR ====================
 
 const emptyUserForm = (departmentId: number | 'ALL'): SaveUserRequest => ({
-  personnelId: '',
   fullName: '',
   title: '',
   email: '',
@@ -237,8 +236,7 @@ const UsersSection: React.FC<
         (departmentId === 'ALL' || u.homeDepartmentId === departmentId) &&
         (!q ||
           u.fullName.toLocaleLowerCase('tr-TR').includes(q) ||
-          u.email.toLowerCase().includes(q) ||
-          u.personnelId.includes(q))
+          u.email.toLowerCase().includes(q))
     );
   }, [users, departmentId, search]);
 
@@ -341,7 +339,6 @@ const UsersSection: React.FC<
       u === 'new'
         ? emptyUserForm(departmentId)
         : {
-            personnelId: u.personnelId,
             fullName: u.fullName,
             title: u.title ?? '',
             email: u.email,
@@ -383,7 +380,7 @@ const UsersSection: React.FC<
       <input
         type="search"
         aria-label="Kullanıcı ara"
-        placeholder="Ad, e-posta veya personel no ile ara"
+        placeholder="Ad veya e-posta ile ara"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         className={`${inputClass} mb-4 max-w-sm`}
@@ -436,7 +433,7 @@ const UsersSection: React.FC<
                 />
               </th>
               <th className={thClass}>Ad Soyad</th>
-              <th className={thClass}>E-posta / Personel No</th>
+              <th className={thClass}>E-posta</th>
               <th className={thClass}>Kadro Bölümü</th>
               <th className={thClass}>Durum</th>
               <th className={thClass}>İşlemler</th>
@@ -494,7 +491,6 @@ const UsersSection: React.FC<
                 </td>
                 <td className={tdClass}>
                   <div>{u.email}</div>
-                  <div className="text-gray-500">{u.personnelId}</div>
                 </td>
                 <td className={tdClass}>{u.homeDepartmentName ?? '—'}</td>
                 <td className={tdClass}>{u.isActive ? 'Aktif' : 'Pasif'}</td>
@@ -585,17 +581,6 @@ const UsersSection: React.FC<
               saveMutation.mutate();
             }}
           >
-            <Field label="Personel No" htmlFor="user-pid">
-              <input
-                id="user-pid"
-                required
-                maxLength={20}
-                pattern="[0-9A-Za-z]+"
-                value={form.personnelId}
-                onChange={(e) => setForm({ ...form, personnelId: e.target.value })}
-                className={inputClass}
-              />
-            </Field>
             <Field label="Unvan" htmlFor="user-title">
               <input
                 id="user-title"
@@ -758,7 +743,7 @@ const PasswordResetsSection: React.FC<SectionProps & { onTemporaryPassword: (inf
                 <td className={tdClass}>
                   <div className="font-semibold">{r.userFullName}</div>
                   <div className="text-gray-500">
-                    {r.userEmail} · {r.personnelId}
+                    {r.userEmail}
                   </div>
                 </td>
                 <td className={tdClass}>{new Date(r.requestDate).toLocaleString('tr-TR')}</td>

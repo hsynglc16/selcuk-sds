@@ -12,7 +12,6 @@ import type { MeProfileDto, StaffRole, TermStatus } from '../types';
 
 const baseUser = {
   id: 10,
-  personnelId: '10',
   fullName: 'Test Kullanıcı',
   email: 'test@selcuk.edu.tr',
   mustChangePassword: false,

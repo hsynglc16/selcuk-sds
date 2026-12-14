@@ -25,9 +25,9 @@ public class DirectoryEmailSyncTests
     {
         var f = await OrgFixture.CreateAsync();
         f.Db.Users.AddRange(
-            new User { Email = "ayse.ornek@selcuk.edu.tr", PersonnelId = "BLG10000001", FullName = "Ayşe Örnek", PasswordHash = "x", HomeDepartmentId = f.BmId, EmailIsPlaceholder = true },
-            new User { Email = "veli.yok@selcuk.edu.tr", PersonnelId = "BLG10000002", FullName = "Veli Yok", PasswordHash = "x", HomeDepartmentId = f.BmId, EmailIsPlaceholder = true },
-            new User { Email = "manual@selcuk.edu.tr", PersonnelId = "90001", FullName = "Elle Açılan", PasswordHash = "x", HomeDepartmentId = f.BmId });
+            new User { Email = "ayse.ornek@selcuk.edu.tr", CreatedFromBologna = true, FullName = "Ayşe Örnek", PasswordHash = "x", HomeDepartmentId = f.BmId, EmailIsPlaceholder = true },
+            new User { Email = "veli.yok@selcuk.edu.tr", CreatedFromBologna = true, FullName = "Veli Yok", PasswordHash = "x", HomeDepartmentId = f.BmId, EmailIsPlaceholder = true },
+            new User { Email = "manual@selcuk.edu.tr", FullName = "Elle Açılan", PasswordHash = "x", HomeDepartmentId = f.BmId });
         await f.Db.SaveChangesAsync();
         var directory = new FakeStaffDirectory(
             new StaffDirectoryEntry("Doç. Dr.", "Ayşe Örnek", "aornek@selcuk.edu.tr", "https://selcuk.edu.tr/icerik/personelbilgi/aornek", null, "Teknoloji Fakültesi"),

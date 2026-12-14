@@ -10,7 +10,6 @@ public sealed record PasswordResetRequestDto(
     int UserId,
     string UserFullName,
     string UserEmail,
-    string PersonnelId,
     int? HomeDepartmentId,
     DateTime RequestDate,
     PasswordResetStatus Status,
@@ -25,7 +24,6 @@ public sealed record PasswordResetApprovalResponse(PasswordResetRequestDto Reque
 
 public sealed record UserDto(
     int Id,
-    string PersonnelId,
     string FullName,
     string? Title,
     string Email,
@@ -42,11 +40,6 @@ public sealed record UserDirectoryItemDto(int Id, string FullName, string? Title
 
 public class SaveUserRequest
 {
-    [Required(ErrorMessage = "Personel ID zorunludur.")]
-    [MaxLength(20)]
-    [RegularExpression(@"^[0-9A-Za-z]+$", ErrorMessage = "Personel ID yalnızca harf ve rakam içerebilir.")]
-    public string PersonnelId { get; set; } = string.Empty;
-
     [Required(ErrorMessage = "Ad soyad zorunludur.")]
     [MaxLength(150)]
     public string FullName { get; set; } = string.Empty;
@@ -66,11 +59,6 @@ public class SaveUserRequest
 /// <summary>Dekanlık: kurumsal hesabı düzenleme. Kadro bölümü isteğe bağlıdır (Dekanlık hesaplarında çoğu zaman yoktur).</summary>
 public sealed class UpdateFacultyAccountRequest
 {
-    [Required(ErrorMessage = "Personel ID zorunludur.")]
-    [MaxLength(20)]
-    [RegularExpression(@"^[0-9A-Za-z]+$", ErrorMessage = "Personel ID yalnızca harf ve rakam içerebilir.")]
-    public string PersonnelId { get; set; } = string.Empty;
-
     [Required(ErrorMessage = "Ad soyad zorunludur.")]
     [MaxLength(150)]
     public string FullName { get; set; } = string.Empty;

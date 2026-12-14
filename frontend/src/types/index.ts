@@ -16,7 +16,6 @@ export type MatchType = 'Exact' | 'Fuzzy' | 'Manual' | 'Unmatched' | 'FuzzyPendi
 
 export interface UserInfoDto {
   id: number;
-  personnelId: string;
   fullName: string;
   email: string;
   title?: string | null;
@@ -339,7 +338,6 @@ export interface PasswordResetRequestDto {
   userId: number;
   userFullName: string;
   userEmail: string;
-  personnelId: string;
   homeDepartmentId?: number | null;
   requestDate: string;
   status: PasswordResetStatus;
@@ -356,7 +354,6 @@ export interface PasswordResetApprovalResponse {
 
 export interface UserDto {
   id: number;
-  personnelId: string;
   fullName: string;
   title?: string | null;
   email: string;
@@ -381,7 +378,6 @@ export interface UserDirectoryItemDto {
 }
 
 export interface SaveUserRequest {
-  personnelId: string;
   fullName: string;
   title?: string | null;
   email: string;
@@ -417,7 +413,6 @@ export interface SendLoginCredentialsResponse {
 
 /** Dekanlık: kurumsal hesabı düzenleme; kadro bölümü isteğe bağlıdır. */
 export interface UpdateFacultyAccountRequest {
-  personnelId: string;
   fullName: string;
   title?: string | null;
   email: string;

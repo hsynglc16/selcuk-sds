@@ -110,7 +110,6 @@ interface PersonForm {
   title: string;
   fullName: string;
   email: string;
-  personnelId: string;
 }
 
 /** Dekan ya da bölüm başkanı satırı: hesap varsa kişiyi, yoksa (rehberden doldurulmuş) hesap açma formunu gösterir. */
@@ -131,7 +130,6 @@ const PersonRow: React.FC<{
     title: prefill.title ?? '',
     fullName: prefill.fullName ?? '',
     email: prefill.email ?? '',
-    personnelId: '',
   });
   const create = useMutation({
     mutationFn: () => submit(form),
@@ -168,7 +166,7 @@ const PersonRow: React.FC<{
         </span>
       </div>
       <form
-        className="mt-2 grid gap-2 md:grid-cols-[110px_1fr_1fr_120px_auto]"
+        className="mt-2 grid gap-2 md:grid-cols-[110px_1fr_1fr_auto]"
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate();
@@ -177,7 +175,6 @@ const PersonRow: React.FC<{
         <input className={inputClass} placeholder="Unvan" aria-label={`${label} unvan`} value={form.title} onChange={set('title')} />
         <input className={inputClass} placeholder="Ad soyad" aria-label={`${label} ad soyad`} value={form.fullName} onChange={set('fullName')} required />
         <input className={inputClass} type="email" placeholder="Kurumsal e-posta" aria-label={`${label} e-posta`} value={form.email} onChange={set('email')} required />
-        <input className={inputClass} placeholder="Personel no" aria-label={`${label} personel no`} value={form.personnelId} onChange={set('personnelId')} required />
         <button type="submit" className={primaryButtonClass} disabled={create.isPending || !!blockedReason}>
           {create.isPending ? 'Açılıyor…' : 'Hesap Aç'}
         </button>
@@ -211,8 +208,7 @@ export const DepartmentHeadsCard: React.FC<{ onCreated: (email: string, password
           <h3 className="text-sm font-bold text-gray-900">Dekan ve Bölüm Başkanları</h3>
           <p className="mt-0.5 text-xs text-gray-500">
             Teknoloji Fakültesi dekanı ve bölüm başkanları selcuk.edu.tr personel rehberindeki görev bilgisinden doldurulur
-            (Bologna’da bu bilgi yayımlanmıyor); rehberde yoksa elle girin. Personel numarası rehberde olmadığı için her zaman
-            elle girilir. Hesap geçici şifreyle açılır.
+            (Bologna’da bu bilgi yayımlanmıyor); rehberde yoksa elle girin. Hesap geçici şifreyle açılır.
           </p>
         </div>
         <button type="button" className={secondaryButtonClass} onClick={onClose}>
@@ -280,7 +276,7 @@ const AccountsSection: React.FC = () => {
   const [secret, setSecret] = useState<{ email: string; password: string } | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [showHeads, setShowHeads] = useState(false);
-  const [form, setForm] = useState<CreateManagerPayload>({ fullName: '', email: '', personnelId: '', role: 'FacultyManagement' });
+  const [form, setForm] = useState<CreateManagerPayload>({ fullName: '', email: '', role: 'FacultyManagement' });
   const { data = [], isLoading } = useQuery({ queryKey: ['admin-accounts'], queryFn: systemAdminApi.accounts });
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin-accounts'] });
 
@@ -289,7 +285,7 @@ const AccountsSection: React.FC = () => {
     onSuccess: (r) => {
       setSecret({ email: r.user.email, password: r.temporaryPassword });
       setShowCreate(false);
-      setForm({ fullName: '', email: '', personnelId: '', role: 'FacultyManagement' });
+      setForm({ fullName: '', email: '', role: 'FacultyManagement' });
       setError(null);
       refresh();
     },
@@ -376,7 +372,7 @@ const AccountsSection: React.FC = () => {
             )}
             {data.map((a) => (
               <tr key={a.id}>
-                <td className={tdClass}>{a.fullName}<div className="text-[11px] text-gray-400">{a.personnelId}</div></td>
+                <td className={tdClass}>{a.fullName}</td>
                 <td className={tdClass}>{a.email}</td>
                 <td className={tdClass}>{roleText(a)}</td>
                 <td className={tdClass}>
@@ -437,9 +433,6 @@ const AccountsSection: React.FC = () => {
             </Field>
             <Field label="Kurumsal e-posta" htmlFor="m-email">
               <input id="m-email" type="email" className={inputClass} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-            </Field>
-            <Field label="Personel numarası" htmlFor="m-pid">
-              <input id="m-pid" className={inputClass} value={form.personnelId} onChange={(e) => setForm({ ...form, personnelId: e.target.value })} required />
             </Field>
             <Field label="Rol" htmlFor="m-role">
               <select id="m-role" className={inputClass} value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as CreateManagerPayload['role'] })}>

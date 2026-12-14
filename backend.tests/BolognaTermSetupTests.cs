@@ -111,7 +111,7 @@ public class BolognaTermSetupTests
     {
         var f = await OrgFixture.CreateAsync();
         (await f.Db.Departments.SingleAsync(d => d.Id == f.BmId)).BolognaProgramId = "bm";
-        var esma = new User { Email = "esma@selcuk.edu.tr", PersonnelId = "ESMA", FullName = "Esma Eryılmaz Doğan", PasswordHash = "x", HomeDepartmentId = f.BmId };
+        var esma = new User { Email = "esma@selcuk.edu.tr", FullName = "Esma Eryılmaz Doğan", PasswordHash = "x", HomeDepartmentId = f.BmId };
         f.Db.Users.Add(esma);
         await f.Db.SaveChangesAsync();
 
@@ -180,8 +180,7 @@ public class BolognaTermSetupTests
 
         var sema = await f.Db.Users.SingleAsync(u => u.FullName == "Sema Servi");
         Assert.Equal(("sema.servi@selcuk.edu.tr", (int?)f.BmId, true, "Dr. Öğretim Üyesi"), (sema.Email, sema.HomeDepartmentId, sema.MustChangePassword, sema.Title));
-        Assert.StartsWith("BLG", sema.PersonnelId);
-        Assert.True(sema.PersonnelId.Length <= 20);
+        Assert.True(sema.CreatedFromBologna);
         Assert.NotEqual(string.Empty, sema.PasswordHash);
         var responsible = Assert.Single(mathOffering.Staff);
         Assert.Equal((sema.Id, StaffRole.Responsible), (responsible.UserId, responsible.Role));
@@ -218,7 +217,7 @@ public class BolognaTermSetupTests
     public async Task New_account_email_gets_a_numeric_suffix_when_taken()
     {
         var (f, client, _) = await ArrangeAsync();
-        f.Db.Users.Add(new User { Email = "sema.servi@selcuk.edu.tr", PersonnelId = "OTHER", FullName = "Başka Kişi", PasswordHash = "x", IsActive = false });
+        f.Db.Users.Add(new User { Email = "sema.servi@selcuk.edu.tr", FullName = "Başka Kişi", PasswordHash = "x", IsActive = false });
         await f.Db.SaveChangesAsync();
 
         Ok(await Controller(f, f.HeadBmId, client).Setup(f.BmId,

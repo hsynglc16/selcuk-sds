@@ -1605,6 +1605,9 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("CreatedFromBologna")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -1641,11 +1644,6 @@ namespace SelcukSDS.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<string>("PersonnelId")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
                     b.Property<string>("SecurityStamp")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -1670,9 +1668,6 @@ namespace SelcukSDS.Api.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("HomeDepartmentId");
-
-                    b.HasIndex("PersonnelId")
-                        .IsUnique();
 
                     b.ToTable("Users", (string)null);
                 });
