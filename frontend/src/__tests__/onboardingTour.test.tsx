@@ -9,7 +9,7 @@ import { TourProvider } from '../components/OnboardingTour';
 import { AppLayout } from '../components/AppLayout';
 import { HelpTip } from '../components/HelpTip';
 import { TOKEN_STORAGE_KEY, USER_STORAGE_KEY, authApi, meApi } from '../api/client';
-import { buildTourSteps, shouldAutoOpenTour, tourSessionKey } from '../lib/tour';
+import { TOUR_GAP, buildTourSteps, placeTourPopover, shouldAutoOpenTour, tourSessionKey } from '../lib/tour';
 import type { MeProfileDto, StaffRole, UserInfoDto } from '../types';
 
 const BM = { id: 1, code: 'BM', name: 'Bilgisayar Mühendisliği' };
@@ -251,5 +251,60 @@ describe('HelpTip (?)', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  });
+});
+
+describe('placeTourPopover: kutucuk hedefin altında', () => {
+  const rect = (left: number, width: number) => ({ top: 10, bottom: 50, left, width, height: 40 });
+
+  it('hedefin hemen altına, ortasına hizalı yerleşir; ok hedefin ortasını gösterir', () => {
+    expect(placeTourPopover(rect(400, 100), 1400, 512)).toEqual({ top: 50 + TOUR_GAP, left: 194, width: 512, arrowLeft: 256 });
+  });
+
+  it('pencere kenarından taşmaz, ok yine hedefi gösterir', () => {
+    const p = placeTourPopover(rect(1300, 80), 1400, 512)!;
+    expect(p.left + p.width).toBe(1400 - 8);
+    expect(p.left + p.arrowLeft).toBe(1340);
+  });
+
+  it('görünmeyen hedefte null döner (tur ortada açılır)', () => {
+    expect(placeTourPopover(rect(0, 0), 1400, 512)).toBeNull();
+    expect(placeTourPopover(null, 1400, 512)).toBeNull();
+  });
+
+  it('Dekanlık adımları Dekanlık Paneli düğmesini, son adım kullanıcı menüsünü hedefler', () => {
+    const steps = buildTourSteps(profile({ isFacultyManagement: true }));
+    expect(steps.find((s) => s.id === 'welcome')!.target).toBeUndefined();
+    expect(steps.find((s) => s.id === 'faculty-panel')!.target).toBe('nav-faculty');
+    expect(steps.find((s) => s.id === 'faculty-accounts')!.target).toBe('nav-faculty');
+    expect(steps.find((s) => s.id === 'audit')!.target).toBe('nav-audit');
+    expect(steps.find((s) => s.id === 'finish')!.target).toBe('user-menu');
+  });
+});
+
+describe('Tur kutucuğu ekranda', () => {
+  it('Dekanlık Paneli adımı Dekanlık Paneli düğmesinin altında, onu gösteren okla açılır', async () => {
+    const zero = { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) };
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.getAttribute('data-tour') === 'nav-faculty') {
+        return { ...zero, top: 10, bottom: 50, left: 600, right: 740, width: 140, height: 40, x: 600, y: 10 } as DOMRect;
+      }
+      return zero as DOMRect;
+    });
+    renderApp(profile({ isFacultyManagement: true }, { isFacultyManagement: true }));
+
+    const welcome = await screen.findByRole('dialog', { name: /hoş geldiniz/ });
+    expect(welcome).toHaveAttribute('data-placement', 'center');
+    expect(screen.queryByTestId('tour-arrow')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'İleri' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Dekanlık Paneli' });
+    await waitFor(() => expect(dialog).toHaveAttribute('data-placement', 'below-target'));
+    const left = 670 - Math.min(512, window.innerWidth - 16) / 2;
+    expect(dialog.style.top).toBe(`${50 + TOUR_GAP}px`);
+    expect(parseFloat(dialog.style.left)).toBeCloseTo(Math.min(Math.max(left, 8), window.innerWidth - Math.min(512, window.innerWidth - 16) - 8));
+    const arrow = screen.getByTestId('tour-arrow');
+    expect(parseFloat(dialog.style.left) + parseFloat(arrow.style.left) + 7).toBeCloseTo(670);
+    expect(screen.getByTestId('tour-spotlight').style.left).toBe('596px');
   });
 });

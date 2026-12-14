@@ -6,6 +6,8 @@ Bu ek, `Dekanlik_Kullanim_Kilavuzu.pdf` belgesini tamamlar. İkisi çelişirse b
 
 Şifrenizi belirleyip sisteme ilk kez girdiğinizde kısa bir tanıtım turu açılır. Tur, hesabınızın rolüne göre
 gördüğünüz panelleri sırayla tanıtır: her adımda panelin nerede olduğu, orada ne yapıldığı ve nasıl yapıldığı yazar.
+Adım bir menü öğesini anlatıyorsa (ör. Dekanlık Paneli) kutucuk o düğmenin hemen altında, onu gösteren bir okla açılır
+ve düğme vurgulanır. Dar ekranda menü gizliyse kutucuk ekranın ortasında açılır.
 Dekanlık rolü için tur şunları kapsar: Dekanlık Paneli (dönemler, bölümler, kurumsal roller, not politikası, optik form şablonu), Kurumsal Hesaplar, Şifre Talepleri, Gönderilen Raporlar ve İşlem Kayıtları. Birden çok rolünüz varsa her rolün adımları sırayla gösterilir.
 
 **İleri** ve **Geri** düğmeleriyle adımlar arasında geçin; son adımda **Bitir** düğmesi çıkar.

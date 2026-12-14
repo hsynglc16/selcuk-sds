@@ -1,8 +1,16 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Compass, X } from 'lucide-react';
 import { meApi, extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { buildTourSteps, shouldAutoOpenTour, tourSessionKey } from '../lib/tour';
+import {
+  buildTourSteps,
+  placeTourPopover,
+  shouldAutoOpenTour,
+  tourSessionKey,
+  type TourAnchorRect,
+  type TourPlacement,
+  type TourTarget,
+} from '../lib/tour';
 import { primaryButtonClass, secondaryButtonClass } from './PanelShell';
 
 interface TourContextValue {
@@ -11,6 +19,38 @@ interface TourContextValue {
 }
 
 const NOOP: TourContextValue = { start: () => undefined };
+/** Same as max-w-lg, the width of the centred dialog. */
+const POPOVER_MAX_WIDTH = 512;
+const SPOTLIGHT_PAD = 4;
+
+const sameRect = (a: TourAnchorRect | null, b: TourAnchorRect | null) =>
+  a === b ||
+  (!!a && !!b && a.top === b.top && a.bottom === b.bottom && a.left === b.left && a.width === b.width && a.height === b.height);
+
+/**
+ * Follows the step's target on screen. Every page renders its own top bar and the menu can shift while the profile
+ * loads, so the position is re-read on each animation frame while the tour is open; state changes only on a move.
+ */
+function useTargetRect(target: TourTarget | undefined, active: boolean): TourAnchorRect | null {
+  const [rect, setRect] = useState<TourAnchorRect | null>(null);
+  useLayoutEffect(() => {
+    if (!active || !target) {
+      setRect(null);
+      return;
+    }
+    let frame = 0;
+    const read = () => {
+      const el = document.querySelector<HTMLElement>(`[data-tour="${target}"]`);
+      const r = el?.getBoundingClientRect();
+      const next = r ? { top: r.top, bottom: r.bottom, left: r.left, width: r.width, height: r.height } : null;
+      setRect((prev) => (sameRect(prev, next) ? prev : next));
+      frame = requestAnimationFrame(read);
+    };
+    read();
+    return () => cancelAnimationFrame(frame);
+  }, [target, active]);
+  return rect;
+}
 const TourContext = createContext<TourContextValue | null>(null);
 
 /** Outside a provider (e.g. a page rendered alone in a test) the restart action is a no-op. */
@@ -78,23 +118,62 @@ export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const value = useMemo(() => ({ start }), [start]);
   const step = steps[Math.min(index, steps.length - 1)];
   const isLast = index >= steps.length - 1;
+  const targetRect = useTargetRect(step?.target, open);
+  // A hidden target (e.g. the menu on a narrow screen, or a panel not shown in the current view) falls back to the
+  // centred dialog.
+  const placement: TourPlacement | null =
+    targetRect && typeof window !== 'undefined' ? placeTourPopover(targetRect, window.innerWidth, POPOVER_MAX_WIDTH) : null;
 
   return (
     <TourContext.Provider value={value}>
       {children}
       {open && user && step && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-gray-900/40 p-4 print:hidden">
+        <div
+          className={`fixed inset-0 z-[60] print:hidden ${
+            placement ? '' : 'flex items-center justify-center bg-gray-900/40 p-4'
+          }`}
+        >
+          {placement && targetRect && (
+            <div
+              aria-hidden="true"
+              data-testid="tour-spotlight"
+              className="pointer-events-none fixed rounded-xl ring-2 ring-[#F5C518]"
+              style={{
+                top: targetRect.top - SPOTLIGHT_PAD,
+                left: targetRect.left - SPOTLIGHT_PAD,
+                width: targetRect.width + 2 * SPOTLIGHT_PAD,
+                height: targetRect.height + 2 * SPOTLIGHT_PAD,
+                boxShadow: '0 0 0 9999px rgba(17, 24, 39, 0.4)',
+              }}
+            />
+          )}
           <div
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="tour-title"
             tabIndex={-1}
+            data-placement={placement ? 'below-target' : 'center'}
             onKeyDown={(e) => {
               if (e.key === 'Escape') void close();
             }}
-            className="w-full max-w-lg rounded-2xl bg-white shadow-xl border border-gray-100 focus:outline-none"
+            style={
+              placement
+                ? { top: placement.top, left: placement.left, width: placement.width }
+                : undefined
+            }
+            className={`rounded-2xl bg-white shadow-xl border border-gray-100 focus:outline-none ${
+              placement ? 'fixed' : 'w-full max-w-lg'
+            }`}
           >
+            {placement && (
+              <span
+                aria-hidden="true"
+                data-testid="tour-arrow"
+                className="absolute -top-[7px] h-3.5 w-3.5 rotate-45 border-l border-t border-gray-100 bg-white"
+                style={{ left: placement.arrowLeft - 7 }}
+              />
+            )}
             <div className="flex items-start justify-between gap-3 px-6 pt-5">
               <div className="flex items-center gap-2.5">
                 <Compass className="w-5 h-5 text-[#E0B10F]" aria-hidden="true" />

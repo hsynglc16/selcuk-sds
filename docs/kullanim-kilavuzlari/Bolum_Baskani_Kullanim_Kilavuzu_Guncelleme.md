@@ -6,6 +6,8 @@ Bu ek, `Bolum_Baskani_Kullanim_Kilavuzu.pdf` belgesini tamamlar. İkisi çelişi
 
 Şifrenizi belirleyip sisteme ilk kez girdiğinizde kısa bir tanıtım turu açılır. Tur, hesabınızın rolüne göre
 gördüğünüz panelleri sırayla tanıtır: her adımda panelin nerede olduğu, orada ne yapıldığı ve nasıl yapıldığı yazar.
+Adım bir menü öğesini anlatıyorsa (ör. Dekanlık Paneli) kutucuk o düğmenin hemen altında, onu gösteren bir okla açılır
+ve düğme vurgulanır. Dar ekranda menü gizliyse kutucuk ekranın ortasında açılır.
 Bölüm Başkanı rolü için tur şunları kapsar: Bölüm Paneli (kullanıcılar, şifre talepleri, katalog dersler), ders açılışları ve gönderilen raporlar, ders de veriyorsanız görünüm seçimi ile Derslerim ve İşlem Kayıtları. Birden çok rolünüz varsa her rolün adımları sırayla gösterilir.
 
 **İleri** ve **Geri** düğmeleriyle adımlar arasında geçin; son adımda **Bitir** düğmesi çıkar.

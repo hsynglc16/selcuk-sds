@@ -105,6 +105,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, breadcrumbs }) =
               <div
                 role="radiogroup"
                 aria-label="Görünüm"
+                data-tour="view-switch"
                 className="flex rounded-xl border-2 border-gray-900 bg-white p-1 shadow-sm"
               >
                 {viewOptions.map((option) => {
@@ -141,6 +142,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, breadcrumbs }) =
                     <Link
                       key={item.key}
                       to={item.to}
+                      data-tour={`nav-${item.key}`}
                       aria-current={active ? 'page' : undefined}
                       className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium transition ${
                         active
@@ -160,6 +162,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, breadcrumbs }) =
             <div className="relative" ref={menuRef}>
               <button
                 type="button"
+                data-tour="user-menu"
                 onClick={() => setMenuOpen((prev) => !prev)}
                 className="flex items-center gap-2.5 py-1 px-2 rounded-xl hover:bg-gray-50 transition"
               >

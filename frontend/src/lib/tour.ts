@@ -9,6 +9,57 @@ export interface TourStep {
   where?: string;
   /** Short paragraphs or bullet lines. */
   lines: string[];
+  /** Screen element the step points at (its `data-tour` value); without one the step is shown in the middle. */
+  target?: TourTarget;
+}
+
+/** `data-tour` anchors in the top bar (AppLayout). Menu items use `nav-<NavItem key>`. */
+export type TourTarget =
+  | 'nav-dashboard'
+  | 'nav-faculty'
+  | 'nav-department'
+  | 'nav-system-admin'
+  | 'nav-audit'
+  | 'view-switch'
+  | 'user-menu';
+
+export interface TourAnchorRect {
+  top: number;
+  bottom: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+export interface TourPlacement {
+  /** Popover box, in viewport pixels (position: fixed). */
+  top: number;
+  left: number;
+  width: number;
+  /** Arrow tip, measured from the popover's left edge. */
+  arrowLeft: number;
+}
+
+/** Gap between the target and the popover (the arrow sits in it), and the margin kept from the window edge. */
+export const TOUR_GAP = 12;
+const EDGE = 8;
+const ARROW_INSET = 20;
+
+/**
+ * Places the popover right below the target, centred on it but kept inside the window; the arrow keeps pointing
+ * at the target's centre. Returns null when the target is not visible (hidden menu on a narrow screen).
+ */
+export function placeTourPopover(
+  rect: TourAnchorRect | null | undefined,
+  viewportWidth: number,
+  maxWidth: number
+): TourPlacement | null {
+  if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+  const width = Math.min(maxWidth, viewportWidth - 2 * EDGE);
+  const center = rect.left + rect.width / 2;
+  const left = Math.min(Math.max(center - width / 2, EDGE), viewportWidth - width - EDGE);
+  const arrowLeft = Math.min(Math.max(center - left, ARROW_INSET), width - ARROW_INSET);
+  return { top: rect.bottom + TOUR_GAP, left, width, arrowLeft };
 }
 
 /** Session flag: the tour was closed in this browser session, so it does not reopen on navigation or refresh. */
@@ -79,6 +130,7 @@ export function buildTourSteps(profile: MeProfileDto | null | undefined): TourSt
     steps.push(
       {
         id: 'faculty-panel',
+        target: 'nav-faculty',
         title: 'Dekanlık Paneli',
         where: 'Üst menü → Dekanlık Paneli',
         lines: [
@@ -90,6 +142,7 @@ export function buildTourSteps(profile: MeProfileDto | null | undefined): TourSt
       },
       {
         id: 'faculty-accounts',
+        target: 'nav-faculty',
         title: 'Kurumsal Hesaplar, Şifre Talepleri ve Raporlar',
         where: 'Dekanlık Paneli → Kurumsal Hesaplar / Şifre Talepleri / Gönderilen Raporlar',
         lines: [
@@ -106,6 +159,7 @@ export function buildTourSteps(profile: MeProfileDto | null | undefined): TourSt
     steps.push(
       {
         id: 'department-panel',
+        target: 'nav-department',
         title: 'Bölüm Paneli',
         where: 'Üst menü → Bölüm Paneli',
         lines: [
@@ -116,6 +170,7 @@ export function buildTourSteps(profile: MeProfileDto | null | undefined): TourSt
       },
       {
         id: 'department-offerings',
+        target: 'nav-department',
         title: 'Ders açılışları ve raporlar',
         where: 'Bölüm Paneli → Ders Açılışları / Gönderilen Raporlar',
         lines: [
@@ -130,6 +185,7 @@ export function buildTourSteps(profile: MeProfileDto | null | undefined): TourSt
   if ((roles.faculty || roles.head) && (roles.responsible || roles.assistant)) {
     steps.push({
       id: 'view-switch',
+      target: 'view-switch',
       title: 'Görünüm seçimi',
       where: 'Üst çubuk → Öğretim Elemanı / yönetim anahtarı',
       lines: [
@@ -142,6 +198,7 @@ export function buildTourSteps(profile: MeProfileDto | null | undefined): TourSt
   if (!pureAdmin) {
     steps.push({
       id: 'courses',
+      target: 'nav-dashboard',
       title: 'Derslerim',
       where: 'Üst menü → Derslerim',
       lines: roles.responsible || roles.assistant
@@ -156,6 +213,7 @@ export function buildTourSteps(profile: MeProfileDto | null | undefined): TourSt
   if (roles.responsible || roles.assistant) {
     steps.push({
       id: 'exam-wizard',
+      target: 'nav-dashboard',
       title: 'Sınav girişi (5 adım)',
       where: 'Ders sayfası → sınav kartı → Yeni Sınav Girişi',
       lines: [
@@ -171,6 +229,7 @@ export function buildTourSteps(profile: MeProfileDto | null | undefined): TourSt
   if (roles.responsible) {
     steps.push({
       id: 'responsible',
+      target: 'nav-dashboard',
       title: 'Analiz, dönem değerlendirmesi ve rapor',
       where: 'Ders sayfası → Analiz / Dönem Değerlendirme / Ders Ekibi',
       lines: [
@@ -185,6 +244,7 @@ export function buildTourSteps(profile: MeProfileDto | null | undefined): TourSt
   if (roles.assistant) {
     steps.push({
       id: 'assistant',
+      target: 'nav-dashboard',
       title: 'Yardımcı olarak yapabilecekleriniz',
       where: 'Yardımcı olduğunuz dersin sayfası',
       lines: [
@@ -198,6 +258,7 @@ export function buildTourSteps(profile: MeProfileDto | null | undefined): TourSt
   if (roles.systemAdmin) {
     steps.push({
       id: 'system-admin',
+      target: 'nav-system-admin',
       title: 'Sistem Yönetimi',
       where: 'Üst menü → Sistem Yönetimi',
       lines: [
@@ -211,6 +272,7 @@ export function buildTourSteps(profile: MeProfileDto | null | undefined): TourSt
 
   steps.push({
     id: 'audit',
+    target: 'nav-audit',
     title: 'İşlem Kayıtları',
     where: 'Üst menü → İşlem Kayıtları',
     lines: [
@@ -227,6 +289,7 @@ export function buildTourSteps(profile: MeProfileDto | null | undefined): TourSt
 
   steps.push({
     id: 'finish',
+    target: 'user-menu',
     title: 'Tur bitti',
     lines: [
       'Turu istediğiniz zaman sağ üstteki adınıza basıp “Turu tekrar başlat” ile yeniden açabilirsiniz.',
