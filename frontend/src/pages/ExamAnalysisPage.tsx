@@ -24,7 +24,7 @@ import {
 } from 'recharts';
 import { AppLayout } from '../components/AppLayout';
 import { ImprovementSuggestionsPanel } from '../components/ai/ImprovementSuggestionsPanel';
-import { examsApi, offeringsApi } from '../api/client';
+import { examsApi, extractErrorMessage, offeringsApi } from '../api/client';
 import { SignatureBlock } from '../components/report/SignatureBlock';
 import { signersFromStaff } from '../lib/reportSigners';
 import type { ExamType } from '../types';
@@ -44,7 +44,7 @@ export const ExamAnalysisPage: React.FC = () => {
   const [selectedStudentId, setSelectedStudentId] = useState<number | undefined>(undefined);
   const [downloading, setDownloading] = useState(false);
 
-  const { data: report, isLoading } = useQuery({
+  const { data: report, isLoading, error } = useQuery({
     queryKey: ['exam-analysis', numericExamId],
     queryFn: () => examsApi.getAnalysis(numericExamId),
     enabled: Number.isFinite(numericExamId) && numericExamId > 0,
@@ -96,16 +96,21 @@ export const ExamAnalysisPage: React.FC = () => {
       breadcrumbs={[
         { label: 'Sınav Değerlendirme Sistemi', to: '/dashboard' },
         {
-          label: report?.courseName || 'Veri Yapıları ve Algoritmalar',
+          label: report?.courseName || offering?.courseName || 'Ders',
           to: `/offerings/${numericOfferingId}`,
         },
         { label: examTypeName, to: `/offerings/${numericOfferingId}` },
         { label: 'Sınav Başarı Analiz Raporu' },
       ]}
     >
-      {isLoading || !report ? (
+      {isLoading ? (
         <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center text-sm text-gray-500">
           Analiz raporu hazırlanıyor...
+        </div>
+      ) : error || !report ? (
+        // e.g. 403 "Rapor gönderilmedi": a head sees the analysis only after the instructor submits the report.
+        <div role="alert" className="bg-amber-50 border border-amber-200 rounded-2xl p-8 text-center text-sm text-amber-900">
+          {extractErrorMessage(error, 'Analiz raporu yüklenemedi.')}
         </div>
       ) : (
         <div className="max-w-6xl mx-auto space-y-6">
