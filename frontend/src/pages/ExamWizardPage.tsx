@@ -1950,7 +1950,7 @@ export const ExamWizardPage: React.FC = () => {
                     Excel İndir
                   </button>
                   <Link
-                    to={`/offerings/${numericOfferingId}`}
+                    to={`/offerings/${numericOfferingId}/term-evaluation`}
                     className="px-4 py-2 rounded-xl bg-[#F5C518] hover:bg-[#E0B10F] text-xs font-semibold text-gray-900 flex items-center gap-1.5"
                     title="Proje, ödev, kısa sınav ve bonus dersin Değerlendirme Planı'nda tanımlanır ve girilir."
                   >
