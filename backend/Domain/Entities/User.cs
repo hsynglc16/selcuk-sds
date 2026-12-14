@@ -35,6 +35,12 @@ public class User
     /// </summary>
     public bool IsSystemAdmin { get; set; }
 
+    /// <summary>
+    /// Dekanlık Paneli'nden başkan adayı olarak açıldı. Başkanlık rolü henüz verilmemiş olsa da hesap Dekanlık'ın
+    /// "Kurumsal Hesaplar" listesinde kalır; Dekanlık geçici şifre verebilir.
+    /// </summary>
+    public bool IsHeadCandidate { get; set; }
+
     /// <summary>Rol, şifre veya hesap durumu değiştiğinde yenilenir; JWT'deki "stamp" ile karşılaştırılır.</summary>
     public string SecurityStamp { get; set; } = SelcukSDS.Api.Common.SecurityStamps.New();
 

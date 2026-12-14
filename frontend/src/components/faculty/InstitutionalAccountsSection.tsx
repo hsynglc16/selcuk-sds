@@ -19,7 +19,17 @@ import { departmentsApi, extractErrorMessage, facultyAccountsApi } from '../../a
 import { useAuth } from '../../context/AuthContext';
 import type { CreateHeadAccountRequest, UserDto } from '../../types';
 
-const emptyForm = (): CreateHeadAccountRequest => ({
+interface AccountForm {
+  personnelId: string;
+  fullName: string;
+  title: string;
+  email: string;
+  /** 0: kadro bölümü yok. */
+  homeDepartmentId: number;
+  headOfDepartmentId: number | null;
+}
+
+const emptyForm = (): AccountForm => ({
   personnelId: '',
   fullName: '',
   title: '',
@@ -28,29 +38,46 @@ const emptyForm = (): CreateHeadAccountRequest => ({
   headOfDepartmentId: null,
 });
 
+const badgeClass = 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800';
+const mutedBadgeClass = 'px-1.5 py-0.5 rounded bg-gray-50 border border-gray-200 text-[10px] font-medium text-gray-600';
+
 /**
- * Dekanlık Paneli → Başkan Hesapları. Dekanlık Bölüm Paneli'ne erişemediği için başkan adaylarına hesap açma ve
- * mevcut bölüm başkanlarının hesaplarını yönetme buradadır. Rol atama/kaldırma Kurumsal Roller sekmesinde kalır.
+ * Dekanlık Paneli → Kurumsal Hesaplar. Dekanlık Bölüm Paneli'ne erişemediği için kendi yönettiği hesaplar buradadır:
+ * Dekanlık ve bölüm başkanı hesapları, Dekanlık'ın açtığı başkan adayları (rol verilmemiş olsa da) ve kadro bölümü
+ * olmayan hesaplar. Sistem Admini hesapları Sistem Admini tarafından yönetilir. Rol atama Kurumsal Roller sekmesindedir.
  */
-export const HeadAccountsSection: React.FC = () => {
+export const InstitutionalAccountsSection: React.FC = () => {
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<UserDto | 'new' | null>(null);
-  const [form, setForm] = useState<CreateHeadAccountRequest>(emptyForm());
+  const [form, setForm] = useState<AccountForm>(emptyForm());
   const [tempPassword, setTempPassword] = useState<TemporaryPasswordInfo | null>(null);
 
-  const { data: heads = [], isLoading } = useQuery({
-    queryKey: ['faculty-head-accounts'],
-    queryFn: () => facultyAccountsApi.listHeads(),
+  const { data: accounts = [], isLoading } = useQuery({
+    queryKey: ['faculty-accounts'],
+    queryFn: () => facultyAccountsApi.listAccounts(),
   });
   const { data: departments = [] } = useQuery({ queryKey: ['departments'], queryFn: () => departmentsApi.list() });
   const activeDepartments = useMemo(() => departments.filter((d) => d.isActive), [departments]);
   const departmentName = (id: number) => departments.find((d) => d.id === id)?.name ?? `#${id}`;
 
+  const visible = useMemo(() => {
+    const q = search.trim().toLocaleLowerCase('tr-TR');
+    return q
+      ? accounts.filter(
+          (u) =>
+            u.fullName.toLocaleLowerCase('tr-TR').includes(q) ||
+            u.email.toLowerCase().includes(q) ||
+            u.personnelId.toLocaleLowerCase('tr-TR').includes(q)
+        )
+      : accounts;
+  }, [accounts, search]);
+
   const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ['faculty-head-accounts'] });
+    queryClient.invalidateQueries({ queryKey: ['faculty-accounts'] });
     queryClient.invalidateQueries({ queryKey: ['departments'] });
     queryClient.invalidateQueries({ queryKey: ['role-assignments'] });
     queryClient.invalidateQueries({ queryKey: ['user-directory'] });
@@ -61,15 +88,19 @@ export const HeadAccountsSection: React.FC = () => {
       const base = {
         personnelId: form.personnelId,
         fullName: form.fullName,
-        title: form.title?.trim() || null,
+        title: form.title.trim() || null,
         email: form.email,
-        homeDepartmentId: form.homeDepartmentId,
       };
       if (editing && editing !== 'new') {
-        await facultyAccountsApi.updateHead(editing.id, base);
+        await facultyAccountsApi.updateAccount(editing.id, { ...base, homeDepartmentId: form.homeDepartmentId || null });
         return null;
       }
-      return facultyAccountsApi.createHead({ ...base, headOfDepartmentId: form.headOfDepartmentId || null });
+      const request: CreateHeadAccountRequest = {
+        ...base,
+        homeDepartmentId: form.homeDepartmentId,
+        headOfDepartmentId: form.headOfDepartmentId || null,
+      };
+      return facultyAccountsApi.createHeadCandidate(request);
     },
     onSuccess: (created) => {
       setError(null);
@@ -80,7 +111,7 @@ export const HeadAccountsSection: React.FC = () => {
         setSuccess(
           created.user.headOfDepartmentIds.length > 0
             ? `${created.user.fullName} için hesap açıldı ve bölüm başkanı olarak atandı.`
-            : `${created.user.fullName} için hesap açıldı. Başkanlık rolünü Kurumsal Roller sekmesinden verebilirsiniz.`
+            : `${created.user.fullName} için başkan adayı hesabı açıldı. Başkanlık rolünü Kurumsal Roller sekmesinden verebilirsiniz.`
         );
         setTempPassword({
           fullName: created.user.fullName,
@@ -95,7 +126,7 @@ export const HeadAccountsSection: React.FC = () => {
 
   const activeMutation = useMutation({
     mutationFn: (u: UserDto) =>
-      u.isActive ? facultyAccountsApi.deactivateHead(u.id) : facultyAccountsApi.activateHead(u.id),
+      u.isActive ? facultyAccountsApi.deactivateAccount(u.id) : facultyAccountsApi.activateAccount(u.id),
     onSuccess: () => {
       setError(null);
       invalidate();
@@ -104,7 +135,7 @@ export const HeadAccountsSection: React.FC = () => {
   });
 
   const resetMutation = useMutation({
-    mutationFn: (u: UserDto) => facultyAccountsApi.resetHeadPassword(u.id),
+    mutationFn: (u: UserDto) => facultyAccountsApi.resetAccountPassword(u.id),
     onSuccess: (res, u) => {
       setError(null);
       resetMutation.reset();
@@ -133,8 +164,8 @@ export const HeadAccountsSection: React.FC = () => {
   return (
     <div>
       <SectionHeader
-        title="Başkan Hesapları"
-        description="Başkan adaylarına 72 saat geçerli geçici şifreyle hesap açın; mevcut bölüm başkanlarının hesaplarını düzenleyin, geçici şifre verin veya pasifleştirin. Rol atama ve kaldırma Kurumsal Roller sekmesindedir."
+        title="Kurumsal Hesaplar"
+        description="Dekanlık ve bölüm başkanı hesapları, başkan adayları ve kadro bölümü olmayan hesaplar. Hesap açabilir, düzenleyebilir, 72 saat geçerli geçici şifre verebilir ve pasifleştirebilirsiniz. Rol atama ve kaldırma Kurumsal Roller sekmesindedir; Sistem Admini hesaplarını Sistem Admini yönetir."
         actions={
           <button type="button" onClick={() => openEditor('new')} className={primaryButtonClass}>
             <UserPlus className="w-4 h-4" />
@@ -145,13 +176,23 @@ export const HeadAccountsSection: React.FC = () => {
       {!editing && <Alert kind="error" message={error} onClose={() => setError(null)} />}
       <Alert kind="success" message={success} onClose={() => setSuccess(null)} />
 
+      <input
+        type="search"
+        aria-label="Hesap ara"
+        placeholder="Ad, e-posta veya personel no ile ara"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className={`${inputClass} mb-4 max-w-sm`}
+      />
+
       <Card className="overflow-x-auto">
         <table className="w-full">
           <thead className="bg-gray-50/80 border-b border-gray-100">
             <tr>
               <th className={thClass}>Ad Soyad</th>
               <th className={thClass}>E-posta / Personel No</th>
-              <th className={thClass}>Başkanı Olduğu Bölüm</th>
+              <th className={thClass}>Rol</th>
+              <th className={thClass}>Kadro Bölümü</th>
               <th className={thClass}>Durum</th>
               <th className={thClass}>İşlemler</th>
             </tr>
@@ -159,19 +200,19 @@ export const HeadAccountsSection: React.FC = () => {
           <tbody className="divide-y divide-gray-100">
             {isLoading && (
               <tr>
-                <td className={tdClass} colSpan={5}>
+                <td className={tdClass} colSpan={6}>
                   Yükleniyor...
                 </td>
               </tr>
             )}
-            {!isLoading && heads.length === 0 && (
+            {!isLoading && visible.length === 0 && (
               <tr>
-                <td className={`${tdClass} text-gray-500`} colSpan={5}>
-                  Aktif bölüm başkanı yok.
+                <td className={`${tdClass} text-gray-500`} colSpan={6}>
+                  Hesap bulunamadı.
                 </td>
               </tr>
             )}
-            {heads.map((u) => (
+            {visible.map((u) => (
               <tr key={u.id} className={u.isActive ? '' : 'opacity-60'}>
                 <td className={tdClass}>
                   <div className="font-semibold">
@@ -179,16 +220,30 @@ export const HeadAccountsSection: React.FC = () => {
                     {u.fullName}
                   </div>
                   {u.mustChangePassword && (
-                    <span className="mt-1 inline-block px-1.5 py-0.5 rounded bg-gray-50 border border-gray-200 text-[10px] font-medium text-gray-600">
-                      Şifre değişikliği bekleniyor
-                    </span>
+                    <span className={`mt-1 inline-block ${mutedBadgeClass}`}>Şifre değişikliği bekleniyor</span>
                   )}
                 </td>
                 <td className={tdClass}>
                   <div>{u.email}</div>
                   <div className="text-gray-500">{u.personnelId}</div>
                 </td>
-                <td className={tdClass}>{u.headOfDepartmentIds.map(departmentName).join(', ')}</td>
+                <td className={tdClass}>
+                  <div className="flex flex-wrap gap-1">
+                    {u.isFacultyManagement && <span className={badgeClass}>Dekanlık</span>}
+                    {u.headOfDepartmentIds.map((id) => (
+                      <span key={id} className={badgeClass}>
+                        Bölüm Başkanı ({departmentName(id)})
+                      </span>
+                    ))}
+                    {u.isHeadCandidate && !u.isFacultyManagement && u.headOfDepartmentIds.length === 0 && (
+                      <span className={mutedBadgeClass}>Başkan adayı (rol verilmedi)</span>
+                    )}
+                    {!u.isHeadCandidate && !u.isFacultyManagement && u.headOfDepartmentIds.length === 0 && (
+                      <span className={mutedBadgeClass}>Rol yok</span>
+                    )}
+                  </div>
+                </td>
+                <td className={tdClass}>{u.homeDepartmentName ?? '—'}</td>
                 <td className={tdClass}>{u.isActive ? 'Aktif' : 'Pasif'}</td>
                 <td className={tdClass}>
                   <div className="flex flex-wrap gap-1.5">
@@ -234,10 +289,7 @@ export const HeadAccountsSection: React.FC = () => {
       </Card>
 
       {editing && (
-        <Modal
-          title={editing === 'new' ? 'Başkan Adayına Hesap Aç' : 'Başkan Hesabını Düzenle'}
-          onClose={() => setEditing(null)}
-        >
+        <Modal title={editing === 'new' ? 'Başkan Adayına Hesap Aç' : 'Hesabı Düzenle'} onClose={() => setEditing(null)}>
           <Alert kind="error" message={error} />
           <form
             className="space-y-4"
@@ -246,9 +298,9 @@ export const HeadAccountsSection: React.FC = () => {
               saveMutation.mutate();
             }}
           >
-            <Field label="Personel No" htmlFor="head-pid">
+            <Field label="Personel No" htmlFor="account-pid">
               <input
-                id="head-pid"
+                id="account-pid"
                 required
                 maxLength={20}
                 pattern="[0-9A-Za-z]+"
@@ -257,19 +309,19 @@ export const HeadAccountsSection: React.FC = () => {
                 className={inputClass}
               />
             </Field>
-            <Field label="Unvan" htmlFor="head-title">
+            <Field label="Unvan" htmlFor="account-title">
               <input
-                id="head-title"
+                id="account-title"
                 maxLength={100}
                 placeholder="Örn: Prof. Dr."
-                value={form.title ?? ''}
+                value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
                 className={inputClass}
               />
             </Field>
-            <Field label="Ad Soyad" htmlFor="head-name">
+            <Field label="Ad Soyad" htmlFor="account-name">
               <input
-                id="head-name"
+                id="account-name"
                 required
                 maxLength={150}
                 value={form.fullName}
@@ -277,9 +329,9 @@ export const HeadAccountsSection: React.FC = () => {
                 className={inputClass}
               />
             </Field>
-            <Field label="E-posta" htmlFor="head-email">
+            <Field label="E-posta" htmlFor="account-email">
               <input
-                id="head-email"
+                id="account-email"
                 type="email"
                 required
                 maxLength={150}
@@ -288,15 +340,15 @@ export const HeadAccountsSection: React.FC = () => {
                 className={inputClass}
               />
             </Field>
-            <Field label="Kadro Bölümü" htmlFor="head-home-dept">
+            <Field label="Kadro Bölümü" htmlFor="account-home-dept">
               <select
-                id="head-home-dept"
-                required
+                id="account-home-dept"
+                required={editing === 'new'}
                 value={form.homeDepartmentId || ''}
                 onChange={(e) => setForm({ ...form, homeDepartmentId: Number(e.target.value) })}
                 className={inputClass}
               >
-                <option value="">Seçin</option>
+                <option value="">{editing === 'new' ? 'Seçin' : 'Kadro bölümü yok'}</option>
                 {activeDepartments.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
@@ -305,16 +357,16 @@ export const HeadAccountsSection: React.FC = () => {
               </select>
             </Field>
             {editing === 'new' && (
-              <Field label="Başkan olarak ata" htmlFor="head-assign-dept">
+              <Field label="Başkan olarak ata" htmlFor="account-assign-dept">
                 <select
-                  id="head-assign-dept"
+                  id="account-assign-dept"
                   value={form.headOfDepartmentId ?? ''}
                   onChange={(e) =>
                     setForm({ ...form, headOfDepartmentId: e.target.value === '' ? null : Number(e.target.value) })
                   }
                   className={inputClass}
                 >
-                  <option value="">Şimdi atama (Kurumsal Roller'den sonra atanır)</option>
+                  <option value="">Şimdi atama (aday listede kalır, Kurumsal Roller'den sonra atanır)</option>
                   {activeDepartments.map((d) => (
                     <option key={d.id} value={d.id} disabled={!!d.headUserId}>
                       {d.name}

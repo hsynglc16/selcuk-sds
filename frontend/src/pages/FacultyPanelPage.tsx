@@ -14,7 +14,7 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { SubmittedReportsSection } from '../components/SubmittedReportsSection';
-import { HeadAccountsSection } from '../components/faculty/HeadAccountsSection';
+import { InstitutionalAccountsSection } from '../components/faculty/InstitutionalAccountsSection';
 import { InstitutionalPasswordResetsSection } from '../components/faculty/InstitutionalPasswordResetsSection';
 import { DepartmentReportPicker } from '../components/faculty/DepartmentReportPicker';
 import { AppLayout } from '../components/AppLayout';
@@ -51,7 +51,7 @@ type FacultyTab =
   | 'terms'
   | 'departments'
   | 'roles'
-  | 'head-accounts'
+  | 'accounts'
   | 'password-resets'
   | 'grading'
   | 'optical'
@@ -61,7 +61,7 @@ const TABS: PanelTab<FacultyTab>[] = [
   { key: 'terms', label: 'Dönemler', icon: <CalendarRange className="w-4 h-4" /> },
   { key: 'departments', label: 'Bölümler', icon: <Building2 className="w-4 h-4" /> },
   { key: 'roles', label: 'Kurumsal Roller', icon: <ShieldCheck className="w-4 h-4" /> },
-  { key: 'head-accounts', label: 'Başkan Hesapları', icon: <UserCog className="w-4 h-4" /> },
+  { key: 'accounts', label: 'Kurumsal Hesaplar', icon: <UserCog className="w-4 h-4" /> },
   { key: 'password-resets', label: 'Şifre Talepleri', icon: <KeyRound className="w-4 h-4" /> },
   { key: 'grading', label: 'Not Politikası', icon: <FileText className="w-4 h-4" /> },
   { key: 'optical', label: 'Optik Form Şablonu', icon: <ScanLine className="w-4 h-4" /> },
@@ -77,7 +77,7 @@ export const FacultyPanelPage: React.FC = () => {
     >
       <PanelShell
         title="Dekanlık Paneli"
-        description="Dönemler, bölümler, kurumsal roller, başkan hesapları ve fakülte ayarları."
+        description="Dönemler, bölümler, kurumsal roller ve hesaplar, fakülte ayarları."
         tabs={TABS}
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -85,7 +85,7 @@ export const FacultyPanelPage: React.FC = () => {
         {activeTab === 'terms' && <TermsSection />}
         {activeTab === 'departments' && <DepartmentsSection />}
         {activeTab === 'roles' && <RolesSection />}
-        {activeTab === 'head-accounts' && <HeadAccountsSection />}
+        {activeTab === 'accounts' && <InstitutionalAccountsSection />}
         {activeTab === 'password-resets' && <InstitutionalPasswordResetsSection />}
         {activeTab === 'grading' && <GradingRulesPanel />}
         {activeTab === 'optical' && <OpticalFormSettingsPanel />}

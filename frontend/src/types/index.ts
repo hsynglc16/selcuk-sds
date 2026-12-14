@@ -363,6 +363,8 @@ export interface UserDto {
   createdAt: string;
   isFacultyManagement: boolean;
   headOfDepartmentIds: number[];
+  /** Dekanlık Paneli'nden başkan adayı olarak açıldı (rolü henüz verilmemiş olabilir). */
+  isHeadCandidate: boolean;
 }
 
 export interface UserDirectoryItemDto {
@@ -380,6 +382,15 @@ export interface SaveUserRequest {
   title?: string | null;
   email: string;
   homeDepartmentId: number;
+}
+
+/** Dekanlık: kurumsal hesabı düzenleme; kadro bölümü isteğe bağlıdır. */
+export interface UpdateFacultyAccountRequest {
+  personnelId: string;
+  fullName: string;
+  title?: string | null;
+  email: string;
+  homeDepartmentId: number | null;
 }
 
 /** Dekanlık: başkan adayına hesap açma; bölüm verilirse aynı işlemde bölüm başkanı atanır. */

@@ -35,7 +35,8 @@ public sealed record UserDto(
     bool MustChangePassword,
     DateTime CreatedAt,
     bool IsFacultyManagement,
-    IReadOnlyList<int> HeadOfDepartmentIds);
+    IReadOnlyList<int> HeadOfDepartmentIds,
+    bool IsHeadCandidate);
 
 public sealed record UserDirectoryItemDto(int Id, string FullName, string? Title, string Email, int? HomeDepartmentId, string? HomeDepartmentName);
 
@@ -60,6 +61,30 @@ public class SaveUserRequest
 
     [Range(1, int.MaxValue, ErrorMessage = "Kadro bölümü seçilmelidir.")]
     public int HomeDepartmentId { get; set; }
+}
+
+/// <summary>Dekanlık: kurumsal hesabı düzenleme. Kadro bölümü isteğe bağlıdır (Dekanlık hesaplarında çoğu zaman yoktur).</summary>
+public sealed class UpdateFacultyAccountRequest
+{
+    [Required(ErrorMessage = "Personel ID zorunludur.")]
+    [MaxLength(20)]
+    [RegularExpression(@"^[0-9A-Za-z]+$", ErrorMessage = "Personel ID yalnızca harf ve rakam içerebilir.")]
+    public string PersonnelId { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Ad soyad zorunludur.")]
+    [MaxLength(150)]
+    public string FullName { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string? Title { get; set; }
+
+    [Required(ErrorMessage = "E-posta zorunludur.")]
+    [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi girin.")]
+    [MaxLength(150)]
+    public string Email { get; set; } = string.Empty;
+
+    [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir kadro bölümü seçilmelidir.")]
+    public int? HomeDepartmentId { get; set; }
 }
 
 /// <summary>Dekanlık: başkan adayına hesap açma; isteğe bağlı olarak aynı işlemde bölüm başkanı atanır.</summary>

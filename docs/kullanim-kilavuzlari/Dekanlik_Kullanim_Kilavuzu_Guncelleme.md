@@ -14,29 +14,46 @@ işidir.
 - Aynı kişi hem Dekanlık hem bir bölümün başkanıysa, yalnızca başkanı olduğu bölüm için Bölüm Paneli'ni kullanır.
 
 Dekanlık'ın önceden Bölüm Paneli'nde yaptığı işler Dekanlık Paneli'ne taşındı. Dekanlık Paneli sekmeleri:
-Dönemler, Bölümler, Kurumsal Roller, **Başkan Hesapları**, **Şifre Talepleri**, Not Politikası, Optik Form Şablonu
+Dönemler, Bölümler, Kurumsal Roller, **Kurumsal Hesaplar**, **Şifre Talepleri**, Not Politikası, Optik Form Şablonu
 ve Gönderilen Raporlar.
 
-## Başkan Hesapları (yeni sekme)
+## Kurumsal Hesaplar (yeni sekme)
 
-Bu sekmede başkan adaylarına hesap açılır ve mevcut bölüm başkanlarının hesapları yönetilir.
+Bu sekmede Dekanlık'ın yönettiği hesaplar listelenir:
+
+- Dekanlık hesapları,
+- bölüm başkanı hesapları,
+- Dekanlık'ın açtığı başkan adayları (başkanlık rolü henüz verilmemiş olsa da),
+- kadro bölümü olmayan hesaplar.
+
+Sistem Admini hesapları bu listede yer almaz; onları Sistem Admini yönetir. Diğer personeli kadro bölümünün başkanı
+Bölüm Paneli'nden yönetir. Tablodaki "Rol" sütunu hesabın türünü gösterir: Dekanlık, Bölüm Başkanı (bölüm adı),
+"Başkan adayı (rol verilmedi)" veya "Rol yok". Üstteki arama kutusu ad, e-posta veya personel numarasıyla süzer.
+
+### Başkan adayına hesap açma
 
 1. **Başkan Adayına Hesap Aç** düğmesine basın.
 2. Personel No, Unvan, Ad Soyad, E-posta ve Kadro Bölümü alanlarını doldurun.
 3. "Başkan olarak ata" listesinden bir bölüm seçerseniz, aday hesap açıldığı anda o bölümün başkanı olur.
-   Aktif başkanı olan bölümler listede seçilemez. "Şimdi atama" seçilirse yalnızca hesap açılır; başkanlık rolü
-   daha sonra **Kurumsal Roller** sekmesinden verilir.
+   Aktif başkanı olan bölümler listede seçilemez. "Şimdi atama" seçilirse yalnızca hesap açılır; aday bu listede
+   "Başkan adayı (rol verilmedi)" olarak kalır, başkanlık rolü daha sonra **Kurumsal Roller** sekmesinden verilir.
 4. **Hesap Aç** düğmesine basın. 72 saat geçerli, tek kullanımlık geçici şifre bir kez gösterilir; kopyalayıp
    adaya iletin. Aday ilk girişte şifresini değiştirmek zorundadır.
 
-Tabloda aktif bölüm başkanları ve başkanı oldukları bölüm listelenir. Her satırda şu işlemler vardır:
+### Hesap işlemleri
 
-- **Düzenle**: personel no, unvan, ad soyad, e-posta ve kadro bölümü.
-- **Geçici Şifre**: talep beklemeden yeni geçici şifre üretir; mevcut şifre geçersiz olur.
-- **Pasifleştir / Aktifleştir**: pasif hesap sisteme giremez. Kendi hesabınızı pasifleştiremezsiniz.
+Her satırda şu işlemler vardır:
 
-Başkanlık rolünün verilmesi ve kaldırılması **Kurumsal Roller** sekmesindedir. Başkan hesaplarını bölüm başkanları
-Bölüm Paneli'nden yönetemez.
+- **Düzenle**: personel no, unvan, ad soyad, e-posta ve kadro bölümü. Kadro bölümü boş bırakılabilir
+  ("Kadro bölümü yok"); Dekanlık hesaplarında genellikle boştur.
+- **Geçici Şifre**: talep beklemeden yeni geçici şifre üretir; mevcut şifre geçersiz olur. Süresi dolan bir başkan
+  adayına da buradan yeni geçici şifre verilir.
+- **Pasifleştir / Aktifleştir**: pasif hesap sisteme giremez. Kendi hesabınızı pasifleştiremezsiniz; sistemde en az bir
+  aktif Dekanlık yetkilisi kalmalıdır.
+
+Rolü olmayan bir hesaba kadro bölümü verilirse hesap bu listeden çıkar ve o bölümün başkanı tarafından yönetilir.
+Başkanlık ve Dekanlık rolünün verilmesi ve kaldırılması **Kurumsal Roller** sekmesindedir. Bölüm başkanları kurumsal
+hesapları Bölüm Paneli'nden yönetemez.
 
 ## Şifre Talepleri (yeni sekme)
 
@@ -44,7 +61,7 @@ Giriş ekranındaki "Şifremi Unuttum" bağlantısıyla oluşturulan talepler ik
 
 | Talep sahibi | Talebi işleyen |
 | --- | --- |
-| Bölüm başkanı veya Dekanlık hesabı | Dekanlık (Dekanlık Paneli → Şifre Talepleri) |
+| Bölüm başkanı, Dekanlık hesabı veya başkan adayı | Dekanlık (Dekanlık Paneli → Şifre Talepleri) |
 | Kadro bölümü olmayan hesap (ör. Sistem Admini) | Dekanlık (Dekanlık Paneli → Şifre Talepleri) |
 | Diğer personel | Kadro bölümünün başkanı (Bölüm Paneli → Şifre Talepleri) |
 
@@ -69,7 +86,7 @@ kaldıramaz. Ders açma ve ekip atama bölüm başkanının işidir.
 | Ekranda görülen mesaj | Ne anlama gelir / ne yapmalı |
 | --- | --- |
 | Bu bölümün zaten aktif bir başkanı var. Hesabı başkan atamadan açın; atamayı mevcut başkanın rolünü kaldırdıktan sonra Kurumsal Roller'den yapın. | Seçtiğiniz bölümün başkanı var. Hesabı "Şimdi atama" ile açın, sonra Kurumsal Roller'den önce eski başkanın rolünü kaldırın, ardından yeni başkanı atayın. |
-| Bölüm başkanı hesabı bulunamadı. | İşlem yapılan hesabın aktif başkanlık rolü yok. Sayfayı yenileyin. |
+| Kurumsal hesap bulunamadı. | Hesap artık Dekanlık'ın yönettiği hesaplardan değil (ör. rolsüz hesaba kadro bölümü verildi) ya da bir Sistem Admini hesabı. Sayfayı yenileyin. |
 | Bu talep kullanıcının bölüm başkanı tarafından işlenir. | Talep sahibi sıradan bir personel; talebi kadro bölümünün başkanı işler. |
 
 ## Bilinen kısıt

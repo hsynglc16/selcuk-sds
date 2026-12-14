@@ -31,7 +31,7 @@ public static class AccessRules
             Permission.AssignDepartmentHead or
             Permission.ManageFacultyManagement or
             Permission.ManageFacultySettings or
-            Permission.ManageHeadAccounts or
+            Permission.ManageFacultyAccounts or
             Permission.ProcessInstitutionalPasswordResets => faculty,
 
             // Bölüm Paneli işleri yalnızca o bölümün başkanınındır; Dekanlık bunlara erişemez.

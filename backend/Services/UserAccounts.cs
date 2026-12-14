@@ -12,21 +12,26 @@ namespace SelcukSDS.Api.Services;
 public static class UserAccounts
 {
     /// <summary>null when the request is valid; otherwise the error to return.</summary>
+    public static Task<(ServiceErrorType Type, string Message)?> ValidateAsync(
+        AppDbContext db, SaveUserRequest request, int? existingUserId, CancellationToken ct) =>
+        ValidateAsync(db, request.PersonnelId, request.Email, request.HomeDepartmentId, existingUserId, ct);
+
+    /// <param name="homeDepartmentId">null: kadro bölümü yok (yalnızca Dekanlık'ın yönettiği hesaplarda).</param>
     public static async Task<(ServiceErrorType Type, string Message)?> ValidateAsync(
-        AppDbContext db, SaveUserRequest request, int? existingUserId, CancellationToken ct)
+        AppDbContext db, string personnelIdInput, string emailInput, int? homeDepartmentId, int? existingUserId, CancellationToken ct)
     {
-        if (!await db.Departments.AnyAsync(d => d.Id == request.HomeDepartmentId && d.IsActive, ct))
+        if (homeDepartmentId is not null && !await db.Departments.AnyAsync(d => d.Id == homeDepartmentId && d.IsActive, ct))
         {
             return (ServiceErrorType.Validation, "Kadro bölümü bulunamadı veya pasif.");
         }
 
-        var email = EmailNormalizer.Normalize(request.Email);
+        var email = EmailNormalizer.Normalize(emailInput);
         if (await db.Users.AnyAsync(u => u.Email == email && u.Id != existingUserId, ct))
         {
             return (ServiceErrorType.Conflict, "Bu e-posta adresiyle kayıtlı bir kullanıcı zaten var.");
         }
 
-        var personnelId = request.PersonnelId.Trim();
+        var personnelId = personnelIdInput.Trim();
         if (await db.Users.AnyAsync(u => u.PersonnelId == personnelId && u.Id != existingUserId, ct))
         {
             return (ServiceErrorType.Conflict, "Bu personel ID ile kayıtlı bir kullanıcı zaten var.");
@@ -40,15 +45,20 @@ public static class UserAccounts
         u => u.RoleAssignments.Any(a => a.RevokedAt == null);
 
     /// <summary>
-    /// Password reset requests the Dekanlık processes: institutional accounts and accounts without a home department
-    /// (no department head to send them to). Every other request goes to the head of the user's home department.
+    /// Password reset requests the Dekanlık processes: institutional accounts, head candidates opened by the Dekanlık and
+    /// accounts without a home department (no department head to send them to). Every other request goes to the head
+    /// of the user's home department.
     /// </summary>
     public static readonly Expression<Func<User, bool>> ResetHandledByFaculty =
-        u => u.HomeDepartmentId == null || u.RoleAssignments.Any(a => a.RevokedAt == null);
+        u => u.HomeDepartmentId == null || u.IsHeadCandidate || u.RoleAssignments.Any(a => a.RevokedAt == null);
 
-    /// <summary>Users holding an active Bölüm Başkanı role.</summary>
-    public static IQueryable<User> DepartmentHeads(IQueryable<User> query) =>
-        query.Where(u => u.RoleAssignments.Any(a => a.RevokedAt == null && a.Role == OrgRole.DepartmentHead));
+    /// <summary>
+    /// Accounts the Dekanlık manages on its "Kurumsal Hesaplar" tab: the same set as <see cref="ResetHandledByFaculty"/>,
+    /// except Sistem Admini accounts (managed by Sistem Admini; a temporary password would hand over technical rights).
+    /// </summary>
+    public static readonly Expression<Func<User, bool>> ManagedByFaculty =
+        u => !u.IsSystemAdmin &&
+             (u.HomeDepartmentId == null || u.IsHeadCandidate || u.RoleAssignments.Any(a => a.RevokedAt == null));
 
     public static IQueryable<UserDto> Project(IQueryable<User> query) =>
         query.Select(u => new UserDto(
@@ -66,5 +76,6 @@ public static class UserAccounts
             u.RoleAssignments
                 .Where(a => a.RevokedAt == null && a.Role == OrgRole.DepartmentHead && a.DepartmentId != null)
                 .Select(a => a.DepartmentId!.Value)
-                .ToList()));
+                .ToList(),
+            u.IsHeadCandidate));
 }

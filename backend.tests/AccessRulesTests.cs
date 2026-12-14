@@ -31,8 +31,8 @@ public class AccessRulesTests
     [InlineData("dean", Permission.ManageFacultySettings, true)]
     [InlineData("headBm", Permission.ManageFacultySettings, false)]
     [InlineData("asst", Permission.ManageFacultySettings, false)]
-    [InlineData("dean", Permission.ManageHeadAccounts, true)]
-    [InlineData("headBm", Permission.ManageHeadAccounts, false)]
+    [InlineData("dean", Permission.ManageFacultyAccounts, true)]
+    [InlineData("headBm", Permission.ManageFacultyAccounts, false)]
     [InlineData("dean", Permission.ProcessInstitutionalPasswordResets, true)]
     [InlineData("headBm", Permission.ProcessInstitutionalPasswordResets, false)]
     // Department-scoped permissions (target = BM): Bölüm Paneli işleri yalnızca bölüm başkanınındır.

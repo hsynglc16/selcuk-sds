@@ -12,9 +12,10 @@ using SelcukSDS.Api.Services.Audit;
 namespace SelcukSDS.Api.Controllers;
 
 /// <summary>
-/// Dekanlık Paneli: "Başkan Hesapları" ve "Şifre Talepleri" sekmeleri. Dekanlık Bölüm Paneli uç noktalarına
-/// erişemediği için başkan adaylarına hesap açma, başkan hesaplarının yönetimi ve kurumsal rol sahiplerinin
-/// (bölüm başkanı, Dekanlık) ile kadro bölümü olmayan hesapların şifre sıfırlama talepleri buradan yapılır.
+/// Dekanlık Paneli: "Kurumsal Hesaplar" ve "Şifre Talepleri" sekmeleri. Dekanlık Bölüm Paneli uç noktalarına
+/// erişemediği için başkan adaylarına hesap açma ve kurumsal hesapların (<see cref="UserAccounts.ManagedByFaculty"/>:
+/// Dekanlık, bölüm başkanı, başkan adayı, kadro bölümü olmayan) yönetimi ile bu hesapların şifre sıfırlama
+/// talepleri buradan yapılır.
 /// </summary>
 [Route("api/faculty")]
 public sealed class FacultyAccountsController(
@@ -25,28 +26,31 @@ public sealed class FacultyAccountsController(
     IAuditLogger audit,
     ICurrentUser currentUser) : ApiControllerBase
 {
-    private const string HeadNotFoundMessage = "Bölüm başkanı hesabı bulunamadı.";
+    private const string AccountNotFoundMessage = "Kurumsal hesap bulunamadı.";
 
-    // ==================== BAŞKAN HESAPLARI ====================
+    // ==================== KURUMSAL HESAPLAR ====================
 
-    /// <summary>Aktif bölüm başkanı rolü olan hesaplar.</summary>
-    [HttpGet("head-accounts")]
-    public async Task<ActionResult<IReadOnlyList<UserDto>>> HeadAccounts(CancellationToken ct)
+    /// <summary>Dekanlık'ın yönettiği hesaplar: Dekanlık, bölüm başkanı, başkan adayı ve kadro bölümü olmayan hesaplar.</summary>
+    [HttpGet("accounts")]
+    public async Task<ActionResult<IReadOnlyList<UserDto>>> Accounts(CancellationToken ct)
     {
-        if (await EnsureAsync(access, Permission.ManageHeadAccounts, new AccessTarget(), ct) is { } denied)
+        if (await EnsureAsync(access, Permission.ManageFacultyAccounts, new AccessTarget(), ct) is { } denied)
         {
             return denied;
         }
 
-        return Ok(await UserAccounts.Project(UserAccounts.DepartmentHeads(db.Users.AsNoTracking()).OrderBy(u => u.FullName))
+        return Ok(await UserAccounts.Project(db.Users.AsNoTracking().Where(UserAccounts.ManagedByFaculty).OrderBy(u => u.FullName))
             .ToListAsync(ct));
     }
 
-    /// <summary>Başkan adayına geçici şifreli hesap açar; bölüm seçildiyse aynı işlemde bölüm başkanı atar.</summary>
-    [HttpPost("head-accounts")]
+    /// <summary>
+    /// Başkan adayına geçici şifreli hesap açar; bölüm seçildiyse aynı işlemde bölüm başkanı atar. Hesap aday olarak
+    /// işaretlenir, rol verilmese de Kurumsal Hesaplar listesinde kalır.
+    /// </summary>
+    [HttpPost("accounts")]
     public async Task<ActionResult<CreateUserResponse>> CreateHeadAccount([FromBody] CreateHeadAccountRequest request, CancellationToken ct)
     {
-        if (await EnsureAsync(access, Permission.ManageHeadAccounts, new AccessTarget(), ct) is { } denied)
+        if (await EnsureAsync(access, Permission.ManageFacultyAccounts, new AccessTarget(), ct) is { } denied)
         {
             return denied;
         }
@@ -80,6 +84,7 @@ public sealed class FacultyAccountsController(
             Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(),
             Email = EmailNormalizer.Normalize(request.Email),
             HomeDepartmentId = request.HomeDepartmentId,
+            IsHeadCandidate = true,
             CreatedAt = now
         };
         var temporaryPassword = temporaryPasswords.IssueTo(user, now);
@@ -114,21 +119,21 @@ public sealed class FacultyAccountsController(
         return Ok(new CreateUserResponse(dto, temporaryPassword, user.TempPasswordExpiresAt!.Value));
     }
 
-    [HttpPut("head-accounts/{id:int}")]
-    public async Task<ActionResult<UserDto>> UpdateHeadAccount(int id, [FromBody] SaveUserRequest request, CancellationToken ct)
+    [HttpPut("accounts/{id:int}")]
+    public async Task<ActionResult<UserDto>> UpdateAccount(int id, [FromBody] UpdateFacultyAccountRequest request, CancellationToken ct)
     {
-        if (await EnsureAsync(access, Permission.ManageHeadAccounts, new AccessTarget(), ct) is { } denied)
+        if (await EnsureAsync(access, Permission.ManageFacultyAccounts, new AccessTarget(), ct) is { } denied)
         {
             return denied;
         }
 
-        var user = await UserAccounts.DepartmentHeads(db.Users).FirstOrDefaultAsync(u => u.Id == id, ct);
+        var user = await db.Users.Where(UserAccounts.ManagedByFaculty).FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is null)
         {
-            return Failure(ServiceErrorType.NotFound, HeadNotFoundMessage);
+            return Failure(ServiceErrorType.NotFound, AccountNotFoundMessage);
         }
 
-        if (await UserAccounts.ValidateAsync(db, request, existingUserId: id, ct) is { } invalid)
+        if (await UserAccounts.ValidateAsync(db, request.PersonnelId, request.Email, request.HomeDepartmentId, existingUserId: id, ct) is { } invalid)
         {
             return Failure(invalid.Type, invalid.Message);
         }
@@ -147,19 +152,19 @@ public sealed class FacultyAccountsController(
         return Ok(await UserAccounts.Project(db.Users.AsNoTracking().Where(u => u.Id == id)).FirstAsync(ct));
     }
 
-    /// <summary>Başkan için doğrudan geçici şifre üretir (talep beklemeden).</summary>
-    [HttpPost("head-accounts/{id:int}/reset-password")]
-    public async Task<ActionResult<TemporaryPasswordResponse>> ResetHeadPassword(int id, CancellationToken ct)
+    /// <summary>Kurumsal hesap veya başkan adayı için doğrudan geçici şifre üretir (talep beklemeden).</summary>
+    [HttpPost("accounts/{id:int}/reset-password")]
+    public async Task<ActionResult<TemporaryPasswordResponse>> ResetAccountPassword(int id, CancellationToken ct)
     {
-        if (await EnsureAsync(access, Permission.ManageHeadAccounts, new AccessTarget(), ct) is { } denied)
+        if (await EnsureAsync(access, Permission.ManageFacultyAccounts, new AccessTarget(), ct) is { } denied)
         {
             return denied;
         }
 
-        var user = await UserAccounts.DepartmentHeads(db.Users).FirstOrDefaultAsync(u => u.Id == id, ct);
+        var user = await db.Users.Where(UserAccounts.ManagedByFaculty).FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is null)
         {
-            return Failure(ServiceErrorType.NotFound, HeadNotFoundMessage);
+            return Failure(ServiceErrorType.NotFound, AccountNotFoundMessage);
         }
 
         var temporaryPassword = temporaryPasswords.IssueTo(user, DateTime.UtcNow);
@@ -169,23 +174,23 @@ public sealed class FacultyAccountsController(
         return Ok(new TemporaryPasswordResponse(user.Id, temporaryPassword, user.TempPasswordExpiresAt!.Value));
     }
 
-    [HttpPost("head-accounts/{id:int}/deactivate")]
-    public Task<ActionResult<UserDto>> DeactivateHeadAccount(int id, CancellationToken ct) => SetHeadActiveAsync(id, false, ct);
+    [HttpPost("accounts/{id:int}/deactivate")]
+    public Task<ActionResult<UserDto>> DeactivateAccount(int id, CancellationToken ct) => SetActiveAsync(id, false, ct);
 
-    [HttpPost("head-accounts/{id:int}/activate")]
-    public Task<ActionResult<UserDto>> ActivateHeadAccount(int id, CancellationToken ct) => SetHeadActiveAsync(id, true, ct);
+    [HttpPost("accounts/{id:int}/activate")]
+    public Task<ActionResult<UserDto>> ActivateAccount(int id, CancellationToken ct) => SetActiveAsync(id, true, ct);
 
-    private async Task<ActionResult<UserDto>> SetHeadActiveAsync(int id, bool active, CancellationToken ct)
+    private async Task<ActionResult<UserDto>> SetActiveAsync(int id, bool active, CancellationToken ct)
     {
-        if (await EnsureAsync(access, Permission.ManageHeadAccounts, new AccessTarget(), ct) is { } denied)
+        if (await EnsureAsync(access, Permission.ManageFacultyAccounts, new AccessTarget(), ct) is { } denied)
         {
             return denied;
         }
 
-        var user = await UserAccounts.DepartmentHeads(db.Users).FirstOrDefaultAsync(u => u.Id == id, ct);
+        var user = await db.Users.Where(UserAccounts.ManagedByFaculty).FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is null)
         {
-            return Failure(ServiceErrorType.NotFound, HeadNotFoundMessage);
+            return Failure(ServiceErrorType.NotFound, AccountNotFoundMessage);
         }
 
         if (!active)
@@ -218,7 +223,7 @@ public sealed class FacultyAccountsController(
 
     // ==================== ŞİFRE TALEPLERİ ====================
 
-    /// <summary>Kurumsal rol sahiplerinin (bölüm başkanı, Dekanlık) ve kadro bölümü olmayanların şifre sıfırlama talepleri.</summary>
+    /// <summary>Kurumsal rol sahiplerinin, başkan adaylarının ve kadro bölümü olmayanların şifre sıfırlama talepleri.</summary>
     [HttpGet("password-resets")]
     public async Task<ActionResult<IReadOnlyList<PasswordResetRequestDto>>> PasswordResets(
         [FromQuery] PasswordResetStatus? status, CancellationToken ct)

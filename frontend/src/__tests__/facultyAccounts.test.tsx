@@ -6,12 +6,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { DepartmentDto, PasswordResetRequestDto, UserDto } from '../types';
 
 const facultyAccountsApi = vi.hoisted(() => ({
-  listHeads: vi.fn(),
-  createHead: vi.fn(),
-  updateHead: vi.fn(),
-  activateHead: vi.fn(),
-  deactivateHead: vi.fn(),
-  resetHeadPassword: vi.fn(),
+  listAccounts: vi.fn(),
+  createHeadCandidate: vi.fn(),
+  updateAccount: vi.fn(),
+  activateAccount: vi.fn(),
+  deactivateAccount: vi.fn(),
+  resetAccountPassword: vi.fn(),
   listPasswordResets: vi.fn(),
   approvePasswordReset: vi.fn(),
   rejectPasswordReset: vi.fn(),
@@ -28,7 +28,7 @@ vi.mock('../api/client', () => ({
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 99 } }) }));
 
 import { MemoryRouter } from 'react-router-dom';
-import { HeadAccountsSection } from '../components/faculty/HeadAccountsSection';
+import { InstitutionalAccountsSection } from '../components/faculty/InstitutionalAccountsSection';
 import { InstitutionalPasswordResetsSection } from '../components/faculty/InstitutionalPasswordResetsSection';
 import { DepartmentReportPicker } from '../components/faculty/DepartmentReportPicker';
 
@@ -48,6 +48,7 @@ const head = (over: Partial<UserDto> = {}): UserDto => ({
   createdAt: '2026-01-01T00:00:00Z',
   isFacultyManagement: false,
   headOfDepartmentIds: [1],
+  isHeadCandidate: false,
   ...over,
 });
 
@@ -58,26 +59,72 @@ const renderWithClient = (node: React.ReactNode) =>
 
 afterEach(() => vi.clearAllMocks());
 
-describe('Dekanlık Paneli → Başkan Hesapları', () => {
-  it('mevcut başkanları ve başkanı oldukları bölümü listeler', async () => {
-    facultyAccountsApi.listHeads.mockResolvedValue([head()]);
+describe('Dekanlık Paneli → Kurumsal Hesaplar', () => {
+  it('başkanı, Dekanlık hesabını, rolsüz adayı ve kadro bölümü olmayan hesabı rolleriyle listeler', async () => {
+    facultyAccountsApi.listAccounts.mockResolvedValue([
+      head(),
+      head({ id: 6, fullName: 'Deniz Dekan', isFacultyManagement: true, headOfDepartmentIds: [], homeDepartmentId: null, homeDepartmentName: null }),
+      head({ id: 7, fullName: 'Can Aday', headOfDepartmentIds: [], isHeadCandidate: true }),
+      head({ id: 8, fullName: 'Ece Bölümsüz', headOfDepartmentIds: [], homeDepartmentId: null, homeDepartmentName: null }),
+    ]);
     departmentsApi.list.mockResolvedValue([BM, EEM]);
-    renderWithClient(<HeadAccountsSection />);
+    renderWithClient(<InstitutionalAccountsSection />);
 
-    const row = (await screen.findByText(/Ayşe Başkan/)).closest('tr')!;
-    await waitFor(() => expect(within(row).getByText('Bilgisayar Mühendisliği')).toBeInTheDocument());
-    expect(within(row).getByRole('button', { name: /Geçici Şifre/ })).toBeInTheDocument();
+    const row = (name: string) => screen.getByText(new RegExp(name)).closest('tr')!;
+    await screen.findByText(/Ayşe Başkan/);
+    await waitFor(() => expect(within(row('Ayşe Başkan')).getByText('Bölüm Başkanı (Bilgisayar Mühendisliği)')).toBeInTheDocument());
+    expect(within(row('Deniz Dekan')).getByText('Dekanlık')).toBeInTheDocument();
+    expect(within(row('Can Aday')).getByText('Başkan adayı (rol verilmedi)')).toBeInTheDocument();
+    expect(within(row('Ece Bölümsüz')).getByText('Rol yok')).toBeInTheDocument();
+    for (const name of ['Ayşe Başkan', 'Deniz Dekan', 'Can Aday', 'Ece Bölümsüz']) {
+      expect(within(row(name)).getByRole('button', { name: /Geçici Şifre/ })).toBeInTheDocument();
+      expect(within(row(name)).getByRole('button', { name: 'Pasifleştir' })).toBeInTheDocument();
+    }
+  });
+
+  it('rolsüz adaya geçici şifre verir', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    facultyAccountsApi.listAccounts.mockResolvedValue([head({ id: 7, fullName: 'Can Aday', headOfDepartmentIds: [], isHeadCandidate: true })]);
+    departmentsApi.list.mockResolvedValue([BM]);
+    facultyAccountsApi.resetAccountPassword.mockResolvedValue({ userId: 7, temporaryPassword: 'Aday!Sifre3', expiresAt: '2026-12-17T00:00:00Z' });
+    renderWithClient(<InstitutionalAccountsSection />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Geçici Şifre/ }));
+    await waitFor(() => expect(facultyAccountsApi.resetAccountPassword).toHaveBeenCalledWith(7));
+    expect(await screen.findByText('Aday!Sifre3')).toBeInTheDocument();
+  });
+
+  it('kadro bölümü olmayan Dekanlık hesabını bölüm atamadan düzenler', async () => {
+    const dean = head({ id: 6, fullName: 'Deniz Dekan', title: null, isFacultyManagement: true, headOfDepartmentIds: [], homeDepartmentId: null, homeDepartmentName: null });
+    facultyAccountsApi.listAccounts.mockResolvedValue([dean]);
+    departmentsApi.list.mockResolvedValue([BM]);
+    facultyAccountsApi.updateAccount.mockResolvedValue(dean);
+    renderWithClient(<InstitutionalAccountsSection />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Düzenle/ }));
+    fireEvent.change(screen.getByLabelText('Unvan'), { target: { value: 'Prof. Dr.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() =>
+      expect(facultyAccountsApi.updateAccount).toHaveBeenCalledWith(6, {
+        personnelId: 'P5',
+        fullName: 'Deniz Dekan',
+        title: 'Prof. Dr.',
+        email: 'ayse@selcuk.edu.tr',
+        homeDepartmentId: null,
+      })
+    );
   });
 
   it('başkan adayına hesap açar ve başkanı olmayan bölüme atar; başkanı olan bölüm seçilemez', async () => {
-    facultyAccountsApi.listHeads.mockResolvedValue([]);
+    facultyAccountsApi.listAccounts.mockResolvedValue([]);
     departmentsApi.list.mockResolvedValue([BM, EEM]);
-    facultyAccountsApi.createHead.mockResolvedValue({
+    facultyAccountsApi.createHeadCandidate.mockResolvedValue({
       user: head({ id: 7, fullName: 'Can Aday', email: 'can@selcuk.edu.tr', headOfDepartmentIds: [2] }),
       temporaryPassword: 'Gecici!Sifre1',
       temporaryPasswordExpiresAt: '2026-12-17T00:00:00Z',
     });
-    renderWithClient(<HeadAccountsSection />);
+    renderWithClient(<InstitutionalAccountsSection />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Başkan Adayına Hesap Aç/ }));
     fireEvent.change(screen.getByLabelText('Personel No'), { target: { value: 'P7' } });
@@ -92,7 +139,7 @@ describe('Dekanlık Paneli → Başkan Hesapları', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hesap Aç' }));
 
     await waitFor(() =>
-      expect(facultyAccountsApi.createHead).toHaveBeenCalledWith({
+      expect(facultyAccountsApi.createHeadCandidate).toHaveBeenCalledWith({
         personnelId: 'P7',
         fullName: 'Can Aday',
         title: null,
@@ -107,13 +154,13 @@ describe('Dekanlık Paneli → Başkan Hesapları', () => {
 
   it('başkan hesabını pasifleştirir', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    facultyAccountsApi.listHeads.mockResolvedValue([head()]);
+    facultyAccountsApi.listAccounts.mockResolvedValue([head()]);
     departmentsApi.list.mockResolvedValue([BM]);
-    facultyAccountsApi.deactivateHead.mockResolvedValue(head({ isActive: false }));
-    renderWithClient(<HeadAccountsSection />);
+    facultyAccountsApi.deactivateAccount.mockResolvedValue(head({ isActive: false }));
+    renderWithClient(<InstitutionalAccountsSection />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Pasifleştir' }));
-    await waitFor(() => expect(facultyAccountsApi.deactivateHead).toHaveBeenCalledWith(5));
+    await waitFor(() => expect(facultyAccountsApi.deactivateAccount).toHaveBeenCalledWith(5));
   });
 });
 

@@ -448,5 +448,6 @@ public sealed class SystemAdminController(
             u.HomeDepartment != null ? u.HomeDepartment.Name : null, u.IsActive, u.MustChangePassword, u.CreatedAt,
             u.RoleAssignments.Any(a => a.RevokedAt == null && a.Role == OrgRole.FacultyManagement),
             u.RoleAssignments.Where(a => a.RevokedAt == null && a.Role == OrgRole.DepartmentHead && a.DepartmentId != null)
-                .Select(a => a.DepartmentId!.Value).ToList())).FirstAsync(ct);
+                .Select(a => a.DepartmentId!.Value).ToList(),
+            u.IsHeadCandidate)).FirstAsync(ct);
 }

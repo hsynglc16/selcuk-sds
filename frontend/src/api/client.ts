@@ -43,6 +43,7 @@ import type {
   SaveDepartmentRequest,
   SaveUserRequest,
   CreateHeadAccountRequest,
+  UpdateFacultyAccountRequest,
   ScoresOverviewResponse,
   TemporaryPasswordResponse,
   TermDto,
@@ -416,30 +417,30 @@ export const passwordResetsApi = {
   },
 };
 
-/** Dekanlık Paneli: başkan hesapları ve kurumsal rol sahiplerinin şifre talepleri. */
+/** Dekanlık Paneli: kurumsal hesaplar (Dekanlık, başkan, başkan adayı, kadro bölümü olmayan) ve şifre talepleri. */
 export const facultyAccountsApi = {
-  listHeads: async (): Promise<UserDto[]> => {
-    const { data } = await apiClient.get<UserDto[]>('/faculty/head-accounts');
+  listAccounts: async (): Promise<UserDto[]> => {
+    const { data } = await apiClient.get<UserDto[]>('/faculty/accounts');
     return data;
   },
-  createHead: async (payload: CreateHeadAccountRequest): Promise<CreateUserResponse> => {
-    const { data } = await apiClient.post<CreateUserResponse>('/faculty/head-accounts', payload);
+  createHeadCandidate: async (payload: CreateHeadAccountRequest): Promise<CreateUserResponse> => {
+    const { data } = await apiClient.post<CreateUserResponse>('/faculty/accounts', payload);
     return data;
   },
-  updateHead: async (id: number, payload: SaveUserRequest): Promise<UserDto> => {
-    const { data } = await apiClient.put<UserDto>(`/faculty/head-accounts/${id}`, payload);
+  updateAccount: async (id: number, payload: UpdateFacultyAccountRequest): Promise<UserDto> => {
+    const { data } = await apiClient.put<UserDto>(`/faculty/accounts/${id}`, payload);
     return data;
   },
-  activateHead: async (id: number): Promise<UserDto> => {
-    const { data } = await apiClient.post<UserDto>(`/faculty/head-accounts/${id}/activate`);
+  activateAccount: async (id: number): Promise<UserDto> => {
+    const { data } = await apiClient.post<UserDto>(`/faculty/accounts/${id}/activate`);
     return data;
   },
-  deactivateHead: async (id: number): Promise<UserDto> => {
-    const { data } = await apiClient.post<UserDto>(`/faculty/head-accounts/${id}/deactivate`);
+  deactivateAccount: async (id: number): Promise<UserDto> => {
+    const { data } = await apiClient.post<UserDto>(`/faculty/accounts/${id}/deactivate`);
     return data;
   },
-  resetHeadPassword: async (id: number): Promise<TemporaryPasswordResponse> => {
-    const { data } = await apiClient.post<TemporaryPasswordResponse>(`/faculty/head-accounts/${id}/reset-password`);
+  resetAccountPassword: async (id: number): Promise<TemporaryPasswordResponse> => {
+    const { data } = await apiClient.post<TemporaryPasswordResponse>(`/faculty/accounts/${id}/reset-password`);
     return data;
   },
   listPasswordResets: async (status?: PasswordResetStatus): Promise<PasswordResetRequestDto[]> => {

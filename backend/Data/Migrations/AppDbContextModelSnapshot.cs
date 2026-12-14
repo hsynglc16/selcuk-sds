@@ -1621,6 +1621,9 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsHeadCandidate")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsSystemAdmin")
                         .HasColumnType("boolean");
 

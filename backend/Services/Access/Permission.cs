@@ -27,8 +27,8 @@ public enum Permission
     /// <summary>Raporu "Bölüm Başkanlığına Gönder" (yalnızca dersin sorumlu öğretim elemanı).</summary>
     SubmitReport,
 
-    /// <summary>Bölüm başkanı (ve adayı) hesaplarını açma/yönetme: yalnızca Dekanlık Paneli.</summary>
-    ManageHeadAccounts,
+    /// <summary>Kurumsal hesapları (Dekanlık, bölüm başkanı, başkan adayı, kadro bölümü olmayan) yönetme: yalnızca Dekanlık Paneli.</summary>
+    ManageFacultyAccounts,
 
     /// <summary>Kurumsal rol sahiplerinin (bölüm başkanı, Dekanlık) şifre sıfırlama talepleri: yalnızca Dekanlık.</summary>
     ProcessInstitutionalPasswordResets
