@@ -259,11 +259,18 @@ public class SystemAdminTests : IDisposable
     }
 
     [Fact]
-    public async Task Environment_key_takes_precedence()
+    public async Task Admin_screen_key_takes_precedence_and_environment_key_is_the_fallback()
     {
         var (admin, _, _) = await SeedAsync();
         var (c, ai) = Controller(admin.Id, envKey: "env-key-value-1234567890");
+        Assert.Equal(AiKeySource.Environment, ai.KeySource);
+        Assert.Equal("env-key-value-1234567890", ai.ApiKey);
+
         await c.UpdateAiSettings(new UpdateAiSettingsRequest { ApiKey = "AIzaSyTEST-1234567890-abcdefWXYZ" }, default);
+        Assert.Equal(AiKeySource.AdminScreen, ai.KeySource);
+        Assert.Equal("AIzaSyTEST-1234567890-abcdefWXYZ", ai.ApiKey);
+
+        await c.UpdateAiSettings(new UpdateAiSettingsRequest { ClearKey = true }, default);
         Assert.Equal(AiKeySource.Environment, ai.KeySource);
         Assert.Equal("env-key-value-1234567890", ai.ApiKey);
     }

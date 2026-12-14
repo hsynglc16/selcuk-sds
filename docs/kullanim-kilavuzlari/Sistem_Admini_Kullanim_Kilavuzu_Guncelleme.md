@@ -40,3 +40,11 @@ depoya veya veritabanına yazılmaz:
 **Sistem Bilgisi** sekmesindeki **E-posta (SMTP)** satırı durumu gösterir: "Yapılandırılmış" ise sunucu, gönderen ve SSL
 bilgisi listelenir; kullanıcı adı ve şifre hiçbir zaman gösterilmez. Değişiklik için ortam değişkenlerini güncelleyip
 uygulamayı yeniden başlatın.
+
+## Yapay Zekâ Ayarları: anahtar önceliği
+
+**Yeni API anahtarı** alanı artık her zaman açıktır. Bu ekrandan kaydedilen anahtar önceliklidir; sunucuda
+`Gemini__ApiKey` ortam değişkeni tanımlı olsa bile ekrandaki anahtar kullanılır. Böylece anahtarı sunucuya erişmeden
+değiştirebilirsiniz. **Kayıtlı Anahtarı Sil** ile ekrandaki anahtarı silerseniz sistem, varsa ortam değişkenindeki anahtara
+döner; o da yoksa yapay zekâ özellikleri kapanır ve sistem manuel modda çalışır. **Anahtar kaynağı** satırı hangi anahtarın
+kullanıldığını gösterir. Yeni anahtarı kaydettikten sonra **Bağlantıyı Test Et** ile doğrulayın.

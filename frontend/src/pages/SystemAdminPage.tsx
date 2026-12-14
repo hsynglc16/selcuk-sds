@@ -292,7 +292,10 @@ const AiSettingsSection: React.FC = () => {
           <p className="text-xs text-red-700">Kayıtlı anahtar çözülemedi (sunucu gizli anahtarı değişmiş olabilir). Anahtarı yeniden girin.</p>
         )}
         {fromEnv && (
-          <p className="text-xs text-amber-700">Anahtar sunucu ortam değişkeninden geliyor ve önceliklidir; bu ekrandan girilen anahtar kullanılmaz.</p>
+          <p className="text-xs text-amber-700">
+            Anahtar sunucu ortam değişkeninden geliyor. Bu ekrandan yeni anahtar kaydederseniz o kullanılır; kayıtlı anahtarı
+            silerseniz yeniden ortam değişkenindeki anahtara dönülür.
+          </p>
         )}
         {data?.keySource === 'None' && (
           <p className="text-xs text-gray-600">Anahtar tanımlı değilken sistem manuel modda eksiksiz çalışır; yapay zekâ düğmeleri “yapılandırılmamış” uyarısı verir.</p>
@@ -308,7 +311,6 @@ const AiSettingsSection: React.FC = () => {
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
             placeholder="AIza…"
-            disabled={fromEnv}
           />
         </Field>
         <Field label={`Model (boş: varsayılan ${data?.defaultModel ?? ''})`} htmlFor="ai-model">

@@ -73,7 +73,7 @@ Tüm gizli değerler **ortam değişkeni** ya da `dotnet user-secrets` ile veril
 | `Seed__InitialSystemAdminEmail` | İlk Sistem Admini hesabı (varsayılan `sistem.admin@selcuk.edu.tr`; boş bırakılırsa açılmaz) |
 | `Secrets__SettingsKey` | Ekrandan girilen API anahtarını veritabanında şifrelemek (AES-GCM) için anahtar. Verilmezse `Jwt__Key`'den türetilir; değişirse kayıtlı anahtar yeniden girilmelidir |
 | `Seed__InitialDepartmentHeadEmail` / `Seed__InitialDepartmentCode` | İlk Bölüm Başkanı hesabı (varsayılan `bm.baskan@selcuk.edu.tr`, `BM`) |
-| `Gemini__ApiKey` | Google Gemini API anahtarı (isteğe bağlı). Tanımlıysa Sistem Admini ekranındaki anahtardan önceliklidir |
+| `Gemini__ApiKey` | Google Gemini API anahtarı (isteğe bağlı). Sistem Admini ekranından anahtar kaydedilmemişse kullanılır |
 | `Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__From`, `Smtp__FromName`, `Smtp__EnableSsl` | E-posta sunucusu (isteğe bağlı). `Smtp__Host` ve `Smtp__From` doluysa toplu giriş bilgileri e-postayla gider; boşsa başkana CSV/PDF liste verilir. Durum Sistem Admini → Sistem Bilgisi'nde görünür |
 | `Smtp__LoginUrl` | E-postaya yazılacak giriş sayfası adresi (isteğe bağlı) |
 | `Gemini__Model` | Varsayılan model adı `GeminiClient.cs` içinde |
@@ -123,8 +123,9 @@ Ekranda değer yoksa yerleşik varsayılan kullanılır. Yalnızca adres değiş
 (tablolar, başlıklar) değişirse okuyucunun (`BolognaHtmlParser`) güncellenmesi gerekir.
 
 ### Yapay zekâ (Gemini)
-Anahtar iki yoldan verilir: `Gemini__ApiKey` ortam değişkeni (öncelikli) ya da Sistem Admini ekranı (veritabanında
-AES-GCM ile şifreli saklanır, ekranda yalnızca son 4 karakteri görünür). Anahtar hiçbir zaman depoya yazılmaz. Kullanıldığı yerler:
+Anahtar iki yoldan verilir: Sistem Admini ekranı (öncelikli; veritabanında
+AES-GCM ile şifreli saklanır, ekranda yalnızca son 4 karakteri görünür) ya da `Gemini__ApiKey` ortam değişkeni (ekranda
+kayıtlı anahtar yoksa veya silinirse kullanılır). Anahtar hiçbir zaman depoya yazılmaz. Kullanıldığı yerler:
 - Soru kitapçığından soru/cevap anahtarı ve kitapçıklar arası (A/B/C) eşleştirme önerisi,
 - Sınavın genel değerlendirmesi taslağı (öğretim elemanı düzenleyip onaylar),
 - Soru–öğrenme çıktısı eşleştirme önerisi.

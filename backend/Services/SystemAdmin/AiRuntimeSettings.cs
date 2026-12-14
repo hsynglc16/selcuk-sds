@@ -13,9 +13,9 @@ public enum AiKeySource
 }
 
 /// <summary>
-/// Yapay zekâ anahtarı ve modelinin çalışma anındaki değeri. Ortam değişkeni (Gemini__ApiKey) önceliklidir; yoksa
-/// Sistem Admini ekranından girilen, veritabanında şifreli tutulan anahtar kullanılır. Değerler bellekte önbelleğe alınır
-/// ve ekrandan kaydedildiğinde yenilenir.
+/// Yapay zekâ anahtarı ve modelinin çalışma anındaki değeri. Sistem Admini ekranından girilen, veritabanında şifreli
+/// tutulan anahtar önceliklidir (anahtar sunucuya erişmeden değiştirilebilsin); yoksa ortam değişkeni (Gemini__ApiKey)
+/// kullanılır. Değerler bellekte önbelleğe alınır ve ekrandan kaydedildiğinde yenilenir.
 /// </summary>
 public sealed class AiRuntimeSettings(IServiceScopeFactory scopes, IOptions<GeminiOptions> options, SettingsProtector protector)
 {
@@ -32,9 +32,9 @@ public sealed class AiRuntimeSettings(IServiceScopeFactory scopes, IOptions<Gemi
     {
         get
         {
-            if (!string.IsNullOrWhiteSpace(options.Value.ApiKey)) return AiKeySource.Environment;
             EnsureLoaded();
-            return string.IsNullOrWhiteSpace(_storedKey) ? AiKeySource.None : AiKeySource.AdminScreen;
+            if (!string.IsNullOrWhiteSpace(_storedKey)) return AiKeySource.AdminScreen;
+            return string.IsNullOrWhiteSpace(options.Value.ApiKey) ? AiKeySource.None : AiKeySource.Environment;
         }
     }
 
@@ -42,9 +42,9 @@ public sealed class AiRuntimeSettings(IServiceScopeFactory scopes, IOptions<Gemi
     {
         get
         {
-            if (!string.IsNullOrWhiteSpace(options.Value.ApiKey)) return options.Value.ApiKey;
             EnsureLoaded();
-            return _storedKey;
+            if (!string.IsNullOrWhiteSpace(_storedKey)) return _storedKey;
+            return string.IsNullOrWhiteSpace(options.Value.ApiKey) ? null : options.Value.ApiKey;
         }
     }
 
