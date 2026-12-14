@@ -144,6 +144,15 @@ public sealed class StaffDirectoryClient(HttpClient http, IMemoryCache cache, IL
     private const string CacheKey = "staff-directory:v2";
     private const int MaxParallelRequests = 4;
 
+    /// <summary>The directory is slow at times (the index page has taken 20–60 s); a shorter limit reported it as down.</summary>
+    internal static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Technology Faculty department units (telefon-rehberi/birim/{id}): BM, EEM, MM, MEK, MMM. Read directly when the
+    /// directory index does not load, so the dean and department heads can still be found.
+    /// </summary>
+    internal static readonly string[] FallbackUnitIds = ["6465", "6467", "6469", "6466", "6468"];
+
     /// <summary>The five Technology Faculty departments plus units that teach their common/service courses.</summary>
     internal static readonly string[] UnitNames =
     [
@@ -159,11 +168,25 @@ public sealed class StaffDirectoryClient(HttpClient http, IMemoryCache cache, IL
             return cached;
         }
 
-        var units = StaffDirectoryParser.ParseUnits(await GetAsync($"{BaseUrl}/icerik/telefon-rehberi", ct))
-            .Where(u => UnitNames.Contains(u.Name, StringComparer.OrdinalIgnoreCase))
-            .Select(u => u.Id)
-            .Distinct()
-            .ToList();
+        List<string> units;
+        var partial = false;
+        try
+        {
+            units = StaffDirectoryParser.ParseUnits(await GetAsync($"{BaseUrl}/icerik/telefon-rehberi", ct))
+                .Where(u => UnitNames.Contains(u.Name, StringComparer.OrdinalIgnoreCase))
+                .Select(u => u.Id)
+                .Distinct()
+                .ToList();
+            if (units.Count == 0) throw new BolognaUnavailableException("Personel rehberinde birim bulunamadı.");
+        }
+        catch (BolognaUnavailableException ex)
+        {
+            logger.LogWarning(ex, "Staff directory index could not be read; reading the Technology Faculty department units directly.");
+            units = [.. FallbackUnitIds];
+            partial = true;
+        }
+
+        var failed = 0;
 
         var entries = new List<StaffDirectoryEntry>();
         using var gate = new SemaphoreSlim(MaxParallelRequests);
@@ -177,6 +200,7 @@ public sealed class StaffDirectoryClient(HttpClient http, IMemoryCache cache, IL
             catch (BolognaUnavailableException ex)
             {
                 logger.LogWarning(ex, "Staff directory unit {Unit} could not be read.", id);
+                Interlocked.Increment(ref failed);
                 return (IReadOnlyList<StaffDirectoryEntry>)[];
             }
             finally
@@ -185,11 +209,16 @@ public sealed class StaffDirectoryClient(HttpClient http, IMemoryCache cache, IL
             }
         }));
         foreach (var page in pages) entries.AddRange(page);
+        if (failed == units.Count)
+        {
+            throw new BolognaUnavailableException("Personel rehberine ulaşılamadı.");
+        }
 
         IReadOnlyDictionary<string, StaffDirectoryEntry> index = StaffDirectoryParser.Index(entries);
         if (index.Count > 0)
         {
-            cache.Set(CacheKey, index, TimeSpan.FromHours(6));
+            // A partial read (index down) is kept briefly so the full directory is tried again soon.
+            cache.Set(CacheKey, index, partial ? TimeSpan.FromMinutes(10) : TimeSpan.FromHours(6));
         }
 
         logger.LogInformation("Staff directory loaded: {Units} units, {Entries} people.", units.Count, index.Count);
@@ -199,7 +228,7 @@ public sealed class StaffDirectoryClient(HttpClient http, IMemoryCache cache, IL
     private async Task<string> GetAsync(string url, CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(TimeSpan.FromSeconds(20));
+        cts.CancelAfter(RequestTimeout);
         try
         {
             using var response = await http.GetAsync(url, cts.Token);
