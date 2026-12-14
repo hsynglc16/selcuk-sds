@@ -722,7 +722,7 @@ export const SmtpStatusCard: React.FC = () => {
   return (
     <Card className="divide-y divide-gray-100">
       <div className="flex justify-between px-5 py-3 text-sm">
-        <span className="text-gray-500">E-posta (SMTP)</span>
+        <span className="text-gray-500">E-posta (Gmail API veya SMTP)</span>
         <span className={`font-medium ${data.configured ? 'text-green-700' : 'text-amber-700'}`}>
           {data.configured ? 'Yapılandırılmış' : 'Yapılandırılmamış'}
         </span>
@@ -735,7 +735,8 @@ export const SmtpStatusCard: React.FC = () => {
       ))}
       {!data.configured && (
         <p className="px-5 py-3 text-xs text-gray-600">
-          Smtp__Host ve Smtp__From ortam değişkenleri tanımlı değil. Bölüm başkanlarının “Giriş bilgisi gönder” işlemi
+          E-posta tanımlı değil: Gmail__ClientId, Gmail__ClientSecret, Gmail__RefreshToken ve gönderen adresi
+          (Gmail__SenderEmail ya da Smtp__From) veya Smtp__Host ve Smtp__From ortam değişkenleri girilmeli. Bölüm başkanlarının “Giriş bilgisi gönder” işlemi
           e-posta yerine indirilecek şifre listesi üretir.
         </p>
       )}

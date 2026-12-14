@@ -119,7 +119,7 @@ describe('Giriş bilgisi gönder penceresi', () => {
     usersApi.sendLoginCredentials.mockResolvedValue({ emailEnabled: false, emailed: 0, listed: 1, skipped: 0, results: [result({})] });
     withClient(<LoginCredentialsDialog users={[staff(1, 'A')]} onClose={vi.fn()} onSent={vi.fn()} />);
 
-    expect(await screen.findByText(/E-posta \(SMTP\) yapılandırılmamış/)).toBeInTheDocument();
+    expect(await screen.findByText(/E-posta gönderimi yapılandırılmamış/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Gönder' }));
 
     expect(await screen.findByText('Ab3!xyzQ9wer')).toBeInTheDocument();

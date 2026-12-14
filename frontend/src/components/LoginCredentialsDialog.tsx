@@ -63,7 +63,7 @@ export const LoginCredentialsDialog: React.FC<{
             <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs">
               {delivery.emailEnabled
                 ? 'Şifreler kişilerin sistemde kayıtlı e-posta adreslerine gönderilecek. Adresi doğrulanmamış (personel rehberinde bulunamamış) kişilerin ve gönderilemeyenlerin şifreleri size liste olarak verilir.'
-                : 'E-posta (SMTP) yapılandırılmamış: şifreler size liste olarak verilecek; CSV veya PDF olarak indirip kişilere siz iletin.'}
+                : 'E-posta gönderimi yapılandırılmamış: şifreler size liste olarak verilecek; CSV veya PDF olarak indirip kişilere siz iletin.'}
             </p>
           )}
           <Alert kind="error" message={send.isError ? extractErrorMessage(send.error, 'Giriş bilgisi gönderilemedi.') : null} />

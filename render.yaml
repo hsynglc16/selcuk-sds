@@ -22,10 +22,19 @@ services:
         value: "true"
       - key: Gemini__ApiKey
         sync: false
+      # Ücretsiz planda SMTP portları kapalı: e-posta Gmail API (HTTPS) ile gider; OAuth istemcisi ve yenileme anahtarı.
+      - key: Gmail__ClientId
+        sync: false
+      - key: Gmail__ClientSecret
+        sync: false
+      - key: Gmail__RefreshToken
+        sync: false
+      - key: Gmail__SenderEmail
+        sync: false
       - key: Smtp__Host
         sync: false
       - key: Smtp__Port
-        sync: false
+        value: "587"
       - key: Smtp__Username
         sync: false
       - key: Smtp__Password

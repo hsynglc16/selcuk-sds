@@ -75,7 +75,8 @@ Tüm gizli değerler **ortam değişkeni** ya da `dotnet user-secrets` ile veril
 | `Seed__InitialDepartmentHeads` | `true` (varsayılan): bölümler ilk oluşturulurken her bölümün başkan hesabı da açılır |
 | `Gemini__ApiKey` | Google Gemini API anahtarı (isteğe bağlı). Sistem Admini ekranından anahtar kaydedilmemişse kullanılır |
 | `Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__From`, `Smtp__FromName`, `Smtp__EnableSsl` | E-posta sunucusu (isteğe bağlı). `Smtp__Host` ve `Smtp__From` doluysa toplu giriş bilgileri e-postayla gider; boşsa başkana CSV/PDF liste verilir. Durum Sistem Admini → Sistem Bilgisi'nde görünür |
-| `Smtp__LoginUrl` | E-postaya yazılacak giriş sayfası adresi (isteğe bağlı) |
+| `Smtp__LoginUrl` | E-postaya yazılacak giriş sayfası adresi (isteğe bağlı; Gmail API ile de kullanılır) |
+| `Gmail__ClientId`, `Gmail__ClientSecret`, `Gmail__RefreshToken`, `Gmail__SenderEmail` | SMTP yerine Gmail API (HTTPS) ile e-posta; SMTP portlarını kapatan barındırıcılar için (ör. Render ücretsiz plan). Üçü doluysa SMTP yerine Gmail API kullanılır; yenileme anahtarı `gmail.send` izniyle gönderen Google hesabından alınır (gönderen boşsa `Smtp__From`) |
 | `Gemini__Model` | Varsayılan `gemini-3.5-flash-lite` (hızlı model; Sistem Admini ekranından da değiştirilebilir) |
 | `Gemini__FallbackModel` / `Gemini__PrimaryAttemptSeconds` | Ana model yoğunsa (429/500/503) ya da bu süre (varsayılan 60 sn) içinde yanıt vermezse istek yedek modele gider (varsayılan `gemini-3.1-flash-lite`; boş: yedek yok) |
 | `Seed__Demo` / `Seed__DemoPassword` | Yalnızca yerel sunum için örnek dönem/ders/kullanıcı oluşturur. Canlı sistemde `false` |
@@ -170,8 +171,11 @@ eksiksiz yapılabilir. Yapay zekâ önerileri öğretim elemanı onaylamadan hi�
 
 Render ücretsiz planının kısıtları:
 
-- Ücretsiz web servislerinde SMTP portları (25, 465, 587) kapalıdır; "Giriş bilgisi gönder" e-postası ancak ücretli
-  planda gider (e-posta yapılandırılmazsa başkana CSV/PDF liste verilir).
+- Ücretsiz web servislerinde SMTP portları (25, 465, 587) kapalıdır. E-posta bu yüzden Gmail API ile (HTTPS) gönderilir:
+  Google Cloud'da Gmail API açılır, OAuth istemcisi oluşturulur, OAuth Playground'da `https://www.googleapis.com/auth/gmail.send`
+  izniyle yenileme anahtarı alınır ve Render'a `Gmail__ClientId`, `Gmail__ClientSecret`, `Gmail__RefreshToken`,
+  `Gmail__SenderEmail` girilir. OAuth uygulaması "Testing" durumunda kalırsa yenileme anahtarı 7 gün sonra geçersiz olur;
+  "In production" yapılmalıdır. E-posta yapılandırılmazsa başkana CSV/PDF liste verilir.
 - Ücretsiz PostgreSQL oluşturulduktan 30 gün sonra sona erer ve yedeklenmez; kalıcı kullanım için ücretli veritabanı gerekir.
 - 15 dakika istek gelmeyen servis uyur; sonraki ilk açılış yaklaşık bir dakika sürer.
 

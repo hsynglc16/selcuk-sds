@@ -84,7 +84,14 @@ builder.Services.AddScoped<IScoringService, ScoringService>();
 builder.Services.AddScoped<SelcukSDS.Api.Services.Booklets.IBookletMappingService, SelcukSDS.Api.Services.Booklets.BookletMappingService>();
 builder.Services.AddSingleton<ITemporaryPasswordService, TemporaryPasswordService>();
 builder.Services.Configure<SelcukSDS.Api.Services.Email.SmtpOptions>(configuration.GetSection(SelcukSDS.Api.Services.Email.SmtpOptions.SectionName));
-builder.Services.AddSingleton<SelcukSDS.Api.Services.Email.IEmailSender, SelcukSDS.Api.Services.Email.SmtpEmailSender>();
+builder.Services.Configure<SelcukSDS.Api.Services.Email.GmailApiOptions>(configuration.GetSection(SelcukSDS.Api.Services.Email.GmailApiOptions.SectionName));
+builder.Services.AddSingleton<SelcukSDS.Api.Services.Email.SmtpEmailSender>();
+builder.Services.AddHttpClient<SelcukSDS.Api.Services.Email.GmailApiEmailSender>(client => client.Timeout = TimeSpan.FromSeconds(30));
+// Gmail API (HTTPS) when Gmail__ClientId/ClientSecret/RefreshToken are set, e.g. on hosts that block SMTP ports; otherwise SMTP.
+builder.Services.AddTransient<SelcukSDS.Api.Services.Email.IEmailSender>(sp =>
+    sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SelcukSDS.Api.Services.Email.GmailApiOptions>>().Value.IsConfigured
+        ? sp.GetRequiredService<SelcukSDS.Api.Services.Email.GmailApiEmailSender>()
+        : sp.GetRequiredService<SelcukSDS.Api.Services.Email.SmtpEmailSender>());
 builder.Services.AddScoped<IAccessScopeService, AccessScopeService>();
 builder.Services.AddScoped<IAuditLogger, AuditLogger>();
 // AI (Gemini REST). The key is read from user-secrets/env (Gemini:ApiKey); without it AI endpoints return 503.

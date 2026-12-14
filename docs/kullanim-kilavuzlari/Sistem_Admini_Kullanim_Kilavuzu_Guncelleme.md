@@ -89,3 +89,13 @@ vermedi" hatası veriyordu; neden, kullanılan modelin (gemini-3.8-flash) yoğun
 ya da 60 saniye içinde yanıt vermezse istek aynı süre içinde otomatik olarak yedek modele (**gemini-3.1-flash-lite**) gönderilir;
 İşlem Kayıtları'ndaki yapay zekâ kaydında yanıtı veren model görünür. Yapay Zekâ Ayarları'ndan başka bir model seçerseniz o
 model ana model olur; yedek model yine devrededir.
+
+## E-posta: Gmail API ile gönderim (canlı sistem)
+
+Render'ın ücretsiz planı SMTP portlarını kapattığı için canlı sistemde e-posta Gmail API'siyle (HTTPS) gönderilir.
+`Gmail__ClientId`, `Gmail__ClientSecret` ve `Gmail__RefreshToken` ortam değişkenleri tanımlıysa sistem SMTP yerine Gmail
+API'yi kullanır; **Sistem Bilgisi → E-posta (Gmail API veya SMTP)** satırında "Yapılandırılmış" ve sunucu olarak
+`gmail.googleapis.com (Gmail API, HTTPS)` görünür. E-postalar gönderen Gmail hesabının "Gönderilmiş" klasöründe de görünür.
+Yenileme anahtarı iptal edilirse ya da süresi dolarsa e-posta gönderilemez ve şifreler listede gösterilir; bu durumda yeni
+bir yenileme anahtarı alınıp Render'da güncellenir.
+
