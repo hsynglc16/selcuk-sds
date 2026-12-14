@@ -84,7 +84,7 @@ public class LoginCredentialsTests
         Assert.Equal(3, rows.Count);
         foreach (var sent in mail.Sent)
         {
-            var password = sent.Body.Split('\n').Single(l => l.StartsWith("Tek kullanımlık şifre: ")).Trim()["Tek kullanımlık şifre: ".Length..];
+            var password = sent.Body.Split('\n').Single(l => l.StartsWith(LoginCredentialsEmail.PasswordLabel)).Trim()[LoginCredentialsEmail.PasswordLabel.Length..];
             Assert.DoesNotContain(rows, r => (r.NewValuesJson ?? "").Contains(password));
         }
     }
@@ -293,5 +293,31 @@ public class LoginCredentialsTests
         var context = new AuthorizationFilterContext(new ActionContext(http, new RouteData(), descriptor), []);
         await filter.OnAuthorizationAsync(context);
         return context.Result;
+    }
+}
+
+public class LoginCredentialsEmailTests
+{
+    [Fact]
+    public void Template_carries_name_credentials_expiry_and_steps()
+    {
+        var body = LoginCredentialsEmail.Body("Dr. Öğr. Üyesi Ayşe Yılmaz", "ayse@selcuk.edu.tr", "Xy7-pQ2m",
+            new DateTime(2026, 12, 16, 14, 30, 0), "https://sds.test/login");
+
+        Assert.StartsWith("Sayın Dr. Öğr. Üyesi Ayşe Yılmaz,", body);
+        Assert.Contains("Kullanıcı adı (e-posta): ayse@selcuk.edu.tr", body);
+        Assert.Contains($"{LoginCredentialsEmail.PasswordLabel}Xy7-pQ2m", body);
+        Assert.Contains("Son geçerlilik: 16.12.2026 14:30 (Türkiye saati)", body);
+        Assert.Contains("Giriş sayfası: https://sds.test/login", body);
+        Assert.Contains("1. Yukarıdaki giriş sayfasını açın.", body);
+        Assert.Contains("lütfen yanıtlamayın", body);
+    }
+
+    [Fact]
+    public void Without_a_login_address_the_line_is_left_out()
+    {
+        var body = LoginCredentialsEmail.Body("Ali Veli", "ali@selcuk.edu.tr", "pw", new DateTime(2026, 12, 16), null);
+        Assert.DoesNotContain("Giriş sayfası:", body);
+        Assert.Contains("1. Sınav Değerlendirme Sistemi'nin giriş sayfasını açın.", body);
     }
 }

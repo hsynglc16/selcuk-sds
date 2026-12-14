@@ -41,6 +41,16 @@ depoya veya veritabanına yazılmaz:
 bilgisi listelenir; kullanıcı adı ve şifre hiçbir zaman gösterilmez. Değişiklik için ortam değişkenlerini güncelleyip
 uygulamayı yeniden başlatın.
 
+**Gmail hesabıyla gönderim:** `Smtp__Host=smtp.gmail.com`, `Smtp__Port=587`, `Smtp__EnableSsl=true`; kullanıcı adı ve
+gönderen Gmail adresidir. Gmail, SMTP'de hesabın normal şifresini kabul etmez: hesapta 2 adımlı doğrulamayı açıp
+Google Hesabı → Güvenlik → **Uygulama şifreleri** bölümünden 16 haneli bir şifre üretin ve `Smtp__Password` olarak onu
+girin. 465 portu desteklenmez; 587 kullanın. Gmail'in günlük gönderim sınırı vardır, toplu gönderimlerde bunu göz önünde
+bulundurun.
+
+**Gönderilen e-postanın metni:** Konu "Sınav Değerlendirme Sistemi – Giriş Bilgileriniz". Metin kişiye unvanı ve adıyla
+hitap eder; kullanıcı adını (e-posta), tek kullanımlık şifreyi, son geçerlilik tarihini ve tanımlıysa giriş sayfası
+adresini verir; ardından giriş adımlarını ve güvenlik uyarılarını sıralar. E-posta otomatik gönderilir ve yanıtlanmaz.
+
 ## Yapay Zekâ Ayarları: anahtar önceliği
 
 **Yeni API anahtarı** alanı artık her zaman açıktır. Bu ekrandan kaydedilen anahtar önceliklidir; sunucuda

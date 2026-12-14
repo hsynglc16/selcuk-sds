@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SelcukSDS.Api.Common;
@@ -120,7 +119,7 @@ public sealed class LoginCredentialsController(
                 try
                 {
                     // Not the request token: once passwords are rotated, every one must reach an e-mail or the list.
-                    await email.SendAsync(user.Email, "Sınav Değerlendirme Sistemi giriş bilgileriniz", Body(user, password), CancellationToken.None);
+                    await email.SendAsync(user.Email, LoginCredentialsEmail.Subject, Body(user, password), CancellationToken.None);
                     emailed++;
                     results.Add(new LoginCredentialResultDto(user.Id, user.FullName, user.Email, LoginCredentialStatus.Emailed,
                         null, null, user.TempPasswordExpiresAt));
@@ -151,27 +150,7 @@ public sealed class LoginCredentialsController(
             results.OrderBy(r => r.FullName, StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), false)).ToList()));
     }
 
-    private string Body(User user, string password)
-    {
-        var expires = user.TempPasswordExpiresAt!.Value + TurkeyOffset;
-        var name = string.IsNullOrWhiteSpace(user.Title) ? user.FullName : $"{user.Title} {user.FullName}";
-        var body = new StringBuilder()
-            .AppendLine($"Sayın {name},")
-            .AppendLine()
-            .AppendLine("Selçuk Üniversitesi Sınav Değerlendirme Sistemi için bölüm başkanınız size yeni giriş bilgisi gönderdi.")
-            .AppendLine()
-            .AppendLine($"E-posta: {user.Email}")
-            .AppendLine($"Tek kullanımlık şifre: {password}")
-            .AppendLine($"Geçerlilik: {expires.ToString("dd.MM.yyyy HH:mm", CultureInfo.GetCultureInfo("tr-TR"))} (Türkiye saati) tarihine kadar, yalnızca bir girişte.");
-        if (email.LoginUrl is { } url)
-        {
-            body.AppendLine($"Giriş sayfası: {url}");
-        }
-
-        return body
-            .AppendLine()
-            .AppendLine("Bu şifreyle giriş yaptığınızda yeni şifrenizi belirlemeniz istenir; mevcut şifre sorulmaz. Önceki şifreniz artık geçerli değildir.")
-            .AppendLine("Şifreyi kimseyle paylaşmayın. Bu e-postayı beklemiyorsanız bölüm başkanınıza bildirin.")
-            .ToString();
-    }
+    private string Body(User user, string password) => LoginCredentialsEmail.Body(
+        string.IsNullOrWhiteSpace(user.Title) ? user.FullName : $"{user.Title} {user.FullName}",
+        user.Email, password, user.TempPasswordExpiresAt!.Value + TurkeyOffset, email.LoginUrl);
 }
