@@ -72,7 +72,7 @@ Tüm gizli değerler **ortam değişkeni** ya da `dotnet user-secrets` ile veril
 | `Seed__InitialPassword` | İlk Dekanlık, Bölüm Başkanı ve Sistem Admini hesaplarının geçici şifresi. Boşsa rastgele üretilir ve log'a bir kez yazılır |
 | `Seed__InitialSystemAdminEmail` | İlk Sistem Admini hesabı (varsayılan `sistem.admin@selcuk.edu.tr`; boş bırakılırsa açılmaz) |
 | `Secrets__SettingsKey` | Ekrandan girilen API anahtarını veritabanında şifrelemek (AES-GCM) için anahtar. Verilmezse `Jwt__Key`'den türetilir; değişirse kayıtlı anahtar yeniden girilmelidir |
-| `Seed__InitialDepartmentHeadEmail` / `Seed__InitialDepartmentCode` | İlk Bölüm Başkanı hesabı (varsayılan `bm.baskan@selcuk.edu.tr`, `BM`) |
+| `Seed__InitialDepartmentHeads` | `true` (varsayılan): bölümler ilk oluşturulurken her bölümün başkan hesabı da açılır |
 | `Gemini__ApiKey` | Google Gemini API anahtarı (isteğe bağlı). Sistem Admini ekranından anahtar kaydedilmemişse kullanılır |
 | `Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__From`, `Smtp__FromName`, `Smtp__EnableSsl` | E-posta sunucusu (isteğe bağlı). `Smtp__Host` ve `Smtp__From` doluysa toplu giriş bilgileri e-postayla gider; boşsa başkana CSV/PDF liste verilir. Durum Sistem Admini → Sistem Bilgisi'nde görünür |
 | `Smtp__LoginUrl` | E-postaya yazılacak giriş sayfası adresi (isteğe bağlı) |
@@ -82,13 +82,18 @@ Tüm gizli değerler **ortam değişkeni** ya da `dotnet user-secrets` ile veril
 
 ### Başlangıç hesapları ve şifre politikası
 
-Canlı (demo olmayan) kurulumda yalnızca üç hesap açılır:
+Canlı (demo olmayan) kurulumda Teknoloji Fakültesi ve 5 bölümü oluşturulurken şu hesaplar da açılır (dekan ve
+bölüm başkanları selcuk.edu.tr telefon rehberindeki görev bilgisinden; rehberde başkanı olmayan bölümler için rol hesabı):
 
-- `dekanlik@selcuk.edu.tr` — Dekanlık
-- `bm.baskan@selcuk.edu.tr` — Bilgisayar Mühendisliği Bölüm Başkanı
+- `hkahramanli@selcuk.edu.tr` — Dekanlık (Prof. Dr. Humar Kahramanlı Örnek)
+- `basciftci@selcuk.edu.tr` — Bilgisayar Mühendisliği Bölüm Başkanı (Prof. Dr. Fatih Başçiftçi)
+- `isaritas@selcuk.edu.tr` — Elektrik-Elektronik Mühendisliği Bölüm Başkanı (Prof. Dr. İsmail Sarıtaş)
+- `mm.baskan@selcuk.edu.tr`, `mek.baskan@selcuk.edu.tr`, `mmm.baskan@selcuk.edu.tr` — Makine, Mekatronik, Metalurji ve
+  Malzeme Mühendisliği Bölüm Başkanı
 - `sistem.admin@selcuk.edu.tr` — Sistem Admini (Bilgi İşlem)
 
-Üçü de geçici şifreyle oluşturulur ve **ilk girişte şifre değiştirmeden sisteme girilemez**. Yöneticinin oluşturduğu
+Dekan ve başkanlar yalnızca bölümlerin oluşturulduğu açılışta açılır; Sistem Admini sonradan silerse yeniden açılmaz.
+Hepsi geçici şifreyle oluşturulur ve **ilk girişte şifre değiştirmeden sisteme girilemez**. Yöneticinin oluşturduğu
 veya şifresini sıfırladığı her kullanıcı da geçici şifre alır ve ilk girişte şifresini değiştirmek zorundadır.
 
 ## Entegrasyonlar

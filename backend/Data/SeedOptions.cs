@@ -16,13 +16,11 @@ public sealed class SeedOptions
     /// </summary>
     public string? InitialPassword { get; set; }
 
-    /// <summary>Canlı sistemde oluşturulacak ilk Bölüm Başkanı hesabının e-postası. Boş bırakılırsa oluşturulmaz.</summary>
-    public string? InitialDepartmentHeadEmail { get; set; } = "bm.baskan@selcuk.edu.tr";
-
-    /// <summary>İlk Bölüm Başkanının atanacağı bölüm kodu (BM, EEM, MM, ...).</summary>
-    public string InitialDepartmentCode { get; set; } = "BM";
-
-    public string InitialDepartmentHeadName { get; set; } = "Bölüm Başkanı";
+    /// <summary>
+    /// true: bölümler ilk oluşturulurken her bölümün başkan hesabı da açılır (<see cref="DbSeeder.InitialDepartmentHeads"/>).
+    /// Demo modunda kullanılmaz (demo kendi başkanlarını açar).
+    /// </summary>
+    public bool InitialDepartmentHeads { get; set; } = true;
 
     /// <summary>İlk Sistem Admini (Bilgi İşlem Yöneticisi) hesabı. Boş bırakılırsa oluşturulmaz.</summary>
     public string? InitialSystemAdminEmail { get; set; } = "sistem.admin@selcuk.edu.tr";

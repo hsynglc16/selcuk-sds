@@ -11,7 +11,10 @@ namespace SelcukSDS.Api.Data;
 public static class DbSeeder
 {
     public const string FacultyCode = "TEKNOLOJI";
-    public const string DeanEmail = "dekanlik@selcuk.edu.tr";
+    /// <summary>Teknoloji Fakültesi dekanı (selcuk.edu.tr telefon rehberi, görev: Dekan).</summary>
+    public const string DeanEmail = "hkahramanli@selcuk.edu.tr";
+    public const string DeanName = "Humar Kahramanlı Örnek";
+    public const string DeanTitle = "Prof. Dr.";
     public const string DepartmentHeadEmail = "ogretim@selcuk.edu.tr";
     public const string InstructorEmail = "ahmet@selcuk.edu.tr";
     public const string SecondInstructorEmail = "zeynep@selcuk.edu.tr";
@@ -26,6 +29,7 @@ public static class DbSeeder
         }
 
         var faculty = await db.Faculties.FirstOrDefaultAsync(f => f.Code == FacultyCode, ct);
+        var facultyCreated = faculty is null;
         if (faculty is null)
         {
             faculty = new Faculty { Code = FacultyCode, Name = "Teknoloji Fakültesi" };
@@ -34,32 +38,19 @@ public static class DbSeeder
         }
 
         Department bm = null!;
+        var createdDepartments = new List<Department>();
         foreach (var (code, name, programId) in TechnologyDepartments)
         {
-            var dept = await EnsureDepartmentAsync(db, faculty.Id, code, name, programId, ct);
+            var (dept, created) = await EnsureDepartmentAsync(db, faculty.Id, code, name, programId, ct);
+            if (created) createdDepartments.Add(dept);
             if (code == "BM") bm = dept;
         }
 
-        var dean = await db.Users.FirstOrDefaultAsync(u => u.Email == DeanEmail, ct);
-        if (dean is null)
-        {
-            dean = new User { Email = DeanEmail, FullName = "Dekanlık Yöneticisi" };
-            if (options.Demo)
-            {
-                dean.PasswordHash = hasher.Hash(options.DemoPassword!);
-            }
-            else
-            {
-                IssueInitialPassword(dean, hasher, logger, options, "Dekanlık");
-            }
-
-            db.Users.Add(dean);
-            await db.SaveChangesAsync(ct);
-            db.UserRoleAssignments.Add(new UserRoleAssignment
-            {
-                UserId = dean.Id, Role = OrgRole.FacultyManagement, FacultyId = faculty.Id, AssignedById = dean.Id
-            });
-        }
+        // Outside demo mode the dean and heads are opened only in the run that creates the organisation, so an account
+        // the System Admin deletes later does not come back on the next start.
+        var dean = options.Demo
+            ? await EnsureDemoDeanAsync(db, hasher, options.DemoPassword!, faculty, ct)
+            : await EnsureInitialDeanAsync(db, hasher, logger, options, faculty, facultyCreated || createdDepartments.Count > 0, ct);
 
         if (!await db.OpticalFormSettings.AnyAsync(ct))
         {
@@ -92,59 +83,110 @@ public static class DbSeeder
 
         await db.SaveChangesAsync(ct);
 
-        if (!options.Demo)
+        if (!options.Demo && options.InitialDepartmentHeads && dean is not null)
         {
-            await EnsureInitialDepartmentHeadAsync(db, hasher, logger, options, faculty, dean, ct);
+            await EnsureInitialDepartmentHeadsAsync(db, hasher, logger, options, createdDepartments, dean, ct);
         }
 
         await EnsureInitialSystemAdminAsync(db, hasher, logger, options, ct);
 
         if (options.Demo)
         {
-            await SeedDemoAsync(db, hasher, logger, options.DemoPassword!, faculty, bm, dean, ct);
+            await SeedDemoAsync(db, hasher, logger, options.DemoPassword!, faculty, bm, dean!, ct);
         }
     }
 
     /// <summary>
-    /// Canlı kurulumda ilk Bölüm Başkanı hesabı: geçici şifreyle oluşturulur, ilk girişte şifre değiştirmek zorunludur.
-    /// Bölümde zaten etkin bir başkan varsa ya da e-posta boşsa hiçbir şey yapmaz.
+    /// Department heads opened with the organisation: real heads from the selcuk.edu.tr phone directory (duty "Bölüm
+    /// Başkanı"); departments whose head the directory does not list get a role account to be updated later.
     /// </summary>
-    private static async Task EnsureInitialDepartmentHeadAsync(
-        AppDbContext db, IPasswordHasher hasher, ILogger logger, SeedOptions options, Faculty faculty, User dean, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(options.InitialDepartmentHeadEmail)) return;
-        var email = options.InitialDepartmentHeadEmail.Trim().ToLowerInvariant();
+    internal static readonly (string Code, string Email, string FullName, string? Title)[] InitialDepartmentHeads =
+    [
+        ("BM", "basciftci@selcuk.edu.tr", "Fatih Başçiftçi", "Prof. Dr."),
+        ("EEM", "isaritas@selcuk.edu.tr", "İsmail Sarıtaş", "Prof. Dr."),
+        ("MM", "mm.baskan@selcuk.edu.tr", "Makine Mühendisliği Bölüm Başkanı", null),
+        ("MEK", "mek.baskan@selcuk.edu.tr", "Mekatronik Mühendisliği Bölüm Başkanı", null),
+        ("MMM", "mmm.baskan@selcuk.edu.tr", "Metalurji ve Malzeme Mühendisliği Bölüm Başkanı", null)
+    ];
 
-        var dept = await db.Departments.FirstOrDefaultAsync(d => d.FacultyId == faculty.Id && d.Code == options.InitialDepartmentCode, ct);
-        if (dept is null)
+    /// <summary>
+    /// The faculty's Dekanlık account: an existing active one is kept; otherwise it is opened (temporary password,
+    /// change forced on first login) only when <paramref name="seedStaff"/> is true. null: no dean and none opened.
+    /// </summary>
+    private static async Task<User?> EnsureInitialDeanAsync(
+        AppDbContext db, IPasswordHasher hasher, ILogger logger, SeedOptions options, Faculty faculty, bool seedStaff, CancellationToken ct)
+    {
+        var current = await db.UserRoleAssignments
+            .Where(a => a.Role == OrgRole.FacultyManagement && a.RevokedAt == null)
+            .OrderBy(a => a.Id)
+            .Select(a => a.User)
+            .FirstOrDefaultAsync(ct);
+        if (current is not null || !seedStaff) return current;
+
+        var dean = await db.Users.FirstOrDefaultAsync(u => u.Email == DeanEmail, ct);
+        if (dean is null)
         {
-            logger.LogWarning("Seed:InitialDepartmentCode '{Code}' bulunamadı; ilk Bölüm Başkanı oluşturulmadı.", options.InitialDepartmentCode);
-            return;
+            dean = new User { Email = DeanEmail, FullName = DeanName, Title = DeanTitle };
+            IssueInitialPassword(dean, hasher, logger, options, "Dekanlık");
+            db.Users.Add(dean);
+            await db.SaveChangesAsync(ct);
         }
 
-        if (await db.Users.AnyAsync(u => u.Email == email, ct)) return;
-        if (await db.UserRoleAssignments.AnyAsync(a => a.DepartmentId == dept.Id && a.Role == OrgRole.DepartmentHead && a.RevokedAt == null, ct)) return;
-
-        var head = new User
+        db.UserRoleAssignments.Add(new UserRoleAssignment
         {
-            Email = email,
-            FullName = options.InitialDepartmentHeadName,
-            HomeDepartmentId = dept.Id
-        };
-        IssueInitialPassword(head, hasher, logger, options, $"Bölüm Başkanı ({dept.Code})");
-        db.Users.Add(head);
+            UserId = dean.Id, Role = OrgRole.FacultyManagement, FacultyId = faculty.Id, AssignedById = dean.Id
+        });
+        await db.SaveChangesAsync(ct);
+        return dean;
+    }
+
+    /// <summary>Demo mode: the dean account with the shared demo password (created once, by e-mail).</summary>
+    private static async Task<User> EnsureDemoDeanAsync(
+        AppDbContext db, IPasswordHasher hasher, string password, Faculty faculty, CancellationToken ct)
+    {
+        var dean = await db.Users.FirstOrDefaultAsync(u => u.Email == DeanEmail, ct);
+        if (dean is not null) return dean;
+
+        dean = new User { Email = DeanEmail, FullName = DeanName, Title = DeanTitle, PasswordHash = hasher.Hash(password) };
+        db.Users.Add(dean);
         await db.SaveChangesAsync(ct);
         db.UserRoleAssignments.Add(new UserRoleAssignment
         {
-            UserId = head.Id, Role = OrgRole.DepartmentHead, DepartmentId = dept.Id, AssignedById = dean.Id
+            UserId = dean.Id, Role = OrgRole.FacultyManagement, FacultyId = faculty.Id, AssignedById = dean.Id
         });
         await db.SaveChangesAsync(ct);
+        return dean;
     }
 
-    /// <summary>
-    /// İlk Sistem Admini hesabı (madde 12). Sistemde hiç sistem admini yoksa oluşturulur; akademik rol verilmez.
-    /// Demo kurulumda demo şifresiyle, canlı kurulumda geçici şifreyle açılır.
-    /// </summary>
+    /// <summary>Opens the head of each newly created department (temporary password, change forced on first login).</summary>
+    private static async Task EnsureInitialDepartmentHeadsAsync(
+        AppDbContext db, IPasswordHasher hasher, ILogger logger, SeedOptions options, IReadOnlyList<Department> departments,
+        User dean, CancellationToken ct)
+    {
+        foreach (var dept in departments)
+        {
+            var spec = InitialDepartmentHeads.FirstOrDefault(h => h.Code == dept.Code);
+            if (spec.Code is null) continue;
+            if (await db.UserRoleAssignments.AnyAsync(a => a.DepartmentId == dept.Id && a.Role == OrgRole.DepartmentHead && a.RevokedAt == null, ct))
+                continue;
+
+            var head = await db.Users.FirstOrDefaultAsync(u => u.Email == spec.Email, ct);
+            if (head is null)
+            {
+                head = new User { Email = spec.Email, FullName = spec.FullName, Title = spec.Title, HomeDepartmentId = dept.Id };
+                IssueInitialPassword(head, hasher, logger, options, $"Bölüm Başkanı ({dept.Code})");
+                db.Users.Add(head);
+                await db.SaveChangesAsync(ct);
+            }
+
+            db.UserRoleAssignments.Add(new UserRoleAssignment
+            {
+                UserId = head.Id, Role = OrgRole.DepartmentHead, DepartmentId = dept.Id, AssignedById = dean.Id
+            });
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
     private static async Task EnsureInitialSystemAdminAsync(
         AppDbContext db, IPasswordHasher hasher, ILogger logger, SeedOptions options, CancellationToken ct)
     {
@@ -265,7 +307,7 @@ public static class DbSeeder
         ("MMM", "Metalurji ve Malzeme Mühendisliği", "teknoloji_fakultesi-metalurji_ve_malzeme_muhendisligi")
     ];
 
-    private static async Task<Department> EnsureDepartmentAsync(
+    private static async Task<(Department Department, bool Created)> EnsureDepartmentAsync(
         AppDbContext db, int facultyId, string code, string name, string bolognaProgramId, CancellationToken ct)
     {
         var dept = await db.Departments.FirstOrDefaultAsync(d => d.FacultyId == facultyId && d.Code == code, ct);
@@ -281,13 +323,13 @@ public static class DbSeeder
                 await db.SaveChangesAsync(ct);
             }
 
-            return dept;
+            return (dept, false);
         }
 
         dept = new Department { FacultyId = facultyId, Code = code, Name = name, BolognaProgramId = bolognaProgramId };
         db.Departments.Add(dept);
         await db.SaveChangesAsync(ct);
-        return dept;
+        return (dept, true);
     }
 
     private static async Task<User> EnsureDemoUserAsync(

@@ -58,32 +58,55 @@ public class SeedAndSettingsTests : IDisposable
     }
 
     [Fact]
-    public async Task DbSeeder_Production_CreatesDeanAndDepartmentHead_WithForcedPasswordChange()
+    public async Task DbSeeder_Production_CreatesDeanAndAllDepartmentHeads_WithForcedPasswordChange()
     {
         await DbSeeder.SeedAsync(_db, _hasher, NullLogger.Instance, new SeedOptions { Demo = false });
         await DbSeeder.SeedAsync(_db, _hasher, NullLogger.Instance, new SeedOptions { Demo = false });
 
         var users = await _db.Users.OrderBy(u => u.Id).ToListAsync();
-        Assert.Equal(3, users.Count);
-        Assert.Equal(DbSeeder.DeanEmail, users[0].Email);
-        Assert.Equal("bm.baskan@selcuk.edu.tr", users[1].Email);
+        // Dean, one head per Technology department and the system admin.
+        Assert.Equal(7, users.Count);
+        Assert.Equal((DbSeeder.DeanEmail, DbSeeder.DeanName, DbSeeder.DeanTitle), (users[0].Email, users[0].FullName, users[0].Title));
+        Assert.True(await _db.UserRoleAssignments.AnyAsync(a => a.UserId == users[0].Id && a.Role == OrgRole.FacultyManagement && a.RevokedAt == null));
+        foreach (var (code, email, name, _) in DbSeeder.InitialDepartmentHeads)
+        {
+            var dept = await _db.Departments.SingleAsync(d => d.Code == code);
+            var head = await _db.UserRoleAssignments.Where(a => a.DepartmentId == dept.Id && a.Role == OrgRole.DepartmentHead && a.RevokedAt == null)
+                .Select(a => a.User).SingleAsync();
+            Assert.Equal((email, name, (int?)dept.Id), (head.Email, head.FullName, head.HomeDepartmentId));
+        }
+
         // Madde 12: ilk Sistem Admini akademik rol almaz.
-        Assert.Equal("sistem.admin@selcuk.edu.tr", users[2].Email);
-        Assert.True(users[2].IsSystemAdmin);
-        Assert.False(await _db.UserRoleAssignments.AnyAsync(a => a.UserId == users[2].Id));
+        var admin = users.Single(u => u.IsSystemAdmin);
+        Assert.Equal("sistem.admin@selcuk.edu.tr", admin.Email);
+        Assert.False(await _db.UserRoleAssignments.AnyAsync(a => a.UserId == admin.Id));
         Assert.All(users, u => Assert.True(u.MustChangePassword));
         // Kurulum hesaplarının geçici şifresi süre dolmasıyla kilitlenmez.
         Assert.All(users, u => Assert.Null(u.TempPasswordExpiresAt));
-        Assert.True(await _db.UserRoleAssignments.AnyAsync(a => a.UserId == users[1].Id && a.Role == OrgRole.DepartmentHead && a.RevokedAt == null));
         Assert.Empty(await _db.AcademicTerms.ToListAsync());
         Assert.Empty(await _db.CourseOfferings.ToListAsync());
+    }
+
+    [Fact]
+    public async Task DbSeeder_Production_DoesNotReopenADeanOrHeadDeletedLater()
+    {
+        await DbSeeder.SeedAsync(_db, _hasher, NullLogger.Instance, new SeedOptions());
+        var removed = await _db.Users.Where(u => u.Email == DbSeeder.DeanEmail || u.Email == "basciftci@selcuk.edu.tr").ToListAsync();
+        _db.UserRoleAssignments.RemoveRange(_db.UserRoleAssignments.Where(a => removed.Select(u => u.Id).Contains(a.UserId)));
+        _db.Users.RemoveRange(removed);
+        await _db.SaveChangesAsync();
+
+        await DbSeeder.SeedAsync(_db, _hasher, NullLogger.Instance, new SeedOptions());
+
+        Assert.False(await _db.Users.AnyAsync(u => u.Email == DbSeeder.DeanEmail || u.Email == "basciftci@selcuk.edu.tr"));
+        Assert.Equal(5, await _db.Departments.CountAsync());
     }
 
     [Fact]
     public async Task DbSeeder_Production_UsesInitialPasswordFromEnvironment()
     {
         await DbSeeder.SeedAsync(_db, _hasher, NullLogger.Instance,
-            new SeedOptions { InitialPassword = "Ilk-Kurulum-2026", InitialDepartmentHeadEmail = "", InitialSystemAdminEmail = "" });
+            new SeedOptions { InitialPassword = "Ilk-Kurulum-2026", InitialDepartmentHeads = false, InitialSystemAdminEmail = "" });
 
         var dean = Assert.Single(await _db.Users.ToListAsync());
         Assert.True(_hasher.Verify("Ilk-Kurulum-2026", dean.PasswordHash));

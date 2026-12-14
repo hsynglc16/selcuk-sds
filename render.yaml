@@ -18,8 +18,8 @@ services:
         value: "false"
       - key: Seed__InitialPassword
         sync: false
-      - key: Seed__InitialDepartmentHeadEmail
-        value: bm.baskan@selcuk.edu.tr
+      - key: Seed__InitialDepartmentHeads
+        value: "true"
       - key: Gemini__ApiKey
         sync: false
       - key: Smtp__Host
