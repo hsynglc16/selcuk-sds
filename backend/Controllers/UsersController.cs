@@ -12,7 +12,10 @@ using SelcukSDS.Api.Services.Bologna;
 
 namespace SelcukSDS.Api.Controllers;
 
-/// <summary>Hesap yönetimi. Dekanlık tüm fakülteyi, bölüm başkanı kadro bölümü kendi bölümü olan kullanıcıları yönetir.</summary>
+/// <summary>
+/// Bölüm Paneli hesap yönetimi: bölüm başkanı kadro bölümü kendi bölümü olan kullanıcıları yönetir.
+/// Dekanlık bu uç noktalara erişemez; başkan hesaplarını <see cref="FacultyAccountsController"/> üzerinden yönetir.
+/// </summary>
 [Route("api/users")]
 public sealed class UsersController(
     AppDbContext db,
@@ -174,6 +177,11 @@ public sealed class UsersController(
             return deniedOld;
         }
 
+        if (await DenyInstitutionalAsync(id, ct) is { } institutional)
+        {
+            return institutional;
+        }
+
         if (await EnsureAsync(access, Permission.ManageUsers, new AccessTarget(DepartmentId: request.HomeDepartmentId), ct) is { } deniedNew)
         {
             return deniedNew;
@@ -219,6 +227,11 @@ public sealed class UsersController(
             return denied;
         }
 
+        if (await DenyInstitutionalAsync(id, ct) is { } institutional)
+        {
+            return institutional;
+        }
+
         var temporaryPassword = temporaryPasswords.IssueTo(user, DateTime.UtcNow);
         audit.Record(AuditActions.PasswordResetIssued, nameof(User), user.Id, departmentId: user.HomeDepartmentId);
         await db.SaveChangesAsync(ct);
@@ -237,6 +250,11 @@ public sealed class UsersController(
         if (await EnsureAsync(access, Permission.ManageUsers, new AccessTarget(DepartmentId: user.HomeDepartmentId), ct) is { } denied)
         {
             return denied;
+        }
+
+        if (await DenyInstitutionalAsync(id, ct) is { } institutional)
+        {
+            return institutional;
         }
 
         if (!active)
@@ -267,37 +285,28 @@ public sealed class UsersController(
         return Ok(await Project(db.Users.AsNoTracking().Where(u => u.Id == id)).FirstAsync(ct));
     }
 
-    private async Task<ActionResult?> ValidateAsync(SaveUserRequest request, int? existingUserId, CancellationToken ct)
-    {
-        if (!await db.Departments.AnyAsync(d => d.Id == request.HomeDepartmentId && d.IsActive, ct))
-        {
-            return Failure(ServiceErrorType.Validation, "Kadro bölümü bulunamadı veya pasif.");
-        }
+    private async Task<ActionResult?> ValidateAsync(SaveUserRequest request, int? existingUserId, CancellationToken ct) =>
+        await UserAccounts.ValidateAsync(db, request, existingUserId, ct) is { } error
+            ? Failure(error.Type, error.Message)
+            : null;
 
-        var email = EmailNormalizer.Normalize(request.Email);
-        if (await db.Users.AnyAsync(u => u.Email == email && u.Id != existingUserId, ct))
-        {
-            return Failure(ServiceErrorType.Conflict, "Bu e-posta adresiyle kayıtlı bir kullanıcı zaten var.");
-        }
+    /// <summary>
+    /// Bölüm başkanı başka bir kurumsal rol sahibinin hesabını (Dekanlık, bölüm başkanı) yönetemez: aksi hâlde
+    /// bölümündeki bir Dekanlık hesabına geçici şifre verip hesabı ele geçirebilirdi. Bu hesaplar Dekanlık Paneli
+    /// (Başkan Hesapları) ve Sistem Admini tarafından yönetilir. Kendi hesabı bu kuralın dışındadır.
+    /// </summary>
+    private async Task<ActionResult?> DenyInstitutionalAsync(int userId, CancellationToken ct) =>
+        userId != currentUser.RequireUserId() &&
+        await db.Users.Where(UserAccounts.HasInstitutionalRole).AnyAsync(u => u.Id == userId, ct)
+            ? Failure(ServiceErrorType.Forbidden,
+                "Bölüm başkanı ve Dekanlık hesapları Bölüm Paneli'nden yönetilemez; Dekanlık Paneli veya Sistem Admini yönetir.",
+                ErrorCodes.ForbiddenScope)
+            : null;
 
-        var personnelId = request.PersonnelId.Trim();
-        if (await db.Users.AnyAsync(u => u.PersonnelId == personnelId && u.Id != existingUserId, ct))
-        {
-            return Failure(ServiceErrorType.Conflict, "Bu personel ID ile kayıtlı bir kullanıcı zaten var.");
-        }
-
-        return null;
-    }
-
-    /// <summary>null: kullanıcının hesap yönetme yetkisi yok.</summary>
+    /// <summary>null: kullanıcının hesap yönetme yetkisi yok. Yalnızca bölüm başkanı (Dekanlık Bölüm Paneli'ni kullanmaz).</summary>
     private async Task<IQueryable<User>?> ManageableUsersAsync(CancellationToken ct)
     {
         var profile = await access.GetProfileAsync(ct);
-        if (profile.IsFacultyManagement)
-        {
-            return db.Users.AsNoTracking();
-        }
-
         if (profile.HeadOfDepartmentIds.Count == 0)
         {
             return null;
@@ -307,21 +316,5 @@ public sealed class UsersController(
         return db.Users.AsNoTracking().Where(u => u.HomeDepartmentId != null && heads.Contains(u.HomeDepartmentId.Value));
     }
 
-    private static IQueryable<UserDto> Project(IQueryable<User> query) =>
-        query.Select(u => new UserDto(
-            u.Id,
-            u.PersonnelId,
-            u.FullName,
-            u.Title,
-            u.Email,
-            u.HomeDepartmentId,
-            u.HomeDepartment != null ? u.HomeDepartment.Name : null,
-            u.IsActive,
-            u.MustChangePassword,
-            u.CreatedAt,
-            u.RoleAssignments.Any(a => a.RevokedAt == null && a.Role == OrgRole.FacultyManagement),
-            u.RoleAssignments
-                .Where(a => a.RevokedAt == null && a.Role == OrgRole.DepartmentHead && a.DepartmentId != null)
-                .Select(a => a.DepartmentId!.Value)
-                .ToList()));
+    private static IQueryable<UserDto> Project(IQueryable<User> query) => UserAccounts.Project(query);
 }

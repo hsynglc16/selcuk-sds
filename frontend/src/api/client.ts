@@ -42,6 +42,7 @@ import type {
   SaveCatalogCourseRequest,
   SaveDepartmentRequest,
   SaveUserRequest,
+  CreateHeadAccountRequest,
   ScoresOverviewResponse,
   TemporaryPasswordResponse,
   TermDto,
@@ -411,6 +412,48 @@ export const passwordResetsApi = {
   },
   reject: async (id: number): Promise<PasswordResetRequestDto> => {
     const { data } = await apiClient.post<PasswordResetRequestDto>(`/password-resets/${id}/reject`);
+    return data;
+  },
+};
+
+/** Dekanlık Paneli: başkan hesapları ve kurumsal rol sahiplerinin şifre talepleri. */
+export const facultyAccountsApi = {
+  listHeads: async (): Promise<UserDto[]> => {
+    const { data } = await apiClient.get<UserDto[]>('/faculty/head-accounts');
+    return data;
+  },
+  createHead: async (payload: CreateHeadAccountRequest): Promise<CreateUserResponse> => {
+    const { data } = await apiClient.post<CreateUserResponse>('/faculty/head-accounts', payload);
+    return data;
+  },
+  updateHead: async (id: number, payload: SaveUserRequest): Promise<UserDto> => {
+    const { data } = await apiClient.put<UserDto>(`/faculty/head-accounts/${id}`, payload);
+    return data;
+  },
+  activateHead: async (id: number): Promise<UserDto> => {
+    const { data } = await apiClient.post<UserDto>(`/faculty/head-accounts/${id}/activate`);
+    return data;
+  },
+  deactivateHead: async (id: number): Promise<UserDto> => {
+    const { data } = await apiClient.post<UserDto>(`/faculty/head-accounts/${id}/deactivate`);
+    return data;
+  },
+  resetHeadPassword: async (id: number): Promise<TemporaryPasswordResponse> => {
+    const { data } = await apiClient.post<TemporaryPasswordResponse>(`/faculty/head-accounts/${id}/reset-password`);
+    return data;
+  },
+  listPasswordResets: async (status?: PasswordResetStatus): Promise<PasswordResetRequestDto[]> => {
+    const { data } = await apiClient.get<PasswordResetRequestDto[]>('/faculty/password-resets', {
+      params: status ? { status } : undefined,
+    });
+    return data;
+  },
+  approvePasswordReset: async (id: number): Promise<PasswordResetApprovalResponse> => {
+    const { data } = await apiClient.post<PasswordResetApprovalResponse>(`/faculty/password-resets/${id}/approve`);
+    return data;
+  },
+  rejectPasswordReset: async (id: number): Promise<PasswordResetRequestDto> => {
+    const { data } = await apiClient.post<PasswordResetRequestDto>(`/faculty/password-resets/${id}/reject`);
     return data;
   },
 };

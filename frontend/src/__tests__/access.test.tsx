@@ -59,8 +59,17 @@ describe('Profile göre menü görünürlüğü (buildNavItems)', () => {
     expect(keys(profile({ headOfDepartments: [BM] }))).toEqual(['dashboard', 'department', 'audit']);
   });
 
-  it('Dekanlık tüm panelleri görür', () => {
-    expect(keys(profile({ isFacultyManagement: true }))).toEqual(['dashboard', 'faculty', 'department', 'audit']);
+  it('Dekanlık Dekanlık Panelini görür, Bölüm Panelini görmez', () => {
+    expect(keys(profile({ isFacultyManagement: true }))).toEqual(['dashboard', 'faculty', 'audit']);
+  });
+
+  it('Aynı zamanda bölüm başkanı olan Dekanlık her iki paneli görür', () => {
+    expect(keys(profile({ isFacultyManagement: true, headOfDepartments: [BM] }))).toEqual([
+      'dashboard',
+      'faculty',
+      'department',
+      'audit',
+    ]);
   });
 });
 
@@ -124,6 +133,13 @@ describe('Ders açılışı yetenekleri (getOfferingCapabilities)', () => {
     const other = getOfferingCapabilities(profile({ headOfDepartments: [BM] }), offering('Active', 2));
     expect(other.canManageResponsibles).toBe(false);
     expect(other.canManageAssistants).toBe(false);
+  });
+
+  it('Dekanlık ders ekibini yalnızca görüntüler; sorumlu/yardımcı atayamaz', () => {
+    const caps = getOfferingCapabilities(profile({ isFacultyManagement: true }), offering('Active'));
+    expect(caps.isReadOnly).toBe(true);
+    expect(caps.canManageResponsibles).toBe(false);
+    expect(caps.canManageAssistants).toBe(false);
   });
 
   it('Dönem yaşam döngüsü yalnızca ileri gider', () => {
@@ -192,10 +208,10 @@ describe('AppLayout menüsü profile göre çizilir', () => {
     );
   }
 
-  it('Dekanlık hesabında Dekanlık Paneli bağlantısı görünür', async () => {
+  it('Dekanlık hesabında Dekanlık Paneli bağlantısı görünür, Bölüm Paneli bağlantısı görünmez', async () => {
     renderLayout(profile({ isFacultyManagement: true, user: { ...baseUser, isFacultyManagement: true } }));
     expect(await screen.findByRole('link', { name: /Dekanlık Paneli/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Bölüm Paneli/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Bölüm Paneli/i })).not.toBeInTheDocument();
   });
 
   it('Bölüm başkanında Bölüm Paneli var, Dekanlık Paneli yok', async () => {

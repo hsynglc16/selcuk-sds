@@ -104,7 +104,10 @@ public class BolognaControllersTests
         Assert.Equal((403, "FORBIDDEN_SCOPE"), Problem(await Imports(f, f.HeadEemId, client).SkipFailed(batch.Id, default)));
         Assert.Equal((403, "FORBIDDEN_SCOPE"), Problem(await Imports(f, f.ResponsibleId, client).Apply(batch.Id, default)));
 
-        var skipped = await Imports(f, f.DeanId, client).SkipFailed(batch.Id, default);
+        // Dekanlık Bölüm Paneli işlerine (Bologna aktarımı) erişemez.
+        Assert.Equal((403, "FORBIDDEN_SCOPE"), Problem(await Imports(f, f.DeanId, client).SkipFailed(batch.Id, default)));
+
+        var skipped = await Imports(f, f.HeadBmId, client).SkipFailed(batch.Id, default);
         Assert.IsType<OkObjectResult>(skipped.Result);
     }
 
@@ -181,15 +184,17 @@ public class BolognaControllersTests
         Assert.Equal(404, Problem(await Catalog(f, f.HeadBmId).CreateOutcomeSet(courseId + 100, Request("x"), default)).Status);
         Assert.Equal(400, Problem(await Catalog(f, f.HeadBmId).CreateOutcomeSet(courseId, Request("ok", "  "), default)).Status);
 
+        Assert.Equal((403, "FORBIDDEN_SCOPE"), Problem(await Catalog(f, f.DeanId).CreateOutcomeSet(courseId, Request("x"), default)));
+
         await Catalog(f, f.HeadBmId).CreateOutcomeSet(courseId, Request("Birinci"), default);
-        await Catalog(f, f.DeanId).CreateOutcomeSet(courseId, Request("İkinci A", "İkinci B"), default);
+        await Catalog(f, f.HeadBmId).CreateOutcomeSet(courseId, Request("İkinci A", "İkinci B"), default);
 
         // Reading is open to all staff, like the catalog list.
         var listed = await Catalog(f, f.AssistantId).OutcomeSets(courseId, default);
         var sets = Assert.IsAssignableFrom<IReadOnlyList<LearningOutcomeSetDto>>(Assert.IsType<OkObjectResult>(listed.Result).Value);
         Assert.Equal([2, 1], sets.Select(s => s.VersionNo));
         Assert.Equal(["DÖÇ1", "DÖÇ2"], sets[0].Outcomes.Select(o => o.Code));
-        Assert.Equal("dean", sets[0].CreatedByFullName);
+        Assert.Equal("headbm", sets[0].CreatedByFullName);
         Assert.All(sets, s => Assert.Equal(OutcomeSetSource.Manual, s.Source));
         Assert.Equal(404, Problem(await Catalog(f, f.HeadBmId).OutcomeSets(courseId + 100, default)).Status);
 
@@ -310,19 +315,25 @@ public class BolognaControllersTests
 
     [Theory]
     [MemberData(nameof(ImportEndpoints))]
-    public async Task Own_head_and_faculty_management_pass_the_guard_on_every_import_endpoint(string endpoint)
+    public async Task Own_head_passes_the_guard_on_every_import_endpoint(string endpoint)
     {
-        foreach (var actor in new Func<OrgFixture, int>[] { f => f.HeadBmId, f => f.DeanId })
-        {
-            // Fresh fixture per actor: Discard/SkipFailed change the batch.
-            var (f, batchId) = await FixtureWithOpenBatchAsync();
-            var result = await CallAsync(Imports(f, actor(f), new FakeBolognaClient { ListUnavailable = true }), endpoint, f.BmId, batchId);
+        var (f, batchId) = await FixtureWithOpenBatchAsync();
+        var result = await CallAsync(Imports(f, f.HeadBmId, new FakeBolognaClient { ListUnavailable = true }), endpoint, f.BmId, batchId);
 
-            // The service may still answer 400/409, but never the guard's 403 or 404.
-            var status = (result as ObjectResult)?.StatusCode ?? 200;
-            Assert.NotEqual(403, status);
-            Assert.NotEqual(404, status);
-        }
+        // The service may still answer 400/409, but never the guard's 403 or 404.
+        var status = (result as ObjectResult)?.StatusCode ?? 200;
+        Assert.NotEqual(403, status);
+        Assert.NotEqual(404, status);
+    }
+
+    [Theory]
+    [MemberData(nameof(ImportEndpoints))]
+    public async Task Faculty_management_gets_403_on_every_import_endpoint(string endpoint)
+    {
+        var (f, batchId) = await FixtureWithOpenBatchAsync();
+        var result = await CallAsync(Imports(f, f.DeanId, new FakeBolognaClient { ListUnavailable = true }), endpoint, f.BmId, batchId);
+
+        Assert.Equal(403, Assert.IsType<ObjectResult>(result).StatusCode);
     }
 
     [Fact]

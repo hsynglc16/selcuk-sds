@@ -10,9 +10,13 @@ namespace SelcukSDS.Api.Services;
 
 public interface IPasswordResetService
 {
-    /// <param name="departmentIds">null: tüm talepler (Dekanlık); aksi hâlde kadro bölümü bu listede olan kullanıcıların talepleri.</param>
+    /// <param name="departmentIds">null: bölüm filtresi yok; aksi hâlde kadro bölümü bu listede olan kullanıcıların talepleri.</param>
+    /// <param name="facultyQueue">
+    /// null: hepsi; true: Dekanlık kuyruğu (<see cref="UserAccounts.ResetHandledByFaculty"/>: kurumsal rol sahipleri ve kadro
+    /// bölümü olmayanlar); false: bölüm başkanı kuyruğu (geri kalanlar).
+    /// </param>
     Task<IReadOnlyList<PasswordResetRequestDto>> ListAsync(
-        PasswordResetStatus? status, IReadOnlyCollection<int>? departmentIds, CancellationToken ct = default);
+        PasswordResetStatus? status, IReadOnlyCollection<int>? departmentIds, CancellationToken ct = default, bool? facultyQueue = null);
 
     /// <summary>Talebi onaylar; rastgele geçici şifre üretir (yalnızca bu yanıtta bir kez döner).</summary>
     Task<ServiceResult<PasswordResetApprovalResponse>> ApproveAsync(int requestId, int processedByUserId, CancellationToken ct = default);
@@ -27,7 +31,7 @@ public sealed class PasswordResetService(
     ILogger<PasswordResetService> logger) : IPasswordResetService
 {
     public async Task<IReadOnlyList<PasswordResetRequestDto>> ListAsync(
-        PasswordResetStatus? status, IReadOnlyCollection<int>? departmentIds, CancellationToken ct = default)
+        PasswordResetStatus? status, IReadOnlyCollection<int>? departmentIds, CancellationToken ct = default, bool? facultyQueue = null)
     {
         var query = db.PasswordResetRequests.AsNoTracking();
         if (status is not null)
@@ -39,6 +43,14 @@ public sealed class PasswordResetService(
         {
             var ids = departmentIds.ToList();
             query = query.Where(r => r.User.HomeDepartmentId != null && ids.Contains(r.User.HomeDepartmentId.Value));
+        }
+
+        if (facultyQueue is bool wanted)
+        {
+            var facultyUserIds = db.Users.Where(UserAccounts.ResetHandledByFaculty).Select(u => u.Id);
+            query = wanted
+                ? query.Where(r => facultyUserIds.Contains(r.UserId))
+                : query.Where(r => !facultyUserIds.Contains(r.UserId));
         }
 
         return await Project(query.OrderByDescending(r => r.RequestDate)).ToListAsync(ct);

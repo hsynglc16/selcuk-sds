@@ -20,6 +20,7 @@ public sealed class CatalogCoursesController(
     IAuditLogger audit,
     IOutcomeSetService outcomeSets) : ApiControllerBase
 {
+    /// <summary>Bölüm Paneli kataloğu: yalnızca bölüm başkanı, kendi bölüm(ler)i için (Dekanlık 403 alır).</summary>
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<CatalogCourseDto>>> List(
         [FromQuery] int? departmentId, [FromQuery] string? search, CancellationToken ct)
@@ -27,7 +28,22 @@ public sealed class CatalogCoursesController(
         var query = db.Courses.AsNoTracking();
         if (departmentId is not null)
         {
+            if (await EnsureAsync(access, Permission.ManageCatalogCourses, new AccessTarget(DepartmentId: departmentId), ct) is { } denied)
+            {
+                return denied;
+            }
+
             query = query.Where(c => c.DepartmentId == departmentId);
+        }
+        else
+        {
+            var heads = (await access.GetProfileAsync(ct)).HeadOfDepartmentIds.ToList();
+            if (heads.Count == 0)
+            {
+                return Failure(ServiceErrorType.Forbidden, NoPermissionMessage, ErrorCodes.ForbiddenScope);
+            }
+
+            query = query.Where(c => heads.Contains(c.DepartmentId));
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -122,7 +138,7 @@ public sealed class CatalogCoursesController(
         return Ok(await Project(db.Courses.AsNoTracking().Where(c => c.Id == id)).FirstAsync(ct));
     }
 
-    /// <summary>All outcome-set versions of a catalog course, newest first. Open to all staff like the catalog list.</summary>
+    /// <summary>All outcome-set versions of a catalog course, newest first. Open to all staff (offering pages use it).</summary>
     [HttpGet("{id:int}/outcome-sets")]
     public async Task<ActionResult<IReadOnlyList<LearningOutcomeSetDto>>> OutcomeSets(int id, CancellationToken ct)
     {

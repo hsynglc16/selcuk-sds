@@ -17,6 +17,7 @@ public class AccessRulesTests
         ["asst"] = new(4, false, new HashSet<int>(), new Dictionary<int, StaffRole> { [Off] = StaffRole.Assistant }),
         ["headAndResp"] = new(5, false, new HashSet<int> { Bm }, new Dictionary<int, StaffRole> { [Off] = StaffRole.Responsible }),
         ["outsider"] = new(6, false, new HashSet<int>(), new Dictionary<int, StaffRole>()),
+        ["deanAndHeadBm"] = new(7, true, new HashSet<int> { Bm }, new Dictionary<int, StaffRole>()),
     };
 
     [Theory]
@@ -30,8 +31,17 @@ public class AccessRulesTests
     [InlineData("dean", Permission.ManageFacultySettings, true)]
     [InlineData("headBm", Permission.ManageFacultySettings, false)]
     [InlineData("asst", Permission.ManageFacultySettings, false)]
-    // Department-scoped permissions (target = BM)
-    [InlineData("dean", Permission.ManageUsers, true)]
+    [InlineData("dean", Permission.ManageHeadAccounts, true)]
+    [InlineData("headBm", Permission.ManageHeadAccounts, false)]
+    [InlineData("dean", Permission.ProcessInstitutionalPasswordResets, true)]
+    [InlineData("headBm", Permission.ProcessInstitutionalPasswordResets, false)]
+    // Department-scoped permissions (target = BM): Bölüm Paneli işleri yalnızca bölüm başkanınındır.
+    [InlineData("dean", Permission.ManageUsers, false)]
+    [InlineData("dean", Permission.ProcessPasswordResets, false)]
+    [InlineData("dean", Permission.ManageCatalogCourses, false)]
+    [InlineData("deanAndHeadBm", Permission.ManageUsers, true)]
+    [InlineData("deanAndHeadBm", Permission.ManageCatalogCourses, true)]
+    [InlineData("dean", Permission.ViewAuditLog, true)]
     [InlineData("headBm", Permission.ManageUsers, true)]
     [InlineData("resp", Permission.ManageUsers, false)]
     [InlineData("headBm", Permission.ProcessPasswordResets, true)]
@@ -81,13 +91,15 @@ public class AccessRulesTests
     [InlineData("asst", Permission.AssignAssistant, TermStatus.Active, false)]
     [InlineData("headBm", Permission.AssignAssistant, TermStatus.Active, true)]
     [InlineData("headBm", Permission.AssignAssistant, TermStatus.Draft, true)]
-    [InlineData("dean", Permission.AssignAssistant, TermStatus.Active, true)]
+    [InlineData("dean", Permission.AssignAssistant, TermStatus.Active, false)]
     [InlineData("headBm", Permission.AssignAssistant, TermStatus.Closed, false)]
     [InlineData("dean", Permission.AssignAssistant, TermStatus.Archived, false)]
     [InlineData("outsider", Permission.AssignAssistant, TermStatus.Active, false)]
     [InlineData("resp", Permission.AssignAssistant, TermStatus.Closed, false)]
     [InlineData("headBm", Permission.AssignResponsible, TermStatus.Active, true)]
-    [InlineData("dean", Permission.AssignResponsible, TermStatus.Draft, true)]
+    [InlineData("dean", Permission.AssignResponsible, TermStatus.Draft, false)]
+    [InlineData("dean", Permission.CreateOffering, TermStatus.Active, false)]
+    [InlineData("deanAndHeadBm", Permission.CreateOffering, TermStatus.Active, true)]
     [InlineData("resp", Permission.AssignResponsible, TermStatus.Active, false)]
     [InlineData("headBm", Permission.AssignResponsible, TermStatus.Archived, false)]
     [InlineData("headBm", Permission.CreateOffering, TermStatus.Active, true)]

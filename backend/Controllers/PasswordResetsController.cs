@@ -9,7 +9,11 @@ using SelcukSDS.Api.Services.Access;
 
 namespace SelcukSDS.Api.Controllers;
 
-/// <summary>Talep, kullanıcının kadro bölümünün başkanına düşer; Dekanlık tüm talepleri işleyebilir.</summary>
+/// <summary>
+/// Bölüm Paneli: talep, kullanıcının kadro bölümünün başkanına düşer. Dekanlık bu uç noktalara erişemez.
+/// Kurumsal rol sahiplerinin (bölüm başkanı, Dekanlık) ve kadro bölümü olmayanların talepleri Dekanlık'a düşer:
+/// <see cref="FacultyAccountsController"/>.
+/// </summary>
 [Route("api/password-resets")]
 public sealed class PasswordResetsController(
     AppDbContext db,
@@ -21,13 +25,13 @@ public sealed class PasswordResetsController(
     public async Task<ActionResult<IReadOnlyList<PasswordResetRequestDto>>> List([FromQuery] PasswordResetStatus? status, CancellationToken ct)
     {
         var profile = await access.GetProfileAsync(ct);
-        IReadOnlyCollection<int>? departments = profile.IsFacultyManagement ? null : profile.HeadOfDepartmentIds.ToList();
-        if (departments is { Count: 0 })
+        var departments = profile.HeadOfDepartmentIds.ToList();
+        if (departments.Count == 0)
         {
             return Failure(ServiceErrorType.Forbidden, NoPermissionMessage, ErrorCodes.ForbiddenScope);
         }
 
-        return Ok(await service.ListAsync(status, departments, ct));
+        return Ok(await service.ListAsync(status, departments, ct, facultyQueue: false));
     }
 
     [HttpPost("{id:int}/approve")]
@@ -56,12 +60,18 @@ public sealed class PasswordResetsController(
     {
         var request = await db.PasswordResetRequests.AsNoTracking()
             .Where(r => r.Id == requestId)
-            .Select(r => new { r.User.HomeDepartmentId })
+            .Select(r => new { r.User.HomeDepartmentId, Institutional = r.User.RoleAssignments.Any(a => a.RevokedAt == null) })
             .FirstOrDefaultAsync(ct);
 
         if (request is null)
         {
             return Failure(ServiceErrorType.NotFound, "Şifre sıfırlama talebi bulunamadı.");
+        }
+
+        if (request.Institutional)
+        {
+            return Failure(ServiceErrorType.Forbidden,
+                "Bölüm başkanı ve Dekanlık hesaplarının şifre talepleri Dekanlık tarafından işlenir.", ErrorCodes.ForbiddenScope);
         }
 
         return await EnsureAsync(access, Permission.ProcessPasswordResets, new AccessTarget(DepartmentId: request.HomeDepartmentId), ct);

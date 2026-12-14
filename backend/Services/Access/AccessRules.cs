@@ -30,20 +30,24 @@ public static class AccessRules
             Permission.ManageDepartments or
             Permission.AssignDepartmentHead or
             Permission.ManageFacultyManagement or
-            Permission.ManageFacultySettings => faculty,
+            Permission.ManageFacultySettings or
+            Permission.ManageHeadAccounts or
+            Permission.ProcessInstitutionalPasswordResets => faculty,
 
+            // Bölüm Paneli işleri yalnızca o bölümün başkanınındır; Dekanlık bunlara erişemez.
             Permission.ManageUsers or
             Permission.ProcessPasswordResets or
-            Permission.ManageCatalogCourses or
+            Permission.ManageCatalogCourses => headOfTarget,
+
             Permission.ViewAuditLog => faculty || headOfTarget,
             Permission.ReviewReports => (faculty || headOfTarget) && target.TermStatus is not TermStatus.Archived,
             Permission.SubmitReport => staff == StaffRole.Responsible && target.TermStatus is not TermStatus.Archived,
 
             Permission.CreateOffering or
-            Permission.AssignResponsible => (faculty || headOfTarget) && termWritable,
+            Permission.AssignResponsible => headOfTarget && termWritable,
 
-            // The department head / faculty manage the whole team; the responsible manages assistants.
-            Permission.AssignAssistant => (faculty || headOfTarget || staff == StaffRole.Responsible) && termWritable,
+            // The department head manages the whole team; the responsible manages assistants.
+            Permission.AssignAssistant => (headOfTarget || staff == StaffRole.Responsible) && termWritable,
 
             Permission.ViewOffering => faculty || headOfTarget || staff is not null,
 

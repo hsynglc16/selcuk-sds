@@ -382,6 +382,11 @@ export interface SaveUserRequest {
   homeDepartmentId: number;
 }
 
+/** Dekanlık: başkan adayına hesap açma; bölüm verilirse aynı işlemde bölüm başkanı atanır. */
+export interface CreateHeadAccountRequest extends SaveUserRequest {
+  headOfDepartmentId?: number | null;
+}
+
 export interface CreateUserResponse {
   user: UserDto;
   temporaryPassword: string;

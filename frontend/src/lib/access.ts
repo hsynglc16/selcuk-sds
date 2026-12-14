@@ -19,7 +19,17 @@ export function isDepartmentHead(profile: MeProfileDto | null | undefined): bool
   return (profile?.headOfDepartments.length ?? 0) > 0;
 }
 
-/** Dekanlık or Bölüm Başkanı: may open the department panel and the audit log. */
+/** Bölüm Paneli yalnızca bölüm başkanına açıktır; Dekanlık oraya hiçbir şekilde erişemez (backend 403 döner). */
+export function canOpenDepartmentPanel(profile: MeProfileDto | null | undefined): boolean {
+  return isDepartmentHead(profile);
+}
+
+/** Where a user who may not open the department panel is sent instead. */
+export function departmentPanelFallback(profile: MeProfileDto | null | undefined): string {
+  return isFacultyManagement(profile) ? '/faculty' : '/dashboard';
+}
+
+/** Dekanlık or Bölüm Başkanı (institutional view). Only a department head may open the department panel. */
 export function hasManagementAccess(profile: MeProfileDto | null | undefined): boolean {
   return isFacultyManagement(profile) || isDepartmentHead(profile);
 }
@@ -41,7 +51,7 @@ export function isPureSystemAdmin(profile: MeProfileDto | null | undefined): boo
 export function landingPath(profile: MeProfileDto | null | undefined): string {
   if (isPureSystemAdmin(profile)) return '/system-admin';
   if (isFacultyManagement(profile)) return '/faculty';
-  if (hasManagementAccess(profile)) return '/department';
+  if (canOpenDepartmentPanel(profile)) return '/department';
   return '/dashboard';
 }
 
@@ -53,7 +63,7 @@ export function buildNavItems(profile: MeProfileDto | null | undefined): NavItem
   if (isFacultyManagement(profile)) {
     items.push({ key: 'faculty', label: 'Dekanlık Paneli', to: '/faculty' });
   }
-  if (hasManagementAccess(profile)) {
+  if (canOpenDepartmentPanel(profile)) {
     items.push({ key: 'department', label: 'Bölüm Paneli', to: '/department' });
   }
   // Madde 8: her rol kendi kapsamındaki işlem kayıtlarını görür (öğretim elemanı: kendisi + yardımcıları).
@@ -103,9 +113,9 @@ export function getOfferingCapabilities(
     canCorrectScores,
     canEditScores: canEditExams || canCorrectScores,
     requiresReason: status === 'Closed',
-    canManageAssistants:
-      (isFacultyManagement(profile) || headOfTarget || staffRole === 'Responsible') && termWritable,
-    canManageResponsibles: (isFacultyManagement(profile) || headOfTarget) && termWritable,
+    // Ders ekibi bölüm işidir: Dekanlık yalnızca görüntüler.
+    canManageAssistants: (headOfTarget || staffRole === 'Responsible') && termWritable,
+    canManageResponsibles: headOfTarget && termWritable,
     isReadOnly: staffRole === null,
     canUpgradeOutcomeSet:
       (isFacultyManagement(profile) || headOfTarget || staffRole === 'Responsible') && status === 'Active',

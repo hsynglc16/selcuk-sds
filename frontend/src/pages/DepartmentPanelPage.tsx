@@ -72,17 +72,10 @@ const TABS: PanelTab<DepartmentTab>[] = [
   { key: 'reports', label: 'Gönderilen Raporlar', icon: <FileText className="w-4 h-4" /> },
 ];
 
-/** Departments the caller manages: every department for Dekanlık, own departments for a head. */
+/** Departments the caller heads. The panel is open only to department heads (never to Dekanlık). */
 function useScopeDepartments(): DepartmentRefDto[] {
-  const { profile, isFacultyManagement } = useAuth();
-  const { data: all = [] } = useQuery({
-    queryKey: ['departments'],
-    queryFn: () => departmentsApi.list(),
-    enabled: isFacultyManagement,
-  });
-  return isFacultyManagement
-    ? all.map((d) => ({ id: d.id, code: d.code, name: d.name }))
-    : profile?.headOfDepartments ?? [];
+  const { profile } = useAuth();
+  return profile?.headOfDepartments ?? [];
 }
 
 /** Term picker + link to the printable department report (PDF via print, Word, Excel). */
@@ -401,44 +394,49 @@ const UsersSection: React.FC<
                 <td className={tdClass}>{u.homeDepartmentName ?? '—'}</td>
                 <td className={tdClass}>{u.isActive ? 'Aktif' : 'Pasif'}</td>
                 <td className={tdClass}>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => openEditor(u)} className={secondaryButtonClass}>
-                      <Pencil className="w-3.5 h-3.5" />
-                      Düzenle
-                    </button>
-                    {u.isActive && (
-                      <button
-                        type="button"
-                        disabled={resetMutation.isPending}
-                        onClick={() => {
-                          if (window.confirm(`${u.fullName} için yeni geçici şifre oluşturulsun mu? Mevcut şifresi geçersiz olur.`)) {
-                            resetMutation.mutate(u);
-                          }
-                        }}
-                        className={secondaryButtonClass}
-                      >
-                        <KeyRound className="w-3.5 h-3.5" />
-                        Geçici Şifre
+                  {u.id !== currentUser?.id && (u.isFacultyManagement || u.headOfDepartmentIds.length > 0) ? (
+                    // Kurumsal rol sahiplerini Dekanlık / Sistem Admini yönetir (backend 403 döner).
+                    <span className="text-gray-500">Dekanlık yönetir</span>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      <button type="button" onClick={() => openEditor(u)} className={secondaryButtonClass}>
+                        <Pencil className="w-3.5 h-3.5" />
+                        Düzenle
                       </button>
-                    )}
-                    {u.id !== currentUser?.id && (
-                      <button
-                        type="button"
-                        disabled={activeMutation.isPending}
-                        onClick={() => {
-                          if (
-                            !u.isActive ||
-                            window.confirm(`${u.fullName} pasifleştirilsin mi? Pasif kullanıcı giriş yapamaz.`)
-                          ) {
-                            activeMutation.mutate(u);
-                          }
-                        }}
-                        className={u.isActive ? dangerButtonClass : secondaryButtonClass}
-                      >
-                        {u.isActive ? 'Pasifleştir' : 'Aktifleştir'}
-                      </button>
-                    )}
-                  </div>
+                      {u.isActive && (
+                        <button
+                          type="button"
+                          disabled={resetMutation.isPending}
+                          onClick={() => {
+                            if (window.confirm(`${u.fullName} için yeni geçici şifre oluşturulsun mu? Mevcut şifresi geçersiz olur.`)) {
+                              resetMutation.mutate(u);
+                            }
+                          }}
+                          className={secondaryButtonClass}
+                        >
+                          <KeyRound className="w-3.5 h-3.5" />
+                          Geçici Şifre
+                        </button>
+                      )}
+                      {u.id !== currentUser?.id && (
+                        <button
+                          type="button"
+                          disabled={activeMutation.isPending}
+                          onClick={() => {
+                            if (
+                              !u.isActive ||
+                              window.confirm(`${u.fullName} pasifleştirilsin mi? Pasif kullanıcı giriş yapamaz.`)
+                            ) {
+                              activeMutation.mutate(u);
+                            }
+                          }}
+                          className={u.isActive ? dangerButtonClass : secondaryButtonClass}
+                        >
+                          {u.isActive ? 'Pasifleştir' : 'Aktifleştir'}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </td>
               </tr>
             ))}
@@ -580,7 +578,7 @@ const PasswordResetsSection: React.FC<SectionProps & { onTemporaryPassword: (inf
     <div>
       <SectionHeader
         title="Şifre Sıfırlama Talepleri"
-        description="Talepler kullanıcının kadro bölümünün başkanına düşer; Dekanlık tüm talepleri işleyebilir."
+        description="Talepler kullanıcının kadro bölümünün başkanına düşer. Bölüm başkanı ve Dekanlık hesaplarının talepleri Dekanlık Paneli'nde işlenir."
       />
       <Alert kind="error" message={error} onClose={() => setError(null)} />
 

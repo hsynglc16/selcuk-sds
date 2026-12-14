@@ -1,8 +1,22 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarRange, Building2, ShieldCheck, FileText, ScanLine, Plus, ArrowRight, Pencil } from 'lucide-react';
+import {
+  CalendarRange,
+  Building2,
+  ShieldCheck,
+  FileText,
+  ScanLine,
+  Plus,
+  ArrowRight,
+  Pencil,
+  UserCog,
+  KeyRound,
+} from 'lucide-react';
 import { SubmittedReportsSection } from '../components/SubmittedReportsSection';
+import { HeadAccountsSection } from '../components/faculty/HeadAccountsSection';
+import { InstitutionalPasswordResetsSection } from '../components/faculty/InstitutionalPasswordResetsSection';
+import { DepartmentReportPicker } from '../components/faculty/DepartmentReportPicker';
 import { AppLayout } from '../components/AppLayout';
 import { GradingRulesPanel } from '../components/GradingRulesPanel';
 import { OpticalFormSettingsPanel } from '../components/OpticalFormSettingsPanel';
@@ -33,12 +47,22 @@ import { TERM_SEASON_LABELS, TERM_STATUS_LABELS, nextTermStatus } from '../lib/a
 import { DEFAULT_BOLOGNA_BASE_URL, bolognaProgramIdFromInput } from '../lib/bologna';
 import type { DepartmentDto, OrgRole, TermDto, TermSeason } from '../types';
 
-type FacultyTab = 'terms' | 'departments' | 'roles' | 'grading' | 'optical' | 'reports';
+type FacultyTab =
+  | 'terms'
+  | 'departments'
+  | 'roles'
+  | 'head-accounts'
+  | 'password-resets'
+  | 'grading'
+  | 'optical'
+  | 'reports';
 
 const TABS: PanelTab<FacultyTab>[] = [
   { key: 'terms', label: 'Dönemler', icon: <CalendarRange className="w-4 h-4" /> },
   { key: 'departments', label: 'Bölümler', icon: <Building2 className="w-4 h-4" /> },
   { key: 'roles', label: 'Kurumsal Roller', icon: <ShieldCheck className="w-4 h-4" /> },
+  { key: 'head-accounts', label: 'Başkan Hesapları', icon: <UserCog className="w-4 h-4" /> },
+  { key: 'password-resets', label: 'Şifre Talepleri', icon: <KeyRound className="w-4 h-4" /> },
   { key: 'grading', label: 'Not Politikası', icon: <FileText className="w-4 h-4" /> },
   { key: 'optical', label: 'Optik Form Şablonu', icon: <ScanLine className="w-4 h-4" /> },
   { key: 'reports', label: 'Gönderilen Raporlar', icon: <FileText className="w-4 h-4" /> },
@@ -53,7 +77,7 @@ export const FacultyPanelPage: React.FC = () => {
     >
       <PanelShell
         title="Dekanlık Paneli"
-        description="Dönemler, bölümler, kurumsal roller ve fakülte ayarları."
+        description="Dönemler, bölümler, kurumsal roller, başkan hesapları ve fakülte ayarları."
         tabs={TABS}
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -61,9 +85,16 @@ export const FacultyPanelPage: React.FC = () => {
         {activeTab === 'terms' && <TermsSection />}
         {activeTab === 'departments' && <DepartmentsSection />}
         {activeTab === 'roles' && <RolesSection />}
+        {activeTab === 'head-accounts' && <HeadAccountsSection />}
+        {activeTab === 'password-resets' && <InstitutionalPasswordResetsSection />}
         {activeTab === 'grading' && <GradingRulesPanel />}
         {activeTab === 'optical' && <OpticalFormSettingsPanel />}
-        {activeTab === 'reports' && <SubmittedReportsSection />}
+        {activeTab === 'reports' && (
+          <>
+            <DepartmentReportPicker />
+            <SubmittedReportsSection />
+          </>
+        )}
       </PanelShell>
     </AppLayout>
   );

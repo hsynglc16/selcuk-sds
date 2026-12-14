@@ -70,14 +70,16 @@ public class OfferingDeleteTests
     }
 
     [Fact]
-    public async Task Only_head_or_dekanlik_may_delete_and_only_in_a_writable_term()
+    public async Task Only_head_may_delete_and_only_in_a_writable_term()
     {
         var f = await OrgFixture.CreateAsync();
         var offeringId = await MistakenOfferingAsync(f);
         var action = DeleteAction();
 
         Assert.Null(await FilterHarness.RunAsync(new AccessScopeService(f.Db, new FakeCurrentUser(f.HeadBmId)), action, offeringId));
-        Assert.Null(await FilterHarness.RunAsync(new AccessScopeService(f.Db, new FakeCurrentUser(f.DeanId)), action, offeringId));
+        // Dekanlık sees the offering but ders açılışı is a Bölüm Paneli task: 403.
+        Assert.Equal(403, FilterHarness.StatusOf(
+            await FilterHarness.RunAsync(new AccessScopeService(f.Db, new FakeCurrentUser(f.DeanId)), action, offeringId)));
         Assert.Equal(403, FilterHarness.StatusOf(
             await FilterHarness.RunAsync(new AccessScopeService(f.Db, new FakeCurrentUser(f.ResponsibleId)), action, offeringId)));
         // A closed term is refused by the filter with its term-status conflict.

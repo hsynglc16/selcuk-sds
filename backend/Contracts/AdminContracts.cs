@@ -39,7 +39,7 @@ public sealed record UserDto(
 
 public sealed record UserDirectoryItemDto(int Id, string FullName, string? Title, string Email, int? HomeDepartmentId, string? HomeDepartmentName);
 
-public sealed class SaveUserRequest
+public class SaveUserRequest
 {
     [Required(ErrorMessage = "Personel ID zorunludur.")]
     [MaxLength(20)]
@@ -60,6 +60,14 @@ public sealed class SaveUserRequest
 
     [Range(1, int.MaxValue, ErrorMessage = "Kadro bölümü seçilmelidir.")]
     public int HomeDepartmentId { get; set; }
+}
+
+/// <summary>Dekanlık: başkan adayına hesap açma; isteğe bağlı olarak aynı işlemde bölüm başkanı atanır.</summary>
+public sealed class CreateHeadAccountRequest : SaveUserRequest
+{
+    /// <summary>Doluysa hesap bu bölümün başkanı olarak atanır (bölümün aktif başkanı olmamalıdır).</summary>
+    [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir bölüm seçilmelidir.")]
+    public int? HeadOfDepartmentId { get; set; }
 }
 
 public sealed record CreateUserResponse(UserDto User, string TemporaryPassword, DateTime TemporaryPasswordExpiresAt);

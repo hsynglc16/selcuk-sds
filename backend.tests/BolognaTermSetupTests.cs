@@ -234,8 +234,10 @@ public class BolognaTermSetupTests
 
         var closedTermId = await f.Db.AcademicTerms.Where(t => t.Status == TermStatus.Closed).Select(t => t.Id).SingleAsync();
         Assert.Equal((409, "TERM_LOCKED"), Problem(await Controller(f, f.HeadBmId, client).Preview(f.BmId, closedTermId, default)));
-        Assert.Equal((409, "TERM_LOCKED"), Problem(await Controller(f, f.DeanId, client).Setup(f.BmId,
+        Assert.Equal((409, "TERM_LOCKED"), Problem(await Controller(f, f.HeadBmId, client).Setup(f.BmId,
             new TermSetupRequest { TermId = closedTermId, BolognaCourseIds = ["38467"] }, default)));
+        Assert.Equal((403, "FORBIDDEN_SCOPE"), Problem(await Controller(f, f.DeanId, client).Preview(f.BmId, f.ActiveTermId, default)));
+        Assert.Equal((403, "FORBIDDEN_SCOPE"), Problem(await Controller(f, f.DeanId, client).Setup(f.BmId, request, default)));
 
         var tooMany = new TermSetupRequest { TermId = f.ActiveTermId, BolognaCourseIds = Enumerable.Range(1, 21).Select(i => i.ToString()).ToList() };
         Assert.Equal(400, Problem(await Controller(f, f.HeadBmId, client).Setup(f.BmId, tooMany, default)).Status);

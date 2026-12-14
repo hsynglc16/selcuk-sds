@@ -1,6 +1,12 @@
 import React from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { isPureSystemAdmin, isSystemAdmin, landingPath } from './lib/access';
+import {
+  canOpenDepartmentPanel,
+  departmentPanelFallback,
+  isPureSystemAdmin,
+  isSystemAdmin,
+  landingPath,
+} from './lib/access';
 import { SystemAdminPage } from './pages/SystemAdminPage';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginPage } from './pages/LoginPage';
@@ -18,7 +24,8 @@ import { TermEvaluationPage } from './pages/TermEvaluationPage';
 import { ReportPage } from './pages/ReportPage';
 import { ContinuousImprovementPage } from './pages/ContinuousImprovementPage';
 
-type RouteRequirement = 'faculty' | 'management' | 'systemAdmin';
+/** departmentHead: Bölüm Paneli; Dekanlık dahil başkan olmayan herkes geri çevrilir. */
+type RouteRequirement = 'faculty' | 'departmentHead' | 'systemAdmin';
 
 const FullScreenMessage: React.FC<{ text: string }> = ({ text }) => (
   <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center text-sm text-gray-500">
@@ -31,8 +38,7 @@ const ProtectedRoute: React.FC<{
   require?: RouteRequirement;
   allowDuringPasswordChange?: boolean;
 }> = ({ children, require, allowDuringPasswordChange = false }) => {
-  const { isAuthenticated, user, isLoading, profileLoading, isFacultyManagement, hasManagementAccess, profile } =
-    useAuth();
+  const { isAuthenticated, user, isLoading, profileLoading, isFacultyManagement, profile } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -51,10 +57,16 @@ const ProtectedRoute: React.FC<{
     if (profileLoading) {
       return <FullScreenMessage text="Yetkiler yükleniyor..." />;
     }
-    const allowed =
-      require === 'systemAdmin' ? isSystemAdmin(profile) : require === 'faculty' ? isFacultyManagement : hasManagementAccess;
-    if (!allowed) {
-      return <Navigate to="/dashboard" replace />;
+    if (require === 'departmentHead') {
+      // Dekanlık Bölüm Paneli'ne adres yazarak da giremez: kendi paneline yönlendirilir.
+      if (!canOpenDepartmentPanel(profile)) {
+        return <Navigate to={departmentPanelFallback(profile)} replace />;
+      }
+    } else {
+      const allowed = require === 'systemAdmin' ? isSystemAdmin(profile) : isFacultyManagement;
+      if (!allowed) {
+        return <Navigate to="/dashboard" replace />;
+      }
     }
   }
 
@@ -162,7 +174,7 @@ export default function App() {
         <Route
           path="/department"
           element={
-            <ProtectedRoute require="management">
+            <ProtectedRoute require="departmentHead">
               <DepartmentPanelPage />
             </ProtectedRoute>
           }
@@ -170,7 +182,7 @@ export default function App() {
         <Route
           path="/department/bologna-term-setup"
           element={
-            <ProtectedRoute require="management">
+            <ProtectedRoute require="departmentHead">
               <BolognaTermSetupPage />
             </ProtectedRoute>
           }
@@ -178,7 +190,7 @@ export default function App() {
         <Route
           path="/department/bologna-imports/:batchId"
           element={
-            <ProtectedRoute require="management">
+            <ProtectedRoute require="departmentHead">
               <BolognaImportPage />
             </ProtectedRoute>
           }
