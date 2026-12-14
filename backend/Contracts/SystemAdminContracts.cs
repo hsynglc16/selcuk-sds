@@ -86,32 +86,43 @@ public sealed class TestBolognaSourceRequest
 
 public sealed record BolognaSourceTestDto(bool Success, string Message, string BaseUrl, string? ProgramId, int CourseCount, long? ElapsedMs);
 
-/// <summary>Where a department-head row's prefilled details come from.</summary>
+/// <summary>Where a dean / department-head row's prefilled details come from.</summary>
 public enum DepartmentHeadSource
 {
-    /// <summary>The department already has an active head account.</summary>
+    /// <summary>The faculty / department already has an active account in this role.</summary>
     HasHead,
-    /// <summary>Name (and e-mail when published) read from the program's Bologna "Hakkında" page.</summary>
-    Bologna,
-    /// <summary>Bologna was read but does not publish the head: enter by hand.</summary>
-    NotOnBologna,
-    /// <summary>The department has no Bologna program id: enter by hand.</summary>
-    NoProgram,
-    /// <summary>Bologna could not be reached: enter by hand.</summary>
+    /// <summary>Name, title and e-mail read from the selcuk.edu.tr phone directory.</summary>
+    Directory,
+    /// <summary>The directory was read but lists nobody in this duty: enter by hand.</summary>
+    NotInDirectory,
+    /// <summary>The directory could not be reached: enter by hand.</summary>
     Unavailable
 }
 
-/// <summary>One active department on the System Admin "Bölüm Başkanları" list.</summary>
+/// <summary>The Technology Faculty dean row on the System Admin "Dekan ve Bölüm Başkanları" list.</summary>
+public sealed record DeanRowDto(
+    DepartmentHeadSource Source,
+    string? CurrentName,
+    string? CurrentEmail,
+    string? FullName,
+    string? Title,
+    string? Email);
+
+/// <summary>
+/// One department row. <see cref="DepartmentId"/> is null when the directory lists a head for a department that is not in
+/// the system yet: the account can be opened only after the Dekanlık adds the department.
+/// </summary>
 public sealed record DepartmentHeadRowDto(
-    int DepartmentId,
+    int? DepartmentId,
     string DepartmentName,
-    string? BolognaProgramId,
     DepartmentHeadSource Source,
     string? CurrentHeadName,
     string? CurrentHeadEmail,
     string? FullName,
     string? Title,
     string? Email);
+
+public sealed record DepartmentHeadsDto(DeanRowDto Dean, IReadOnlyList<DepartmentHeadRowDto> Departments);
 
 /// <summary>System Admin: opens a department head account (temporary password) and assigns it to the department.</summary>
 public sealed class CreateDepartmentHeadRequest

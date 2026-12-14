@@ -24,10 +24,10 @@ import {
   systemAdminApi,
   type AdminAccountDto,
   type CreateManagerPayload,
-  type DepartmentHeadRowDto,
   type DepartmentHeadSource,
 } from '../api/systemAdmin';
 import { useAuth } from '../context/AuthContext';
+import type { CreateUserResponse } from '../types';
 
 type AdminTab = 'accounts' | 'ai' | 'bologna' | 'system' | 'errors';
 
@@ -36,7 +36,7 @@ const TABS: PanelTab<AdminTab>[] = [
     key: 'accounts',
     label: 'Yönetici Hesapları',
     icon: <ShieldCheck className="w-4 h-4" />,
-    help: 'Dekanlık veya Sistem Admini hesabı açın, bölüm başkanlarını Bologna’dan getirin ya da elle girin, Dekanlık rolünü verin/alın, yönetici şifresini sıfırlayın. Öğretim elemanı şifreleri buradan sıfırlanmaz.',
+    help: 'Dekanlık veya Sistem Admini hesabı açın, dekanı ve bölüm başkanlarını personel rehberinden getirin ya da elle girin, Dekanlık rolünü verin/alın, yönetici şifresini sıfırlayın. Öğretim elemanı şifreleri buradan sıfırlanmaz.',
   },
   {
     key: 'ai',
@@ -101,22 +101,40 @@ const roleText = (a: AdminAccountDto) => {
 };
 
 const HEAD_SOURCE_LABELS: Record<Exclude<DepartmentHeadSource, 'HasHead'>, string> = {
-  Bologna: 'Bologna’dan alındı',
-  NotOnBologna: 'Bologna’da bilgi yok, elle girin',
-  NoProgram: 'Bologna programı tanımlı değil, elle girin',
-  Unavailable: 'Bologna’ya ulaşılamadı, elle girin',
+  Directory: 'Personel rehberinden alındı',
+  NotInDirectory: 'Rehberde bulunamadı, elle girin',
+  Unavailable: 'Personel rehberine ulaşılamadı, elle girin',
 };
 
-const DepartmentHeadRow: React.FC<{ row: DepartmentHeadRowDto; onCreated: (email: string, password: string) => void }> = ({
-  row,
-  onCreated,
-}) => {
+interface PersonForm {
+  title: string;
+  fullName: string;
+  email: string;
+  personnelId: string;
+}
+
+/** Dekan ya da bölüm başkanı satırı: hesap varsa kişiyi, yoksa (rehberden doldurulmuş) hesap açma formunu gösterir. */
+const PersonRow: React.FC<{
+  label: string;
+  roleLabel: string;
+  source: DepartmentHeadSource;
+  currentName?: string | null;
+  currentEmail?: string | null;
+  prefill: { fullName?: string | null; title?: string | null; email?: string | null };
+  blockedReason?: string;
+  submit: (form: PersonForm) => Promise<CreateUserResponse>;
+  onCreated: (email: string, password: string) => void;
+}> = ({ label, roleLabel, source, currentName, currentEmail, prefill, blockedReason, submit, onCreated }) => {
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState({ title: row.title ?? '', fullName: row.fullName ?? '', email: row.email ?? '', personnelId: '' });
+  const [form, setForm] = useState<PersonForm>({
+    title: prefill.title ?? '',
+    fullName: prefill.fullName ?? '',
+    email: prefill.email ?? '',
+    personnelId: '',
+  });
   const create = useMutation({
-    mutationFn: () =>
-      systemAdminApi.createDepartmentHead({ departmentId: row.departmentId, ...form, title: form.title.trim() || undefined }),
+    mutationFn: () => submit(form),
     onSuccess: (r) => {
       setError(null);
       onCreated(r.user.email, r.temporaryPassword);
@@ -125,28 +143,28 @@ const DepartmentHeadRow: React.FC<{ row: DepartmentHeadRowDto; onCreated: (email
     onError: (e) => setError(extractErrorMessage(e)),
   });
 
-  if (row.source === 'HasHead') {
+  if (source === 'HasHead') {
     return (
       <li className="py-3 text-xs">
-        <p className="font-semibold text-gray-900">{row.departmentName}</p>
+        <p className="font-semibold text-gray-900">{label}</p>
         <p className="mt-0.5 text-gray-600">
-          Başkan: {row.currentHeadName} ({row.currentHeadEmail}) · <span className="text-emerald-700">Hesap var</span>
+          {roleLabel}: {currentName} ({currentEmail}) · <span className="text-emerald-700">Hesap var</span>
         </p>
       </li>
     );
   }
 
-  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value });
+  const set = (key: keyof PersonForm) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value });
   return (
     <li className="py-3 text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="font-semibold text-gray-900">{row.departmentName}</p>
+        <p className="font-semibold text-gray-900">{label}</p>
         <span
           className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-            row.source === 'Bologna' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'
+            source === 'Directory' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'
           }`}
         >
-          {HEAD_SOURCE_LABELS[row.source]}
+          {HEAD_SOURCE_LABELS[source]}
         </span>
       </div>
       <form
@@ -156,14 +174,15 @@ const DepartmentHeadRow: React.FC<{ row: DepartmentHeadRowDto; onCreated: (email
           create.mutate();
         }}
       >
-        <input className={inputClass} placeholder="Unvan" aria-label={`${row.departmentName} unvan`} value={form.title} onChange={set('title')} />
-        <input className={inputClass} placeholder="Ad soyad" aria-label={`${row.departmentName} ad soyad`} value={form.fullName} onChange={set('fullName')} required />
-        <input className={inputClass} type="email" placeholder="Kurumsal e-posta" aria-label={`${row.departmentName} e-posta`} value={form.email} onChange={set('email')} required />
-        <input className={inputClass} placeholder="Personel no" aria-label={`${row.departmentName} personel no`} value={form.personnelId} onChange={set('personnelId')} required />
-        <button type="submit" className={primaryButtonClass} disabled={create.isPending}>
+        <input className={inputClass} placeholder="Unvan" aria-label={`${label} unvan`} value={form.title} onChange={set('title')} />
+        <input className={inputClass} placeholder="Ad soyad" aria-label={`${label} ad soyad`} value={form.fullName} onChange={set('fullName')} required />
+        <input className={inputClass} type="email" placeholder="Kurumsal e-posta" aria-label={`${label} e-posta`} value={form.email} onChange={set('email')} required />
+        <input className={inputClass} placeholder="Personel no" aria-label={`${label} personel no`} value={form.personnelId} onChange={set('personnelId')} required />
+        <button type="submit" className={primaryButtonClass} disabled={create.isPending || !!blockedReason}>
           {create.isPending ? 'Açılıyor…' : 'Hesap Aç'}
         </button>
       </form>
+      {blockedReason && <p className="mt-1 text-amber-800">{blockedReason}</p>}
       {error && (
         <p className="mt-1 text-red-700" role="alert">
           {error}
@@ -177,38 +196,79 @@ export const DepartmentHeadsCard: React.FC<{ onCreated: (email: string, password
   onCreated,
   onClose,
 }) => {
-  const { data = [], isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['admin-department-heads'],
     queryFn: systemAdminApi.departmentHeads,
     staleTime: 0,
   });
+  const departments = data?.departments ?? [];
+  const title = (t: string) => t.trim() || undefined;
 
   return (
     <Card className="p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-bold text-gray-900">Bölüm Başkanları (Bologna)</h3>
+          <h3 className="text-sm font-bold text-gray-900">Dekan ve Bölüm Başkanları</h3>
           <p className="mt-0.5 text-xs text-gray-500">
-            Başkan bilgisi Bologna’da yayımlanıyorsa form doldurulmuş gelir; yayımlanmıyorsa elle girin. Hesap geçici şifreyle açılır ve kişi bölüme başkan atanır.
+            Teknoloji Fakültesi dekanı ve bölüm başkanları selcuk.edu.tr personel rehberindeki görev bilgisinden doldurulur
+            (Bologna’da bu bilgi yayımlanmıyor); rehberde yoksa elle girin. Personel numarası rehberde olmadığı için her zaman
+            elle girilir. Hesap geçici şifreyle açılır.
           </p>
         </div>
         <button type="button" className={secondaryButtonClass} onClick={onClose}>
           Kapat
         </button>
       </div>
-      {isLoading && <p className="mt-3 text-xs text-gray-500">Bologna’dan okunuyor…</p>}
+      {isLoading && <p className="mt-3 text-xs text-gray-500">Personel rehberi okunuyor…</p>}
       {isError && <Alert kind="error" message={extractErrorMessage(error)} />}
-      {!isLoading && !isError && data.length === 0 && (
-        <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" role="status">
-          Sistemde bölüm yok. Önce “Yeni Yönetici Hesabı” ile Dekanlık hesabı açın; Dekanlık, Dekanlık Paneli → Bölümler
-          sekmesinden bölümleri Bologna program kimlikleriyle ekledikten sonra bölüm başkanları burada listelenir.
-        </p>
+      {data && (
+        <>
+          <h4 className="mt-3 text-xs font-bold uppercase tracking-wide text-gray-500">Dekan</h4>
+          <ul className="divide-y divide-gray-100">
+            <PersonRow
+              label="Teknoloji Fakültesi Dekanı"
+              roleLabel="Dekan"
+              source={data.dean.source}
+              currentName={data.dean.currentName}
+              currentEmail={data.dean.currentEmail}
+              prefill={data.dean}
+              submit={(f) =>
+                systemAdminApi.createAccount({ ...f, title: title(f.title), role: 'FacultyManagement' })
+              }
+              onCreated={onCreated}
+            />
+          </ul>
+          <h4 className="mt-3 text-xs font-bold uppercase tracking-wide text-gray-500">Bölüm başkanları</h4>
+          {departments.length === 0 && (
+            <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" role="status">
+              Sistemde bölüm yok ve rehberde bölüm başkanı bulunamadı. Dekanlık, Dekanlık Paneli → Bölümler sekmesinden
+              bölümleri ekledikten sonra bölüm başkanları burada listelenir.
+            </p>
+          )}
+          <ul className="divide-y divide-gray-100">
+            {departments.map((row) => (
+              <PersonRow
+                key={row.departmentId ?? `rehber-${row.departmentName}`}
+                label={row.departmentName}
+                roleLabel="Başkan"
+                source={row.source}
+                currentName={row.currentHeadName}
+                currentEmail={row.currentHeadEmail}
+                prefill={row}
+                blockedReason={
+                  row.departmentId == null
+                    ? 'Bölüm sistemde yok; Dekanlık, Dekanlık Paneli → Bölümler sekmesinden bölümü ekledikten sonra hesap açılabilir.'
+                    : undefined
+                }
+                submit={(f) =>
+                  systemAdminApi.createDepartmentHead({ ...f, title: title(f.title), departmentId: row.departmentId! })
+                }
+                onCreated={onCreated}
+              />
+            ))}
+          </ul>
+        </>
       )}
-      <ul className="mt-2 divide-y divide-gray-100">
-        {data.map((row) => (
-          <DepartmentHeadRow key={row.departmentId} row={row} onCreated={onCreated} />
-        ))}
-      </ul>
     </Card>
   );
 };
@@ -268,7 +328,7 @@ const AccountsSection: React.FC = () => {
         actions={
           <div className="flex flex-wrap gap-2">
             <button type="button" className={secondaryButtonClass} onClick={() => setShowHeads(true)}>
-              <Globe className="w-4 h-4" aria-hidden="true" /> Bologna’dan Bölüm Başkanlarını Getir
+              <Globe className="w-4 h-4" aria-hidden="true" /> Dekan ve Bölüm Başkanlarını Getir
             </button>
             <button type="button" className={primaryButtonClass} onClick={() => setShowCreate(true)}>
               <Plus className="w-4 h-4" aria-hidden="true" /> Yeni Yönetici Hesabı

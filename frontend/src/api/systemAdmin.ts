@@ -65,19 +65,33 @@ export interface CreateManagerPayload {
   role: 'FacultyManagement' | 'SystemAdmin';
 }
 
-/** HasHead: bölümün başkanı var; Bologna: bilgi Bologna'dan geldi; diğerleri: elle girilir. */
-export type DepartmentHeadSource = 'HasHead' | 'Bologna' | 'NotOnBologna' | 'NoProgram' | 'Unavailable';
+/** HasHead: hesabı var; Directory: selcuk.edu.tr personel rehberinden geldi; diğerleri: elle girilir. */
+export type DepartmentHeadSource = 'HasHead' | 'Directory' | 'NotInDirectory' | 'Unavailable';
 
+export interface DeanRowDto {
+  source: DepartmentHeadSource;
+  currentName?: string | null;
+  currentEmail?: string | null;
+  fullName?: string | null;
+  title?: string | null;
+  email?: string | null;
+}
+
+/** departmentId null: rehberde başkanı olan ama sistemde henüz olmayan bölüm. */
 export interface DepartmentHeadRowDto {
-  departmentId: number;
+  departmentId: number | null;
   departmentName: string;
-  bolognaProgramId?: string | null;
   source: DepartmentHeadSource;
   currentHeadName?: string | null;
   currentHeadEmail?: string | null;
   fullName?: string | null;
   title?: string | null;
   email?: string | null;
+}
+
+export interface DepartmentHeadsDto {
+  dean: DeanRowDto;
+  departments: DepartmentHeadRowDto[];
 }
 
 export interface CreateDepartmentHeadPayload {
@@ -120,7 +134,7 @@ export const systemAdminApi = {
   deleteAccount: async (id: number) => {
     await apiClient.delete(`${base}/accounts/${id}`);
   },
-  departmentHeads: async () => (await apiClient.get<DepartmentHeadRowDto[]>(`${base}/department-heads`)).data,
+  departmentHeads: async () => (await apiClient.get<DepartmentHeadsDto>(`${base}/department-heads`)).data,
   createDepartmentHead: async (payload: CreateDepartmentHeadPayload) =>
     (await apiClient.post<CreateUserResponse>(`${base}/department-heads`, payload)).data,
   aiSettings: async () => (await apiClient.get<AiSettingsDto>(`${base}/ai-settings`)).data,

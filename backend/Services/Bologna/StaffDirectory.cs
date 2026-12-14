@@ -5,7 +5,11 @@ using Microsoft.Extensions.Caching.Memory;
 namespace SelcukSDS.Api.Services.Bologna;
 
 /// <summary>One staff card of the university phone directory (selcuk.edu.tr/icerik/telefon-rehberi).</summary>
-public sealed record StaffDirectoryEntry(string? Title, string FullName, string Email, string? ProfileUrl, string? Unit, string? Location);
+public sealed record StaffDirectoryEntry(string? Title, string FullName, string Email, string? ProfileUrl, string? Unit, string? Location)
+{
+    /// <summary>Administrative duty shown under the name, e.g. "Bölüm Başkanı - Bilgisayar Donanımı A.B.D. Başkanı" (no parentheses).</summary>
+    public string? Role { get; init; }
+}
 
 public interface IStaffDirectory
 {
@@ -34,7 +38,7 @@ public static partial class StaffDirectoryParser
     [GeneratedRegex(@"href=""mailto:(?<e>[^""?]+)""", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 2000)]
     private static partial Regex MailRx();
 
-    [GeneratedRegex(@"class=""phone-dir-card__(?<k>dept|location)""[^>]*>(?<v>[\s\S]*?)</div>", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 2000)]
+    [GeneratedRegex(@"class=""phone-dir-card__(?<k>dept|location|role)""[^>]*>(?<v>[\s\S]*?)</div>", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 2000)]
     private static partial Regex FieldRx();
 
     [GeneratedRegex(@"^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
@@ -73,12 +77,16 @@ public static partial class StaffDirectoryParser
             var name = BolognaHtmlParser.Text(TitleRx().Replace(link.Groups["n"].Value, " "));
             if (name.Length == 0) continue;
 
-            string? dept = null, location = null;
+            string? dept = null, location = null, role = null;
             foreach (Match f in FieldRx().Matches(body))
             {
                 var value = BolognaHtmlParser.Text(f.Groups["v"].Value);
-                if (f.Groups["k"].Value.Equals("dept", StringComparison.OrdinalIgnoreCase)) dept = value;
-                else location = value;
+                switch (f.Groups["k"].Value.ToLowerInvariant())
+                {
+                    case "dept": dept = value; break;
+                    case "role": role = value.Trim().TrimStart('(').TrimEnd(')').Trim(); break;
+                    default: location = value; break;
+                }
             }
 
             result.Add(new StaffDirectoryEntry(
@@ -87,7 +95,7 @@ public static partial class StaffDirectoryParser
                 email,
                 baseUrl.TrimEnd('/') + WebUtility.HtmlDecode(link.Groups["href"].Value),
                 NullIfEmpty(dept),
-                NullIfEmpty(location)));
+                NullIfEmpty(location)) { Role = NullIfEmpty(role) });
         }
 
         return result;
@@ -110,6 +118,19 @@ public static partial class StaffDirectoryParser
         return map;
     }
 
+    /// <summary>Technology Faculty dean: the duty before the first " - " is exactly "Dekan" (not "Dekan Yardımcısı").</summary>
+    public static bool IsTechnologyDean(StaffDirectoryEntry e) => IsTechnology(e) && MainDuty(e) == "DEKAN";
+
+    /// <summary>Technology Faculty department head: main duty exactly "Bölüm Başkanı" (not a deputy or an A.B.D. head).</summary>
+    public static bool IsTechnologyDepartmentHead(StaffDirectoryEntry e) => IsTechnology(e) && MainDuty(e) == "BOLUM BASKANI";
+
+    private static string MainDuty(StaffDirectoryEntry e)
+    {
+        if (string.IsNullOrWhiteSpace(e.Role)) return string.Empty;
+        var main = e.Role.Split(" - ", 2)[0];
+        return string.Join(' ', BolognaHtmlParser.Fold(main).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
     private static bool IsTechnology(StaffDirectoryEntry e) =>
         e.Location?.Contains("Teknoloji Fakültesi", StringComparison.OrdinalIgnoreCase) == true;
 
@@ -120,7 +141,7 @@ public static partial class StaffDirectoryParser
 public sealed class StaffDirectoryClient(HttpClient http, IMemoryCache cache, ILogger<StaffDirectoryClient> logger) : IStaffDirectory
 {
     public const string BaseUrl = "https://selcuk.edu.tr";
-    private const string CacheKey = "staff-directory:v1";
+    private const string CacheKey = "staff-directory:v2";
     private const int MaxParallelRequests = 4;
 
     /// <summary>The five Technology Faculty departments plus units that teach their common/service courses.</summary>

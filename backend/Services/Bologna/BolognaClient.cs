@@ -12,9 +12,6 @@ public interface IBolognaClient
 
     /// <summary>Course detail fragment; <paramref name="bolognaCourseId"/> is the list row's <c>data-hash</c>.</summary>
     Task<string> GetCourseDetailHtmlAsync(string programId, string bolognaCourseId, CancellationToken ct);
-
-    /// <summary>The program's "Hakkında" page: <c>/{programId}/hakkinda</c> (department head lookup).</summary>
-    Task<string> GetProgramAboutHtmlAsync(string programId, CancellationToken ct);
 }
 
 /// <summary>
@@ -31,9 +28,6 @@ public sealed class BolognaClient(HttpClient http, BolognaSourceSettings source)
 
     public Task<string> GetCourseDetailHtmlAsync(string programId, string bolognaCourseId, CancellationToken ct) =>
         GetAsync($"{source.BaseUrl}/ajax/ajax_course_details.php?hash={Uri.EscapeDataString(bolognaCourseId)}", ct);
-
-    public Task<string> GetProgramAboutHtmlAsync(string programId, CancellationToken ct) =>
-        GetAsync(BolognaPrograms.AboutUrl(source.BaseUrl, programId), ct);
 
     private async Task<string> GetAsync(string url, CancellationToken ct)
     {
@@ -84,7 +78,4 @@ public static class BolognaPrograms
 
     public static string CourseListUrl(string baseUrl, string programId) =>
         $"{baseUrl.TrimEnd('/')}/{Uri.EscapeDataString(Normalize(programId))}/dersler";
-
-    public static string AboutUrl(string baseUrl, string programId) =>
-        $"{baseUrl.TrimEnd('/')}/{Uri.EscapeDataString(Normalize(programId))}/hakkinda";
 }

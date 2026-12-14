@@ -59,18 +59,19 @@ değiştirebilirsiniz. **Kayıtlı Anahtarı Sil** ile ekrandaki anahtarı siler
 döner; o da yoksa yapay zekâ özellikleri kapanır ve sistem manuel modda çalışır. **Anahtar kaynağı** satırı hangi anahtarın
 kullanıldığını gösterir. Yeni anahtarı kaydettikten sonra **Bağlantıyı Test Et** ile doğrulayın.
 
-## Bölüm başkanlarını Bologna'dan getirme
+## Dekan ve bölüm başkanlarını getirme
 
-**Yönetici Hesapları** sekmesindeki **Bologna'dan Bölüm Başkanlarını Getir** düğmesi, etkin bölümleri bölüm başkanlarıyla
-birlikte listeler. Başkanı olan bölümde başkanın adı ve e-postası görünür. Başkanı olmayan bölümde, programın Bologna
-"Hakkında" sayfasında başkan yayımlanıyorsa ad, unvan ve e-posta formda dolu gelir ("Bologna'dan alındı"). Yayımlanmıyorsa
-ya da Bologna'ya ulaşılamıyorsa bilgiler elle girilir. Bologna sitesi şu an bölüm başkanı yayımlamadığı için alanlar boş
-gelir. Personel numarasını her zaman siz girersiniz. **Hesap Aç** ile hesap geçici şifreyle açılır, kişi bölüme başkan atanır
-ve geçici şifre bir kez gösterilir. Başkanı olan bir bölüme ikinci başkan atanamaz; önce mevcut başkanın rolü Dekanlık
-Paneli'nden kaldırılmalıdır. Sistemde hiç bölüm yoksa liste boş gelir; önce Dekanlık hesabını açın, Dekanlık bölümleri
-Dekanlık Paneli → Bölümler sekmesinden ekledikten sonra bölüm başkanları burada listelenir.
+**Yönetici Hesapları** sekmesindeki **Dekan ve Bölüm Başkanlarını Getir** düğmesi, Teknoloji Fakültesi dekanını ve bölüm
+başkanlarını listeler. Bologna sitesi bu bilgiyi yayımlamadığı için kaynak, selcuk.edu.tr telefon rehberindeki görev
+bilgisidir ("Dekan", "Bölüm Başkanı"; başkan yardımcıları ve anabilim dalı başkanları alınmaz). Hesabı olan dekan ve
+başkanın adı ve e-postası görünür. Hesabı yoksa ad, unvan ve e-posta rehberden doldurulur ("Personel rehberinden
+alındı"); rehberde yoksa ya da rehbere ulaşılamazsa elle girilir. Personel numarası rehberde olmadığı için her zaman
+elle girilir. **Hesap Aç** ile hesap geçici şifreyle açılır ve geçici şifre bir kez gösterilir: dekan Dekanlık rolüyle,
+bölüm başkanı bölüme başkan atanarak açılır. Rehberde başkanı olan ama sistemde henüz bulunmayan bölüm de listelenir;
+bu satırda hesap, Dekanlık bölümü Dekanlık Paneli → Bölümler sekmesinden ekledikten sonra açılabilir. Başkanı olan bir
+bölüme ikinci başkan atanamaz; önce mevcut başkanın rolü Dekanlık Paneli'nden kaldırılmalıdır.
 
 ## Yönetici hesabı silme
 
 Yönetici Hesapları tablosunda kendi hesabınız dışındaki her satırda **Sil** düğmesi vardır. Yalnızca yönetici hesapları (Dekanlık, Bölüm Başkanı, Sistem Admini) silinir; öğretim elemanı hesapları akademik birimde silinir.
-Silme geri alınamaz; onay penceresinde **Tamam** dediğinizde hesap, rol atamaları ve şifre talepleriyle birlikte kalıcı olarak silinir. İşlem Kayıtları'nda "Kullanıcı silindi" olarak kişinin e-postasıyla kalır. Ders görevlendirmesi olan ya da Bologna aktarımı başlatmış hesaplar, geçmiş korunduğu için silinmez; bunları **Pasifleştir** ile kapatın. Kendi hesabınızı ve sistemdeki son etkin Dekanlık hesabını silemezsiniz. Son etkin Sistem Admini hesabı da silinemez.
+Silme geri alınamaz; onay penceresinde **Tamam** dediğinizde hesap, rol atamaları ve şifre talepleriyle birlikte kalıcı olarak silinir. İşlem Kayıtları'nda "Kullanıcı silindi" olarak kişinin e-postasıyla kalır. Ders görevlendirmesi olan ya da Bologna aktarımı başlatmış hesaplar, geçmiş korunduğu için silinmez; bunları **Pasifleştir** ile kapatın. Kendi hesabınızı ve son etkin Sistem Admini hesabını silemezsiniz. Sistemdeki tek Dekanlık hesabını silebilir ya da Dekanlık rolünü alabilirsiniz; yeni Dekanlık hesabını bu ekrandan açarsınız (Dekanlık Paneli ve Bölüm Paneli son Dekanlık hesabını silmez).

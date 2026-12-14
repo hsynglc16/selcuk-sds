@@ -29,15 +29,6 @@ internal sealed class FakeBolognaClient : IBolognaClient
         return Task.FromResult(Details.GetValueOrDefault(bolognaCourseId, "<html></html>"));
     }
 
-    /// <summary>"Hakkında" pages by program id; a missing id gives an empty page, <see cref="FailingAbout"/> an outage.</summary>
-    public Dictionary<string, string> About { get; } = new();
-    public HashSet<string> FailingAbout { get; } = new();
-
-    public Task<string> GetProgramAboutHtmlAsync(string programId, CancellationToken ct) =>
-        FailingAbout.Contains(programId)
-            ? throw new BolognaUnavailableException("about down")
-            : Task.FromResult(About.GetValueOrDefault(programId, "<html></html>"));
-
     /// <summary>Minimal "Ders Planı" page in bolognayeni.selcuk.edu.tr's structure (no coordinator names).</summary>
     public static string List(params (int semester, string code, string name, string id, int ects, bool compulsory)[] rows) =>
         ListWithCoordinators(rows.Select(r => (r.semester, r.code, r.name, r.id, r.ects, r.compulsory, string.Empty)).ToArray());

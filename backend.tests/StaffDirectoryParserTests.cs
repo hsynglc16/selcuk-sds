@@ -4,7 +4,7 @@ namespace SelcukSDS.Tests;
 
 public class StaffDirectoryParserTests
 {
-    private static string Card(string title, string name, string? email, string location, string slug) => $"""
+    private static string Card(string title, string name, string? email, string location, string slug, string? role = null) => $"""
         <li class="phone-dir-card">
           <div class="phone-dir-card__main">
             <h2 class="phone-dir-card__name">
@@ -14,6 +14,7 @@ public class StaffDirectoryParserTests
             </h2>
             {(email is null ? "" : $"<a href=\"mailto:{email}\" class=\"phone-dir-card__email\">{email}</a>")}
             <div class="phone-dir-card__dept">Bilgisayar M&#xFC;hendisli&#x11F;i</div>
+            {(role is null ? "" : $"<div class=\"phone-dir-card__role\">({role})</div>")}
             <div class="phone-dir-card__location">{location}</div>
           </div>
         </li>
@@ -29,6 +30,26 @@ public class StaffDirectoryParserTests
         Assert.Equal(("Doç. Dr.", "Ayşe Örnek", "aornek@selcuk.edu.tr"), (entry.Title, entry.FullName, entry.Email));
         Assert.Equal("https://selcuk.edu.tr/icerik/personelbilgi/aornek", entry.ProfileUrl);
         Assert.Equal(("Bilgisayar Mühendisliği", "Teknoloji Fakültesi"), (entry.Unit, entry.Location));
+    }
+
+    [Theory]
+    [InlineData("B&#xF6;l&#xFC;m Ba&#x15F;kan&#x131; - Bilgisayar Donan&#x131;m&#x131; A.B.D. Ba&#x15F;kan&#x131;", "Teknoloji Fakültesi", false, true)]
+    [InlineData("Dekan - Bilgisayar Bilimleri A.B.D. Ba&#x15F;kan&#x131;", "Teknoloji Fakültesi", true, false)]
+    [InlineData("DEKAN", "Teknoloji Fakültesi", true, false)]
+    [InlineData("B&#xF6;l&#xFC;m Ba&#x15F;kan Yard&#x131;mc&#x131;s&#x131;", "Teknoloji Fakültesi", false, false)]
+    [InlineData("Dekan Yard&#x131;mc&#x131;s&#x131;", "Teknoloji Fakültesi", false, false)]
+    [InlineData("Bilgisayar Yaz&#x131;l&#x131;m&#x131; A.B.D. Ba&#x15F;kan&#x131;", "Teknoloji Fakültesi", false, false)]
+    [InlineData("B&#xF6;l&#xFC;m Ba&#x15F;kan&#x131;", "Mühendislik ve Doğa Bilimleri Fakültesi", false, false)]
+    [InlineData(null, "Teknoloji Fakültesi", false, false)]
+    public void Reads_the_duty_and_recognises_only_the_technology_dean_and_department_heads(
+        string? role, string location, bool dean, bool head)
+    {
+        var entry = Assert.Single(StaffDirectoryParser.ParseUnitPage(
+            Card("Prof. Dr.", "DENEME K&#x130;&#x15E;&#x130;", "deneme@selcuk.edu.tr", location, "deneme", role), "https://selcuk.edu.tr"));
+
+        if (role is not null) Assert.False(entry.Role!.StartsWith('('));
+        Assert.Equal((dean, head),
+            (StaffDirectoryParser.IsTechnologyDean(entry), StaffDirectoryParser.IsTechnologyDepartmentHead(entry)));
     }
 
     [Fact]

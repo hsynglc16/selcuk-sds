@@ -34,6 +34,7 @@ public sealed class SystemAdminController(
     IGeminiClient gemini,
     BolognaSourceSettings bolognaSource,
     IBolognaClient bologna,
+    IStaffDirectory staffDirectory,
     IWebHostEnvironment environment) : ApiControllerBase
 {
     private const string EntityUser = nameof(User);
@@ -131,9 +132,7 @@ public sealed class SystemAdminController(
         }
         else if (!request.Enabled && active.Count > 0)
         {
-            var remaining = await db.UserRoleAssignments.CountAsync(a => a.RevokedAt == null && a.Role == OrgRole.FacultyManagement && a.UserId != id, ct);
-            if (remaining == 0)
-                return Failure(ServiceErrorType.Conflict, "Sistemde en az bir Dekanlık hesabı kalmalıdır.");
+            // No "last Dekanlık" guard here: the System Admin can always open a new Dekanlık account.
             foreach (var a in active)
             {
                 a.RevokedAt = DateTime.UtcNow;
@@ -208,7 +207,7 @@ public sealed class SystemAdminController(
                 "Sistem Admini yalnızca yönetici hesaplarını siler. Öğretim elemanı hesapları akademik birimde yönetilir.",
                 ErrorCodes.ForbiddenScope);
 
-        if (await UserAccounts.DeleteAsync(db, audit, user, currentUser.RequireUserId(), ct) is { } error)
+        if (await UserAccounts.DeleteAsync(db, audit, user, currentUser.RequireUserId(), ct, keepLastDean: false) is { } error)
             return Failure(error.Type, error.Message);
         return NoContent();
     }
@@ -216,11 +215,13 @@ public sealed class SystemAdminController(
     // ---------- Bölüm başkanları ----------
 
     /// <summary>
-    /// Etkin bölümler ve başkanları. Başkanı olmayan bölümde başkan bilgisi programın Bologna "Hakkında" sayfasından
-    /// okunur; Bologna yayımlamıyorsa ya da ulaşılamıyorsa satır elle doldurulur.
+    /// Teknoloji Fakültesi dekanı ve bölüm başkanları. Hesabı olmayan dekan ve başkanların adı, unvanı ve e-postası
+    /// selcuk.edu.tr telefon rehberindeki görev bilgisinden ("Dekan", "Bölüm Başkanı") doldurulur; rehberde yoksa ya da
+    /// rehbere ulaşılamazsa elle girilir. Rehberde başkanı olup sistemde henüz olmayan bölüm de listelenir (bölüm
+    /// kimliği boş): hesap, Dekanlık bölümü ekledikten sonra açılır.
     /// </summary>
     [HttpGet("department-heads")]
-    public async Task<ActionResult<IReadOnlyList<DepartmentHeadRowDto>>> DepartmentHeads(CancellationToken ct)
+    public async Task<ActionResult<DepartmentHeadsDto>> DepartmentHeads(CancellationToken ct)
     {
         var departments = await db.Departments.AsNoTracking().Where(d => d.IsActive).OrderBy(d => d.Name)
             .Select(d => new
@@ -232,22 +233,68 @@ public sealed class SystemAdminController(
                     .FirstOrDefault()
             })
             .ToListAsync(ct);
+        var currentDean = await db.UserRoleAssignments.AsNoTracking()
+            .Where(a => a.Role == OrgRole.FacultyManagement && a.RevokedAt == null)
+            .OrderBy(a => a.Id)
+            .Select(a => new { a.User.FullName, a.User.Email })
+            .FirstOrDefaultAsync(ct);
 
-        var lookups = departments
-            .Where(d => d.Head is null && !string.IsNullOrWhiteSpace(d.BolognaProgramId))
-            .ToDictionary(d => d.Id, d => LookUpHeadAsync(d.BolognaProgramId!, ct));
-        await Task.WhenAll(lookups.Values);
-
-        return Ok(departments.Select(d =>
+        IReadOnlyList<StaffDirectoryEntry>? directory;
+        try
         {
+            directory = (await staffDirectory.LoadAsync(ct)).Values.DistinctBy(e => e.Email).ToList();
+        }
+        catch (BolognaUnavailableException)
+        {
+            directory = null;
+        }
+
+        var missing = directory is null ? DepartmentHeadSource.Unavailable : DepartmentHeadSource.NotInDirectory;
+        var heads = directory?.Where(StaffDirectoryParser.IsTechnologyDepartmentHead).ToList() ?? [];
+
+        DeanRowDto dean;
+        if (currentDean is not null)
+        {
+            dean = new DeanRowDto(DepartmentHeadSource.HasHead, currentDean.FullName, currentDean.Email, null, null, null);
+        }
+        else
+        {
+            var found = directory?.FirstOrDefault(StaffDirectoryParser.IsTechnologyDean);
+            dean = found is null
+                ? new DeanRowDto(missing, null, null, null, null, null)
+                : new DeanRowDto(DepartmentHeadSource.Directory, null, null, found.FullName, found.Title, found.Email);
+        }
+
+        var rows = new List<DepartmentHeadRowDto>();
+        foreach (var d in departments)
+        {
+            var found = heads.FirstOrDefault(h => SameDepartment(h.Unit, d.Name, d.BolognaProgramId));
+            if (found is not null) heads.Remove(found);
             if (d.Head is not null)
-                return new DepartmentHeadRowDto(d.Id, d.Name, d.BolognaProgramId, DepartmentHeadSource.HasHead,
-                    d.Head.FullName, d.Head.Email, null, null, null);
-            var (source, found) = lookups.TryGetValue(d.Id, out var lookup) ? lookup.Result : (DepartmentHeadSource.NoProgram, null);
-            return new DepartmentHeadRowDto(d.Id, d.Name, d.BolognaProgramId, source, null, null,
-                found?.FullName, found?.Title, found?.Email);
-        }).ToList());
+                rows.Add(new DepartmentHeadRowDto(d.Id, d.Name, DepartmentHeadSource.HasHead, d.Head.FullName, d.Head.Email, null, null, null));
+            else if (found is not null)
+                rows.Add(new DepartmentHeadRowDto(d.Id, d.Name, DepartmentHeadSource.Directory, null, null, found.FullName, found.Title, found.Email));
+            else
+                rows.Add(new DepartmentHeadRowDto(d.Id, d.Name, missing, null, null, null, null, null));
+        }
+
+        rows.AddRange(heads.OrderBy(h => h.Unit).Select(h => new DepartmentHeadRowDto(
+            null, h.Unit ?? "—", DepartmentHeadSource.Directory, null, null, h.FullName, h.Title, h.Email)));
+        return Ok(new DepartmentHeadsDto(dean, rows));
     }
+
+    /// <summary>Directory unit name vs. a department: same name (case, accents and punctuation ignored) or same Bologna program.</summary>
+    private static bool SameDepartment(string? unit, string departmentName, string? bolognaProgramId)
+    {
+        if (string.IsNullOrWhiteSpace(unit)) return false;
+        var key = NameKey(unit);
+        if (key == NameKey(departmentName)) return true;
+        return bolognaProgramId is not null && DbSeeder.TechnologyDepartments.Any(t =>
+            NameKey(t.Name) == key && string.Equals(t.BolognaProgramId, BolognaPrograms.Normalize(bolognaProgramId), StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string NameKey(string name) =>
+        new(BolognaHtmlParser.Fold(name).Where(char.IsLetterOrDigit).ToArray());
 
     /// <summary>Bölüm başkanı hesabı açar (geçici şifre, ilk girişte değiştirme zorunlu) ve bölüme başkan atar.</summary>
     [HttpPost("department-heads")]
@@ -273,23 +320,6 @@ public sealed class SystemAdminController(
         var (user, temporaryPassword) = await UserAccounts.CreateHeadAccountAsync(
             db, temporaryPasswords, audit, currentUser.RequireUserId(), fields, request.DepartmentId, ct);
         return Ok(new CreateUserResponse(await UsersProjection(user.Id, ct), temporaryPassword, user.TempPasswordExpiresAt!.Value));
-    }
-
-    private async Task<(DepartmentHeadSource Source, BolognaDepartmentHead? Head)> LookUpHeadAsync(string programId, CancellationToken ct)
-    {
-        try
-        {
-            var head = BolognaDepartmentHeadParser.Parse(await bologna.GetProgramAboutHtmlAsync(programId, ct));
-            return head is null ? (DepartmentHeadSource.NotOnBologna, null) : (DepartmentHeadSource.Bologna, head);
-        }
-        catch (BolognaUnavailableException)
-        {
-            return (DepartmentHeadSource.Unavailable, null);
-        }
-        catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
-        {
-            return (DepartmentHeadSource.NotOnBologna, null);
-        }
     }
 
     // ---------- Yapay zekâ ayarları ----------

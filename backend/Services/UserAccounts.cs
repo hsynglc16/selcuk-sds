@@ -119,8 +119,9 @@ public static class UserAccounts
     /// last active System Admin. Role assignments and password reset requests go with the account; the audit log keeps the
     /// e-mail. Returns null on success.
     /// </summary>
+    /// <param name="keepLastDean">false for the System Admin, who can always open a new Dekanlık account.</param>
     public static async Task<(ServiceErrorType Type, string Message)?> DeleteAsync(
-        AppDbContext db, IAuditLogger audit, User user, int actorId, CancellationToken ct)
+        AppDbContext db, IAuditLogger audit, User user, int actorId, CancellationToken ct, bool keepLastDean = true)
     {
         if (user.Id == actorId)
             return (ServiceErrorType.Conflict, "Kendi hesabınızı silemezsiniz.");
@@ -132,7 +133,7 @@ public static class UserAccounts
 
         var isDean = await db.UserRoleAssignments.AnyAsync(
             a => a.UserId == user.Id && a.Role == OrgRole.FacultyManagement && a.RevokedAt == null, ct);
-        if (isDean && await db.UserRoleAssignments.CountAsync(
+        if (keepLastDean && isDean && await db.UserRoleAssignments.CountAsync(
                 a => a.Role == OrgRole.FacultyManagement && a.RevokedAt == null && a.User.IsActive && a.UserId != user.Id, ct) == 0)
             return (ServiceErrorType.Conflict, "Sistemde en az bir aktif Dekanlık yetkilisi kalmalıdır.");
         if (user.IsSystemAdmin && !await db.Users.AnyAsync(u => u.IsSystemAdmin && u.IsActive && u.Id != user.Id, ct))
