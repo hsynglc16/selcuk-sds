@@ -78,3 +78,12 @@ biri için ayrı alan çıkar, yardımcı öğretim elemanları imza alanında y
 doldurulmak üzere boş bırakılır. Sınav Başarı Analiz Raporu ve Dönem Değerlendirme sayfalarındaki **Yazdır** çıktısına da aynı
 alan eklenir; bu sayfalarda alan ekranda görünmez, yalnızca çıktıda yer alır. Word olarak indirilen raporlarda da aynı imza
 alanı bulunur; Excel çıktılarında yoktur.
+
+## Sınav raporunda öğrenci kimlikleri
+
+Sınav Başarı Analiz Raporu sayfasındaki **Öğrenci puanları** bölümünde **Öğrenci kimliklerini gizle** kutusu bulunur.
+Kutu işaretliyken (varsayılan) liste anonimdir: öğrenciler puan sırasına göre "Öğrenci 1, Öğrenci 2…" diye görünür.
+Kutunun işaretini kaldırırsanız liste sıra, öğrenci numarası, ad soyad ve puan sütunlarıyla yenilenir.
+**PDF olarak kaydet / Yazdır**, **Word indir** ve **Excel indir** çıktıları ekranda seçili olan listeyle alınır; kimlikli
+dosyanın adı `_Kimlikli` ile biter. Kimlikli liste kişisel veri içerir; yalnızca yetkili kişilerle paylaşın. Sayfayı
+yeniden açtığınızda kutu yine işaretli (anonim) gelir.

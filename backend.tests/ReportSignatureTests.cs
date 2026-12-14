@@ -229,6 +229,25 @@ public class StudentOpticalDataTests : IDisposable
 
         var a = analysis.Students.Single(s => s.StudentNumber == "202100001");
         Assert.Equal(["A", "B", "C"], a.Answers.Select(x => x.CorrectOptions));
+
+        // Exam report score list: anonymous by default, number and name when asked for.
+        var user = new FakeCurrentUser(1);
+        var reports = new ReportService(_db, _scoring,
+            new TermEvaluationService(_db, new AssessmentPlanService(_db, user, new AuditLogger(_db, user))));
+        var anonymous = (await reports.ExamReportAsync(exam.Id)).Value!;
+        var anonList = anonymous.Sections.Single(s => s.Heading == ReportService.AnonymousScoresHeading).Table!;
+        Assert.Equal(["Öğrenci", "Puan"], anonList.Columns);
+        Assert.Equal(["Öğrenci 1", "Öğrenci 2"], anonList.Rows.Select(r => r[0]));
+        Assert.DoesNotContain(anonymous.Sections, s => s.Heading == ReportService.IdentifiedScoresHeading);
+        Assert.EndsWith("_Sinav_Raporu", anonymous.FileBaseName);
+
+        var identified = (await reports.ExamReportAsync(exam.Id, showStudentIdentities: true)).Value!;
+        var named = identified.Sections.Single(s => s.Heading == ReportService.IdentifiedScoresHeading).Table!;
+        Assert.Equal(["Sıra", "Öğrenci No", "Ad Soyad", "Puan"], named.Columns);
+        Assert.Equal(["202100001", "202100002"], named.Rows.Select(r => r[1]).Order());
+        Assert.Contains(named.Rows, r => r[1] == "202100001" && r[2] == "Ayşe Örnek");
+        Assert.DoesNotContain(identified.Sections, s => s.Heading == ReportService.AnonymousScoresHeading);
+        Assert.EndsWith("_Sinav_Raporu_Kimlikli", identified.FileBaseName);
     }
 
     [Fact]

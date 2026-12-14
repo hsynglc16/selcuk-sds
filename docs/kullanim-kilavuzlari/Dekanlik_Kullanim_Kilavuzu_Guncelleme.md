@@ -131,3 +131,12 @@ alındıktan sonra elle imzalanır. Word olarak indirilen raporlarda da aynı al
   her biri için ayrı alan). Unvanı ve adı doğru görünmesi için Kurumsal Hesaplar'daki kayıtları güncel tutun.
 - **Bölüm Değerlendirme Raporu** bölümün görevdeki Bölüm Başkanı adıyla, ders raporları dersin sorumlu öğretim elemanı
   adıyla çıkar. Görev boşsa ad satırı elle doldurulmak üzere boş bırakılır.
+
+## Sınav raporunda öğrenci kimlikleri
+
+Sınav Başarı Analiz Raporu sayfasındaki **Öğrenci puanları** bölümünde **Öğrenci kimliklerini gizle** kutusu bulunur.
+Kutu işaretliyken (varsayılan) liste anonimdir: öğrenciler puan sırasına göre "Öğrenci 1, Öğrenci 2…" diye görünür.
+Kutunun işaretini kaldırırsanız liste sıra, öğrenci numarası, ad soyad ve puan sütunlarıyla yenilenir.
+**PDF olarak kaydet / Yazdır**, **Word indir** ve **Excel indir** çıktıları ekranda seçili olan listeyle alınır; kimlikli
+dosyanın adı `_Kimlikli` ile biter. Kimlikli liste kişisel veri içerir; yalnızca yetkili kişilerle paylaşın. Sayfayı
+yeniden açtığınızda kutu yine işaretli (anonim) gelir.

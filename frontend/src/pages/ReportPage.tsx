@@ -10,6 +10,8 @@ import { extractErrorMessage } from '../api/client';
 import { reportsApi, type ReportKind } from '../api/reports';
 
 const KINDS: ReportKind[] = ['exam', 'term', 'department', 'faculty'];
+/** The exam report's score list ("Öğrenci puanları" or "Öğrenci puanları (kimlikler gizlenmiştir)"). */
+const isScoreListSection = (heading: string) => heading.startsWith('Öğrenci puanları');
 
 /**
  * Printable report (yönerge §5): "PDF olarak kaydet" uses the browser's print-to-PDF on this page;
@@ -23,11 +25,15 @@ export const ReportPage: React.FC = () => {
   const termId = search.get('termId') ? Number(search.get('termId')) : undefined;
   const [busy, setBusy] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  // KVKK: the exam report's score list is anonymous unless the user unticks the box.
+  const [hideIdentities, setHideIdentities] = useState(true);
+  const options = kind === 'exam' ? { showIdentities: !hideIdentities } : undefined;
 
-  const { data: report, isLoading, error, refetch } = useQuery({
-    queryKey: ['report', kind, id, termId],
-    queryFn: () => reportsApi.get(kind, id, termId),
+  const { data: report, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: ['report', kind, id, termId, options?.showIdentities ?? false],
+    queryFn: () => reportsApi.get(kind, id, termId, options),
     enabled: Number.isFinite(id) && id > 0,
+    placeholderData: (prev) => prev,
   });
 
   const download = async (format: 'docx' | 'xlsx') => {
@@ -35,7 +41,7 @@ export const ReportPage: React.FC = () => {
     setBusy(format);
     setDownloadError(null);
     try {
-      await reportsApi.download(kind, id, format, report.fileBaseName, termId);
+      await reportsApi.download(kind, id, format, report.fileBaseName, termId, options);
     } catch (err) {
       setDownloadError(extractErrorMessage(err, 'Rapor indirilemedi.'));
     } finally {
@@ -57,7 +63,7 @@ export const ReportPage: React.FC = () => {
           <button
             type="button"
             onClick={() => window.print()}
-            disabled={!report}
+            disabled={!report || isFetching}
             className="px-4 py-2 rounded-xl border border-gray-200 bg-white text-xs font-semibold flex items-center gap-1.5 hover:bg-gray-50 disabled:opacity-50"
           >
             <Printer className="w-4 h-4" aria-hidden="true" /> PDF olarak kaydet / Yazdır
@@ -65,7 +71,7 @@ export const ReportPage: React.FC = () => {
           <button
             type="button"
             onClick={() => download('docx')}
-            disabled={!report || busy !== null}
+            disabled={!report || busy !== null || isFetching}
             className="px-4 py-2 rounded-xl border border-gray-200 bg-white text-xs font-semibold flex items-center gap-1.5 hover:bg-gray-50 disabled:opacity-50"
           >
             <FileText className="w-4 h-4" aria-hidden="true" /> {busy === 'docx' ? 'Hazırlanıyor…' : 'Word indir'}
@@ -73,7 +79,7 @@ export const ReportPage: React.FC = () => {
           <button
             type="button"
             onClick={() => download('xlsx')}
-            disabled={!report || busy !== null}
+            disabled={!report || busy !== null || isFetching}
             className="px-4 py-2 rounded-xl bg-[#F5C518] text-gray-900 text-xs font-bold flex items-center gap-1.5 hover:bg-[#E0B10F] disabled:opacity-50"
           >
             <FileSpreadsheet className="w-4 h-4" aria-hidden="true" /> {busy === 'xlsx' ? 'Hazırlanıyor…' : 'Excel indir'}
@@ -113,6 +119,24 @@ export const ReportPage: React.FC = () => {
             {report.sections.map((s) => (
               <section key={s.heading} className="space-y-2 break-inside-avoid-page">
                 <h2 className="text-sm font-bold text-gray-900 border-l-4 border-[#F5C518] pl-2">{s.heading}</h2>
+                {kind === 'exam' && isScoreListSection(s.heading) && (
+                  <div className="print:hidden space-y-1">
+                    <label className="flex items-center gap-2 text-xs text-gray-700">
+                      <input
+                        type="checkbox"
+                        checked={hideIdentities}
+                        disabled={isFetching}
+                        onChange={(e) => setHideIdentities(e.target.checked)}
+                      />
+                      Öğrenci kimliklerini gizle
+                    </label>
+                    <p className="text-[11px] text-gray-500">
+                      {hideIdentities
+                        ? 'Liste anonimdir (Öğrenci 1, 2…). PDF, Word ve Excel çıktıları da anonim olur.'
+                        : 'Listede öğrenci numarası ve adı soyadı görünür; PDF, Word ve Excel çıktıları da kimlikli olur. Kişisel veridir, yalnızca yetkili kişilerle paylaşın.'}
+                    </p>
+                  </div>
+                )}
                 {s.paragraphs?.map((p) => (
                   <p key={p} className="text-xs text-gray-700">
                     {p}

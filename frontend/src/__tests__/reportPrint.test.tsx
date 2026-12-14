@@ -1,7 +1,7 @@
 // src/__tests__/reportPrint.test.tsx
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ExamAnalysisResponse, OfferingDto, StaffMemberDto, StudentExamDetailDto, StudentQuestionAnswerDto } from '../types';
@@ -215,5 +215,65 @@ describe('report page', () => {
     const block = await screen.findByTestId('report-signature');
     expect(within(block).getByText('Bölüm Başkanı')).toBeInTheDocument();
     expect(within(block).getByText('Prof. Dr. Zeynep Kaya')).toBeInTheDocument();
+  });
+});
+
+describe('exam report score list', () => {
+  const examReport = (identified: boolean) => ({
+    title: 'Sınav Başarı Analiz Raporu — Final',
+    header: [],
+    sections: [
+      identified
+        ? {
+            heading: 'Öğrenci puanları',
+            table: { columns: ['Sıra', 'Öğrenci No', 'Ad Soyad', 'Puan'], rows: [['1', '202100001', 'Ayşe Örnek', '90']] },
+          }
+        : {
+            heading: 'Öğrenci puanları (kimlikler gizlenmiştir)',
+            table: { columns: ['Öğrenci', 'Puan'], rows: [['Öğrenci 1', '90']] },
+          },
+    ],
+    fileBaseName: identified ? 'BIL301_Final_Sinav_Raporu_Kimlikli' : 'BIL301_Final_Sinav_Raporu',
+    signers: [],
+  });
+
+  it('is anonymous by default; unticking the box loads and downloads the list with identities', async () => {
+    reportsApi.get.mockImplementation(async (_k: string, _id: number, _t: number | undefined, o?: { showIdentities?: boolean }) =>
+      examReport(!!o?.showIdentities),
+    );
+    reportsApi.download.mockResolvedValue(undefined);
+    renderAt('/reports/exam/5', <ReportPage />, '/reports/:kind/:id');
+
+    const box = await screen.findByRole('checkbox', { name: 'Öğrenci kimliklerini gizle' });
+    expect(box).toBeChecked();
+    expect(screen.getByText('Öğrenci 1')).toBeInTheDocument();
+    expect(reportsApi.get).toHaveBeenLastCalledWith('exam', 5, undefined, { showIdentities: false });
+
+    fireEvent.click(box);
+    expect(await screen.findByText('Ayşe Örnek')).toBeInTheDocument();
+    expect(reportsApi.get).toHaveBeenLastCalledWith('exam', 5, undefined, { showIdentities: true });
+    expect(screen.getByRole('checkbox', { name: 'Öğrenci kimliklerini gizle' })).not.toBeChecked();
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /Excel indir/ })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: /Excel indir/ }));
+    await waitFor(() =>
+      expect(reportsApi.download).toHaveBeenCalledWith('exam', 5, 'xlsx', 'BIL301_Final_Sinav_Raporu_Kimlikli', undefined, {
+        showIdentities: true,
+      }),
+    );
+  });
+
+  it('is not offered on other reports', async () => {
+    reportsApi.get.mockResolvedValue({
+      title: 'Dönem Sonu Değerlendirme Raporu',
+      header: [],
+      sections: [{ heading: 'Özet', paragraphs: ['Metin'] }],
+      fileBaseName: 'donem',
+      signers: [],
+    });
+    renderAt('/reports/term/1', <ReportPage />, '/reports/:kind/:id');
+    expect(await screen.findByText('Dönem Sonu Değerlendirme Raporu')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Öğrenci kimliklerini gizle' })).toBeNull();
+    expect(reportsApi.get).toHaveBeenLastCalledWith('term', 1, undefined, undefined);
   });
 });

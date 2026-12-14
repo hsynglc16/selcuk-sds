@@ -11,7 +11,7 @@ namespace SelcukSDS.Api.Services.Reports;
 
 public interface IReportService
 {
-    Task<ServiceResult<ReportDocument>> ExamReportAsync(int examId, CancellationToken ct = default);
+    Task<ServiceResult<ReportDocument>> ExamReportAsync(int examId, bool showStudentIdentities = false, CancellationToken ct = default);
     Task<ServiceResult<ReportDocument>> TermReportAsync(int offeringId, CancellationToken ct = default);
     Task<ServiceResult<ReportDocument>> DepartmentReportAsync(int departmentId, int termId, CancellationToken ct = default);
     Task<ServiceResult<ReportDocument>> FacultyReportAsync(int termId, CancellationToken ct = default);
@@ -99,7 +99,14 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
         return signers.Count > 0 ? signers : [new ReportSigner(label, null, string.Empty)];
     }
 
-    public async Task<ServiceResult<ReportDocument>> ExamReportAsync(int examId, CancellationToken ct = default)
+    public const string AnonymousScoresHeading = "Öğrenci puanları (kimlikler gizlenmiştir)";
+    public const string IdentifiedScoresHeading = "Öğrenci puanları";
+
+    /// <param name="showStudentIdentities">
+    /// The score list carries student number and name instead of "Öğrenci 1, 2…". Callers are already allowed to see
+    /// identities (the term report lists them for the same scope); the anonymous list stays the default.
+    /// </param>
+    public async Task<ServiceResult<ReportDocument>> ExamReportAsync(int examId, bool showStudentIdentities = false, CancellationToken ct = default)
     {
         var analysis = await scoring.GetExamAnalysisAsync(examId, null, null, ct);
         if (!analysis.IsSuccess)
@@ -190,19 +197,22 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
             }
         }
 
-        // Aggregate report: student identities are hidden (yönerge §5 Öğrenci bazlı).
-        var ranked = a.Students
+        // Aggregate report: student identities are hidden by default (yönerge §5 Öğrenci bazlı).
+        var scored = a.Students
             .Where(s => s.FinalExamScore >= 0m)
             .OrderByDescending(s => s.FinalExamScore)
-            .Select((s, i) => (IReadOnlyList<string>)[$"Öğrenci {i + 1}", N(s.FinalExamScore)])
             .ToList();
-        sections.Add(new ReportSection("Öğrenci puanları (kimlikler gizlenmiştir)", Table: new ReportTable(["Öğrenci", "Puan"], ranked)));
+        sections.Add(showStudentIdentities
+            ? new ReportSection(IdentifiedScoresHeading, Table: new ReportTable(["Sıra", "Öğrenci No", "Ad Soyad", "Puan"],
+                scored.Select((s, i) => (IReadOnlyList<string>)[(i + 1).ToString(Tr), s.StudentNumber, s.FullName, N(s.FinalExamScore)]).ToList()))
+            : new ReportSection(AnonymousScoresHeading, Table: new ReportTable(["Öğrenci", "Puan"],
+                scored.Select((s, i) => (IReadOnlyList<string>)[$"Öğrenci {i + 1}", N(s.FinalExamScore)]).ToList())));
 
         var title = $"Sınav Başarı Analiz Raporu — {ExamTypeLabel(a.ExamType)}";
         var header = OfferingHeader(offering, ExamTypeLabel(a.ExamType));
         header.Add(new ReportField("Rapor durumu", StatusLabel(workflow?.Status ?? ReportStatus.Draft)));
         return ServiceResult<ReportDocument>.Ok(new ReportDocument(title, header, sections,
-            $"{offering.Course.CourseCode}_{a.ExamType}_Sinav_Raporu", OfferingSigners(offering)));
+            $"{offering.Course.CourseCode}_{a.ExamType}_Sinav_Raporu{(showStudentIdentities ? "_Kimlikli" : "")}", OfferingSigners(offering)));
     }
 
     public async Task<ServiceResult<ReportDocument>> TermReportAsync(int offeringId, CancellationToken ct = default)

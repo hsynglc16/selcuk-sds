@@ -15,8 +15,8 @@ public sealed class ReportsController(IReportService reports, IAccessScopeServic
 {
     [HttpGet("exams/{examId:int}")]
     [RequiresSubmittedReport]
-    public async Task<IActionResult> Exam(int examId, [FromQuery] string? format, CancellationToken ct) =>
-        Render(await reports.ExamReportAsync(examId, ct), format);
+    public async Task<IActionResult> Exam(int examId, [FromQuery] string? format, [FromQuery] bool showIdentities, CancellationToken ct) =>
+        Render(await reports.ExamReportAsync(examId, showIdentities, ct), format);
 
     [HttpGet("offerings/{offeringId:int}/term")]
     [RequiresSubmittedReport(termReport: true)]

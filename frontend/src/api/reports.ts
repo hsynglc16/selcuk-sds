@@ -27,11 +27,16 @@ export interface ReportDocument {
 
 export type ReportKind = 'exam' | 'term' | 'department' | 'faculty';
 
+export interface ReportOptions {
+  /** Exam report only: list scores with student number and name instead of "Öğrenci 1, 2…". */
+  showIdentities?: boolean;
+}
+
 /** Backend URL of a report; format undefined = JSON for the printable page. */
-export function reportUrl(kind: ReportKind, id: number, termId?: number): string {
+export function reportUrl(kind: ReportKind, id: number, termId?: number, options?: ReportOptions): string {
   switch (kind) {
     case 'exam':
-      return `/reports/exams/${id}`;
+      return `/reports/exams/${id}${options?.showIdentities ? '?showIdentities=true' : ''}`;
     case 'term':
       return `/reports/offerings/${id}/term`;
     case 'department':
@@ -46,10 +51,17 @@ function withFormat(url: string, format: string): string {
 }
 
 export const reportsApi = {
-  get: async (kind: ReportKind, id: number, termId?: number): Promise<ReportDocument> =>
-    (await apiClient.get<ReportDocument>(reportUrl(kind, id, termId))).data,
-  download: async (kind: ReportKind, id: number, format: 'docx' | 'xlsx', fileBaseName: string, termId?: number) => {
-    const { data } = await apiClient.get(withFormat(reportUrl(kind, id, termId), format), { responseType: 'blob' });
+  get: async (kind: ReportKind, id: number, termId?: number, options?: ReportOptions): Promise<ReportDocument> =>
+    (await apiClient.get<ReportDocument>(reportUrl(kind, id, termId, options))).data,
+  download: async (
+    kind: ReportKind,
+    id: number,
+    format: 'docx' | 'xlsx',
+    fileBaseName: string,
+    termId?: number,
+    options?: ReportOptions
+  ) => {
+    const { data } = await apiClient.get(withFormat(reportUrl(kind, id, termId, options), format), { responseType: 'blob' });
     saveBlob(data as Blob, `${fileBaseName}.${format}`);
   },
 };
