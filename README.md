@@ -83,13 +83,14 @@ Tüm gizli değerler **ortam değişkeni** ya da `dotnet user-secrets` ile veril
 ### Başlangıç hesapları ve şifre politikası
 
 Canlı (demo olmayan) kurulumda Teknoloji Fakültesi ve 5 bölümü oluşturulurken şu hesaplar da açılır (dekan ve
-bölüm başkanları selcuk.edu.tr telefon rehberindeki görev bilgisinden; rehberde başkanı olmayan bölümler için rol hesabı):
+bölüm başkanları selcuk.edu.tr telefon rehberi ile bölümlerin yönetim sayfalarından):
 
 - `hkahramanli@selcuk.edu.tr` — Dekanlık (Prof. Dr. Humar Kahramanlı Örnek)
 - `basciftci@selcuk.edu.tr` — Bilgisayar Mühendisliği Bölüm Başkanı (Prof. Dr. Fatih Başçiftçi)
 - `isaritas@selcuk.edu.tr` — Elektrik-Elektronik Mühendisliği Bölüm Başkanı (Prof. Dr. İsmail Sarıtaş)
-- `mm.baskan@selcuk.edu.tr`, `mek.baskan@selcuk.edu.tr`, `mmm.baskan@selcuk.edu.tr` — Makine, Mekatronik, Metalurji ve
-  Malzeme Mühendisliği Bölüm Başkanı
+- `sneseli@selcuk.edu.tr` — Makine Mühendisliği Bölüm Başkanı (Prof. Dr. Süleyman Neşeli)
+- `aliyasar@selcuk.edu.tr` — Mekatronik Mühendisliği Bölüm Başkanı (Doç. Dr. Ali Yaşar)
+- `macarer@selcuk.edu.tr` — Metalurji ve Malzeme Mühendisliği Bölüm Başkanı (Prof. Dr. Mustafa Acarer)
 - `sistem.admin@selcuk.edu.tr` — Sistem Admini (Bilgi İşlem)
 
 Dekan ve başkanlar yalnızca bölümlerin oluşturulduğu açılışta açılır; Sistem Admini sonradan silerse yeniden açılmaz.

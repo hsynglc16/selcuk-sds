@@ -97,16 +97,16 @@ public static class DbSeeder
     }
 
     /// <summary>
-    /// Department heads opened with the organisation: real heads from the selcuk.edu.tr phone directory (duty "Bölüm
-    /// Başkanı"); departments whose head the directory does not list get a role account to be updated later.
+    /// Department heads opened with the organisation, from selcuk.edu.tr: the phone directory (duty "Bölüm Başkanı") for
+    /// BM and EEM, the department "Yönetim" / "Bölüm Başkanı Mesajı" pages for MM, MEK and MMM; e-mails from the directory.
     /// </summary>
     internal static readonly (string Code, string Email, string FullName, string? Title)[] InitialDepartmentHeads =
     [
         ("BM", "basciftci@selcuk.edu.tr", "Fatih Başçiftçi", "Prof. Dr."),
         ("EEM", "isaritas@selcuk.edu.tr", "İsmail Sarıtaş", "Prof. Dr."),
-        ("MM", "mm.baskan@selcuk.edu.tr", "Makine Mühendisliği Bölüm Başkanı", null),
-        ("MEK", "mek.baskan@selcuk.edu.tr", "Mekatronik Mühendisliği Bölüm Başkanı", null),
-        ("MMM", "mmm.baskan@selcuk.edu.tr", "Metalurji ve Malzeme Mühendisliği Bölüm Başkanı", null)
+        ("MM", "sneseli@selcuk.edu.tr", "Süleyman Neşeli", "Prof. Dr."),
+        ("MEK", "aliyasar@selcuk.edu.tr", "Ali Yaşar", "Doç. Dr."),
+        ("MMM", "macarer@selcuk.edu.tr", "Mustafa Acarer", "Prof. Dr.")
     ];
 
     /// <summary>
