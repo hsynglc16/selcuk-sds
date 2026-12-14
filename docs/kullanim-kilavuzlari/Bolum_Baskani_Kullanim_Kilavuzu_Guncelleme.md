@@ -18,3 +18,35 @@ tercihinizle işaretli gelir; işareti kaldırıp kapatırsanız tur girişte ye
 
 Turun dışında ekranlardaki **(?)** simgelerine basarak o bölümde ne yapılacağını okuyabilirsiniz; panellerin sekmelerinde
 içeriğin üstünde kısa bir ipucu satırı da bulunur.
+
+## Toplu giriş bilgisi gönderme
+
+Personele tek tek geçici şifre vermek yerine birden çok kişiye aynı anda giriş bilgisi gönderebilirsiniz.
+
+1. **Bölüm Paneli → Kullanıcılar** sekmesini açın.
+2. Satır başındaki kutularla kişileri seçin. Başlıktaki kutu görünen tüm personeli seçer; **Şifre değişikliği
+   bekleyenleri seç** henüz şifresini belirlememiş olanları seçer. Pasif hesaplar, kendi hesabınız, Dekanlık ve başkan
+   hesapları ile Dekanlık'ın açtığı başkan adayları seçilemez; bu hesapları Dekanlık yönetir.
+3. **Giriş bilgisi gönder (N)** düğmesine basın. Açılan pencere ne olacağını söyler; **Gönder** ile onaylayın.
+
+Her kişiye **48 saat geçerli, yalnızca bir girişte kullanılabilen** bir şifre üretilir ve kişinin önceki şifresi geçersiz
+olur. Kişi bu şifreyle girdiğinde yeni şifresini belirlemeden başka sayfaya geçemez; bu ekranda mevcut şifre sorulmaz.
+
+- **E-posta sunucusu (SMTP) tanımlıysa** şifre kişinin sistemde kayıtlı e-posta adresine gider.
+- **SMTP tanımlı değilse** şifreler size liste olarak verilir. Pencereyi kapatmadan **CSV indir** (Excel'de açılır) ya da
+  **Yazdır / PDF** ile kaydedin ve kişilere güvenli yoldan iletin. Şifreler yalnızca bu pencerede bir kez gösterilir.
+- SMTP tanımlı olsa da e-postası **doğrulanmamış** kişilerin (Bologna'dan açılıp personel rehberinde bulunamayan, adresi
+  sistemce uydurulmuş hesaplar) ve e-postası gönderilemeyenlerin şifresi listeye düşer. Bu kişilerin adresini düzeltin ya
+  da **E-postaları Personel Rehberinden Güncelle** ile güncelleyin. Bu özellikten önce Bologna'dan açılmış tüm hesaplar da
+  doğrulanmamış sayılır; rehber güncellemesi adresini doğruladığı kişilerin işaretini kaldırır, rehberde bulunamayanların
+  şifresi listeye düşmeye devam eder.
+
+Her verilen şifre, başarısız e-posta, tek kullanımlık şifreyle giriş ve şifrenin belirlenmesi İşlem Kayıtları'na yazılır;
+şifrenin kendisi hiçbir kayda yazılmaz.
+
+## Zorunlu şifre değişimi
+
+Geçici veya tek kullanımlık şifreyle giriş yaptığınızda sistem sizi **Şifre Değiştir** ekranına götürür ve yeni şifrenizi
+belirlemeden başka hiçbir sayfaya geçemezsiniz. Bu zorunlu ekranda **mevcut şifre sorulmaz**: yalnızca **Yeni Şifre** ve
+**Yeni Şifre (Tekrar)** alanlarını doldurursunuz. Yeni şifre en az 8 karakter olmalı, harf ve rakam içermeli ve geçici
+şifreyle aynı olmamalıdır. Menüden açılan normal **Şifre Değiştir** ekranı ise mevcut şifrenizi sormaya devam eder.

@@ -22,6 +22,18 @@ services:
         value: bm.baskan@selcuk.edu.tr
       - key: Gemini__ApiKey
         sync: false
+      - key: Smtp__Host
+        sync: false
+      - key: Smtp__Port
+        sync: false
+      - key: Smtp__Username
+        sync: false
+      - key: Smtp__Password
+        sync: false
+      - key: Smtp__From
+        sync: false
+      - key: Smtp__LoginUrl
+        sync: false
       - key: Swagger__Enabled
         value: "false"
 

@@ -29,11 +29,10 @@ export const ChangePasswordPage: React.FC = () => {
 
     setLoading(true);
     try {
-      const response = await authApi.changePassword(
-        currentPassword,
-        newPassword,
-        confirmNewPassword
-      );
+      // Forced change: the user just signed in with the temporary password, so it is not asked again.
+      const response = isForced
+        ? await authApi.setInitialPassword(newPassword, confirmNewPassword)
+        : await authApi.changePassword(currentPassword, newPassword, confirmNewPassword);
       setSession(response);
       navigate('/dashboard', { replace: true });
     } catch (err) {
@@ -73,7 +72,7 @@ export const ChangePasswordPage: React.FC = () => {
               <span>
                 <strong>Zorunlu Şifre Değişikliği:</strong> İlk girişiniz olduğu veya şifreniz
                 yönetici tarafından sıfırlandığı için devam etmeden önce yeni bir şifre
-                belirlemelisiniz.
+                belirlemelisiniz. Mevcut şifreniz sorulmaz.
               </span>
             </div>
           )}
@@ -86,20 +85,40 @@ export const ChangePasswordPage: React.FC = () => {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-gray-800 mb-1.5">
-                Mevcut Şifre
-              </label>
-              <div className="relative">
+            {!isForced && (
+              <div>
+                <label htmlFor="current-password" className="block text-xs font-semibold text-gray-800 mb-1.5">
+                  Mevcut Şifre
+                </label>
                 <input
+                  id="current-password"
                   type={showPasswords ? 'text' : 'password'}
                   required
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   className="w-full rounded-xl bg-gray-50 border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#F5C518] focus:bg-white"
                 />
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="new-password" className="block text-xs font-semibold text-gray-800 mb-1.5">
+                Yeni Şifre
+              </label>
+              <div className="relative">
+                <input
+                  id="new-password"
+                  type={showPasswords ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="En az 8 karakter, harf ve rakam"
+                  className="w-full rounded-xl bg-gray-50 border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#F5C518] focus:bg-white"
+                />
                 <button
                   type="button"
+                  aria-label={showPasswords ? 'Şifreleri gizle' : 'Şifreleri göster'}
                   onClick={() => setShowPasswords((p) => !p)}
                   className="absolute inset-y-0 right-0 px-3 text-gray-500 hover:text-gray-800"
                 >
@@ -109,25 +128,11 @@ export const ChangePasswordPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-800 mb-1.5">
-                Yeni Şifre
-              </label>
-              <input
-                type={showPasswords ? 'text' : 'password'}
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="En az 8 karakter, harf ve rakam"
-                className="w-full rounded-xl bg-gray-50 border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#F5C518] focus:bg-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-800 mb-1.5">
+              <label htmlFor="confirm-password" className="block text-xs font-semibold text-gray-800 mb-1.5">
                 Yeni Şifre (Tekrar)
               </label>
               <input
+                id="confirm-password"
                 type={showPasswords ? 'text' : 'password'}
                 required
                 minLength={8}

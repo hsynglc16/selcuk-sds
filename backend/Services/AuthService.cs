@@ -4,6 +4,7 @@ using SelcukSDS.Api.Contracts;
 using SelcukSDS.Api.Data;
 using SelcukSDS.Api.Domain;
 using SelcukSDS.Api.Domain.Entities;
+using SelcukSDS.Api.Services.Audit;
 
 namespace SelcukSDS.Api.Services;
 
@@ -12,6 +13,12 @@ public interface IAuthService
     Task<ServiceResult<LoginResponse>> LoginAsync(LoginRequest request, CancellationToken ct = default);
 
     Task<ServiceResult<LoginResponse>> ChangePasswordAsync(int userId, ChangePasswordRequest request, CancellationToken ct = default);
+
+    /// <summary>
+    /// Zorunlu şifre değişimi: geçici şifreyle giriş yapmış kullanıcı mevcut şifreyi girmeden yeni şifresini belirler.
+    /// Yalnızca <c>MustChangePassword</c> açıkken çalışır.
+    /// </summary>
+    Task<ServiceResult<LoginResponse>> SetInitialPasswordAsync(int userId, SetInitialPasswordRequest request, CancellationToken ct = default);
 
     /// <summary>Kullanıcı varsa ve bekleyen talebi yoksa yeni bir <c>Pending</c> talep oluşturur. Hesap varlığını dışarı sızdırmaz.</summary>
     Task RequestPasswordResetAsync(string email, CancellationToken ct = default);
@@ -55,7 +62,92 @@ public sealed class AuthService(
                 ErrorCodes.TempPasswordExpired);
         }
 
+        if (user.MustChangePassword && user.TempPasswordSingleUse)
+        {
+            if (user.TempPasswordUsedAt is not null)
+            {
+                return ServiceResult<LoginResponse>.Fail(
+                    ServiceErrorType.Unauthorized,
+                    "Bu tek kullanımlık şifre daha önce kullanıldı. Bölüm başkanınızdan yeni giriş bilgisi isteyin.",
+                    ErrorCodes.TempPasswordUsed);
+            }
+
+            // Consumed by this sign-in. The security stamp stays: the token issued below must remain valid.
+            user.TempPasswordUsedAt = DateTime.UtcNow;
+            db.AuditLogs.Add(new AuditLog
+            {
+                OccurredAt = DateTime.UtcNow,
+                ActorUserId = user.Id,
+                Action = AuditActions.OneTimePasswordUsed,
+                EntityType = nameof(User),
+                EntityId = user.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                DepartmentId = user.HomeDepartmentId
+            });
+            await db.SaveChangesAsync(ct);
+        }
+
         return ServiceResult<LoginResponse>.Ok(await BuildLoginResponseAsync(user, ct));
+    }
+
+    public async Task<ServiceResult<LoginResponse>> SetInitialPasswordAsync(int userId, SetInitialPasswordRequest request, CancellationToken ct = default)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (user is null)
+        {
+            return ServiceResult<LoginResponse>.Fail(ServiceErrorType.Unauthorized, "Kullanıcı bulunamadı.");
+        }
+
+        if (!user.MustChangePassword)
+        {
+            return ServiceResult<LoginResponse>.Fail(ServiceErrorType.Conflict,
+                "Şifre değişikliği zorunlu değil. Şifrenizi mevcut şifrenizle birlikte değiştirin.");
+        }
+
+        if (user.TempPasswordExpiresAt is { } expiresAt && expiresAt < DateTime.UtcNow)
+        {
+            return ServiceResult<LoginResponse>.Fail(ServiceErrorType.Unauthorized,
+                "Geçici şifrenizin süresi doldu. Lütfen yeni bir şifre sıfırlama talebi oluşturun.", ErrorCodes.TempPasswordExpired);
+        }
+
+        if (request.NewPassword != request.ConfirmNewPassword)
+        {
+            return ServiceResult<LoginResponse>.Fail(ServiceErrorType.Validation, "Yeni şifreler eşleşmiyor.");
+        }
+
+        if (PasswordRules.Validate(request.NewPassword) is { } policyError)
+        {
+            return ServiceResult<LoginResponse>.Fail(ServiceErrorType.Validation, policyError);
+        }
+
+        if (hasher.Verify(request.NewPassword, user.PasswordHash))
+        {
+            return ServiceResult<LoginResponse>.Fail(ServiceErrorType.Validation, "Yeni şifre geçici şifreyle aynı olamaz.");
+        }
+
+        SetPassword(user, request.NewPassword);
+        db.AuditLogs.Add(new AuditLog
+        {
+            OccurredAt = DateTime.UtcNow,
+            ActorUserId = user.Id,
+            Action = AuditActions.InitialPasswordSet,
+            EntityType = nameof(User),
+            EntityId = user.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            DepartmentId = user.HomeDepartmentId
+        });
+        await db.SaveChangesAsync(ct);
+
+        logger.LogInformation("Kullanıcı {UserId} zorunlu şifre değişimini tamamladı.", user.Id);
+        return ServiceResult<LoginResponse>.Ok(await BuildLoginResponseAsync(user, ct));
+    }
+
+    private void SetPassword(User user, string newPassword)
+    {
+        user.PasswordHash = hasher.Hash(newPassword);
+        user.MustChangePassword = false;
+        user.TempPasswordExpiresAt = null;
+        user.TempPasswordSingleUse = false;
+        user.TempPasswordUsedAt = null;
+        user.SecurityStamp = SecurityStamps.New();
     }
 
     public async Task<ServiceResult<LoginResponse>> ChangePasswordAsync(int userId, ChangePasswordRequest request, CancellationToken ct = default)
@@ -86,10 +178,7 @@ public sealed class AuthService(
             return ServiceResult<LoginResponse>.Fail(ServiceErrorType.Validation, "Yeni şifre mevcut şifreyle aynı olamaz.");
         }
 
-        user.PasswordHash = hasher.Hash(request.NewPassword);
-        user.MustChangePassword = false;
-        user.TempPasswordExpiresAt = null;
-        user.SecurityStamp = SecurityStamps.New();
+        SetPassword(user, request.NewPassword);
         await db.SaveChangesAsync(ct);
 
         logger.LogInformation("Kullanıcı {UserId} şifresini değiştirdi.", user.Id);

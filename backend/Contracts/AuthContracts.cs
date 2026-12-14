@@ -25,6 +25,17 @@ public sealed class ChangePasswordRequest
     public string ConfirmNewPassword { get; set; } = string.Empty;
 }
 
+/// <summary>Zorunlu şifre değişimi: mevcut (geçici) şifre sorulmaz.</summary>
+public sealed class SetInitialPasswordRequest
+{
+    [Required(ErrorMessage = "Yeni şifre zorunludur.")]
+    public string NewPassword { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Yeni şifre tekrarı zorunludur.")]
+    [Compare(nameof(NewPassword), ErrorMessage = "Yeni şifreler eşleşmiyor.")]
+    public string ConfirmNewPassword { get; set; } = string.Empty;
+}
+
 public sealed class ForgotPasswordRequest
 {
     [Required(ErrorMessage = "E-posta zorunludur.")]

@@ -47,6 +47,16 @@ export interface SystemInfoDto {
   serverTimeUtc: string;
 }
 
+/** SMTP (e-posta) durumu; kullanıcı adı ve şifre hiçbir zaman dönmez. */
+export interface SmtpStatusDto {
+  configured: boolean;
+  host?: string | null;
+  port: number;
+  from?: string | null;
+  enableSsl: boolean;
+  loginUrlSet: boolean;
+}
+
 export interface CreateManagerPayload {
   fullName: string;
   email: string;
@@ -94,6 +104,7 @@ export const systemAdminApi = {
   testBologna: async (payload: { baseUrl?: string; programId?: string }) =>
     (await apiClient.post<BolognaSourceTestDto>(`${base}/bologna-settings/test`, payload)).data,
   systemInfo: async () => (await apiClient.get<SystemInfoDto>(`${base}/system-info`)).data,
+  emailStatus: async () => (await apiClient.get<SmtpStatusDto>(`${base}/email-status`)).data,
 };
 
 export const AI_KEY_SOURCE_LABELS: Record<AiKeySource, string> = {

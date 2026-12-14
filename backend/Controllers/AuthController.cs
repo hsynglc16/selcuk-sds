@@ -28,6 +28,18 @@ public sealed class AuthController(IAuthService authService, ICurrentUser curren
     public async Task<ActionResult<LoginResponse>> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct) =>
         FromResult(await authService.ChangePasswordAsync(currentUser.RequireUserId(), request, ct));
 
+    /// <summary>
+    /// Zorunlu şifre değişimi (geçici veya tek kullanımlık şifreyle girişten sonra): mevcut şifre sorulmaz.
+    /// Yalnızca MustChangePassword açıkken çalışır; normal değişiklik için change-password kullanılır.
+    /// </summary>
+    [HttpPost("set-initial-password")]
+    [Authorize]
+    [AllowWhilePasswordChangeRequired]
+    [ProducesResponseType<LoginResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<LoginResponse>> SetInitialPassword([FromBody] SetInitialPasswordRequest request, CancellationToken ct) =>
+        FromResult(await authService.SetInitialPasswordAsync(currentUser.RequireUserId(), request, ct));
+
     /// <summary>Şifre sıfırlama talebi (Pending) oluşturur. Hesap varlığı ifşa edilmez.</summary>
     [HttpPost("forgot-password")]
     [AllowAnonymous]

@@ -18,3 +18,23 @@ tercihinizle işaretli gelir; işareti kaldırıp kapatırsanız tur girişte ye
 
 Turun dışında ekranlardaki **(?)** simgelerine basarak o bölümde ne yapılacağını okuyabilirsiniz; panellerin sekmelerinde
 içeriğin üstünde kısa bir ipucu satırı da bulunur.
+
+## E-posta (SMTP) ayarı
+
+Bölüm başkanlarının "Giriş bilgisi gönder" işlemi, SMTP tanımlıysa tek kullanımlık şifreleri e-postayla gönderir; tanımlı
+değilse şifreleri başkana CSV/PDF liste olarak verir. SMTP ayarları yalnızca sunucu ortam değişkenlerinden okunur;
+depoya veya veritabanına yazılmaz:
+
+| Değişken | Açıklama |
+| --- | --- |
+| `Smtp__Host` | SMTP sunucusu (zorunlu) |
+| `Smtp__Port` | Port (varsayılan 587) |
+| `Smtp__Username`, `Smtp__Password` | Kimlik bilgileri (sunucu istiyorsa) |
+| `Smtp__From` | Gönderen adresi (zorunlu) |
+| `Smtp__FromName` | Gönderen adı (varsayılan "Sınav Değerlendirme Sistemi") |
+| `Smtp__EnableSsl` | TLS/SSL (varsayılan açık) |
+| `Smtp__LoginUrl` | E-postaya yazılacak giriş sayfası adresi (isteğe bağlı) |
+
+**Sistem Bilgisi** sekmesindeki **E-posta (SMTP)** satırı durumu gösterir: "Yapılandırılmış" ise sunucu, gönderen ve SSL
+bilgisi listelenir; kullanıcı adı ve şifre hiçbir zaman gösterilmez. Değişiklik için ortam değişkenlerini güncelleyip
+uygulamayı yeniden başlatın.

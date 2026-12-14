@@ -44,6 +44,8 @@ import type {
   SaveUserRequest,
   CreateHeadAccountRequest,
   UpdateFacultyAccountRequest,
+  CredentialDeliveryDto,
+  SendLoginCredentialsResponse,
   ScoresOverviewResponse,
   TemporaryPasswordResponse,
   TermDto,
@@ -280,6 +282,15 @@ export const authApi = {
     return data;
   },
 
+  /** Zorunlu şifre değişimi (geçici / tek kullanımlık şifreyle girişten sonra): mevcut şifre sorulmaz. */
+  setInitialPassword: async (newPassword: string, confirmNewPassword: string): Promise<LoginResponse> => {
+    const { data } = await apiClient.post<LoginResponse>('/auth/set-initial-password', {
+      newPassword,
+      confirmNewPassword,
+    });
+    return data;
+  },
+
   forgotPassword: async (email: string): Promise<{ message: string }> => {
     const { data } = await apiClient.post<{ message: string }>('/auth/forgot-password', { email });
     return data;
@@ -401,6 +412,19 @@ export const usersApi = {
   },
   resetPassword: async (id: number): Promise<TemporaryPasswordResponse> => {
     const { data } = await apiClient.post<TemporaryPasswordResponse>(`/users/${id}/reset-password`);
+    return data;
+  },
+  credentialDelivery: async (): Promise<CredentialDeliveryDto> => {
+    const { data } = await apiClient.get<CredentialDeliveryDto>('/users/credential-delivery');
+    return data;
+  },
+  /** Bulk single-use credentials: e-mailed when SMTP is set up, otherwise returned once for a downloadable list. */
+  sendLoginCredentials: async (userIds: number[]): Promise<SendLoginCredentialsResponse> => {
+    const { data } = await apiClient.post<SendLoginCredentialsResponse>(
+      '/users/send-login-credentials',
+      { userIds },
+      { timeout: 120000 }
+    );
     return data;
   },
 };

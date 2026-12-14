@@ -111,3 +111,10 @@ kaldıramaz. Ders açma ve ekip atama bölüm başkanının işidir.
 Aktif başkanı olmayan bir bölümde (ör. yeni açılan veya başkanı kaldırılan bölüm) Bölüm Paneli işlerini kimse
 yapamaz: personel hesapları, personelin şifre talepleri, ders kataloğu, Bologna aktarımı ve ders açılışı bekler.
 Bu yüzden bölüm açıldığında veya başkan değiştiğinde **Kurumsal Roller**'den hemen yeni başkan atayın.
+
+## Zorunlu şifre değişimi
+
+Geçici veya tek kullanımlık şifreyle giriş yaptığınızda sistem sizi **Şifre Değiştir** ekranına götürür ve yeni şifrenizi
+belirlemeden başka hiçbir sayfaya geçemezsiniz. Bu zorunlu ekranda **mevcut şifre sorulmaz**: yalnızca **Yeni Şifre** ve
+**Yeni Şifre (Tekrar)** alanlarını doldurursunuz. Yeni şifre en az 8 karakter olmalı, harf ve rakam içermeli ve geçici
+şifreyle aynı olmamalıdır. Menüden açılan normal **Şifre Değiştir** ekranı ise mevcut şifrenizi sormaya devam eder.

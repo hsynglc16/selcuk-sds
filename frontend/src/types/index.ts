@@ -386,6 +386,33 @@ export interface SaveUserRequest {
   homeDepartmentId: number;
 }
 
+/** Toplu giriş bilgisi: e-postayla mı gidecek, liste olarak mı indirilecek. */
+export interface CredentialDeliveryDto {
+  emailEnabled: boolean;
+  validHours: number;
+}
+
+export type LoginCredentialStatus = 'Emailed' | 'InList' | 'Skipped';
+
+export interface LoginCredentialResultDto {
+  userId: number;
+  fullName: string;
+  email: string;
+  status: LoginCredentialStatus;
+  reason?: string | null;
+  /** Only for "InList" rows, returned once. */
+  temporaryPassword?: string | null;
+  expiresAt?: string | null;
+}
+
+export interface SendLoginCredentialsResponse {
+  emailEnabled: boolean;
+  emailed: number;
+  listed: number;
+  skipped: number;
+  results: LoginCredentialResultDto[];
+}
+
 /** Dekanlık: kurumsal hesabı düzenleme; kadro bölümü isteğe bağlıdır. */
 export interface UpdateFacultyAccountRequest {
   personnelId: string;

@@ -37,7 +37,8 @@ public class BolognaTermSetupTests
         var item = Assert.Single(result.Results);
         Assert.True(item.UserCreated);
         Assert.True(item.Warning is null || !item.Warning.Contains("rehber"));
-        Assert.Equal("sservi@selcuk.edu.tr", (await f.Db.Users.SingleAsync(u => u.FullName == "Sema Servi")).Email);
+        var sema = await f.Db.Users.SingleAsync(u => u.FullName == "Sema Servi");
+        Assert.Equal(("sservi@selcuk.edu.tr", false), (sema.Email, sema.EmailIsPlaceholder));
     }
 
     [Fact]
@@ -67,6 +68,9 @@ public class BolognaTermSetupTests
         Assert.Equal(3, await f.Db.AuditLogs.CountAsync(a => a.Action == AuditActions.StaffAssigned));
         // Sema Servi is not in this directory: one placeholder e-mail, one warning.
         Assert.Contains("personel rehberinde bulunamadı", item.Warning);
+        // The placeholder is flagged so no login credentials are ever e-mailed to it; directory addresses are not.
+        Assert.True((await f.Db.Users.SingleAsync(u => u.FullName == "Sema Servi")).EmailIsPlaceholder);
+        Assert.False(ahmet.EmailIsPlaceholder);
     }
 
     [Fact]

@@ -109,7 +109,7 @@ export function buildTourSteps(profile: MeProfileDto | null | undefined): TourSt
         title: 'Bölüm Paneli',
         where: 'Üst menü → Bölüm Paneli',
         lines: [
-          'Kullanıcılar: bölümünüzdeki öğretim elemanlarına hesap açın, düzenleyin, geçici şifre verin.',
+          'Kullanıcılar: bölümünüzdeki öğretim elemanlarına hesap açın, düzenleyin; birden çok kişiyi seçip “Giriş bilgisi gönder” ile tek kullanımlık şifre gönderin.',
           'Şifre Talepleri: bölümünüzdeki personelin şifre sıfırlama taleplerini onaylayın veya reddedin.',
           'Katalog Dersler: dersleri Bologna’dan aktarın, farkları inceleyip onaylayın; öğrenme çıktısı sürümlerini görün.',
         ],

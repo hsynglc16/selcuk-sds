@@ -40,9 +40,12 @@ public static class UserAccounts
         return null;
     }
 
-    /// <summary>The account holds an active Dekanlık or Bölüm Başkanı role: a department head may not manage it.</summary>
-    public static readonly Expression<Func<User, bool>> HasInstitutionalRole =
-        u => u.RoleAssignments.Any(a => a.RevokedAt == null);
+    /// <summary>
+    /// Accounts a department head may not manage: active Dekanlık / Bölüm Başkanı roles and head candidates opened by the
+    /// Dekanlık (otherwise an outgoing head could set the password of their replacement before the role is assigned).
+    /// </summary>
+    public static readonly Expression<Func<User, bool>> ProtectedFromHeads =
+        u => u.IsHeadCandidate || u.RoleAssignments.Any(a => a.RevokedAt == null);
 
     /// <summary>
     /// Password reset requests the Dekanlık processes: institutional accounts, head candidates opened by the Dekanlık and

@@ -69,6 +69,7 @@ public sealed class UsersController(
             var email = EmailNormalizer.Normalize(entry.Email);
             if (email == user.Email)
             {
+                user.EmailIsPlaceholder = false;
                 alreadyCorrect++;
                 continue;
             }
@@ -81,6 +82,7 @@ public sealed class UsersController(
 
             var old = new { user.Email };
             user.Email = email;
+            user.EmailIsPlaceholder = false;
             audit.Record(AuditActions.UserUpdated, nameof(User), user.Id, oldValues: old,
                 newValues: new { user.Email, Source = "StaffDirectory", entry.ProfileUrl }, departmentId: departmentId);
             updated++;
@@ -193,6 +195,8 @@ public sealed class UsersController(
         }
 
         var old = new { user.Email, user.PersonnelId, user.FullName, user.Title, user.HomeDepartmentId };
+        var newEmail = EmailNormalizer.Normalize(request.Email);
+        if (newEmail != user.Email) user.EmailIsPlaceholder = false;
         user.PersonnelId = request.PersonnelId.Trim();
         user.FullName = request.FullName.Trim();
         user.Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim();
@@ -297,9 +301,9 @@ public sealed class UsersController(
     /// </summary>
     private async Task<ActionResult?> DenyInstitutionalAsync(int userId, CancellationToken ct) =>
         userId != currentUser.RequireUserId() &&
-        await db.Users.Where(UserAccounts.HasInstitutionalRole).AnyAsync(u => u.Id == userId, ct)
+        await db.Users.Where(UserAccounts.ProtectedFromHeads).AnyAsync(u => u.Id == userId, ct)
             ? Failure(ServiceErrorType.Forbidden,
-                "Bölüm başkanı ve Dekanlık hesapları Bölüm Paneli'nden yönetilemez; Dekanlık Paneli veya Sistem Admini yönetir.",
+                "Bölüm başkanı, başkan adayı ve Dekanlık hesapları Bölüm Paneli'nden yönetilemez; Dekanlık Paneli veya Sistem Admini yönetir.",
                 ErrorCodes.ForbiddenScope)
             : null;
 

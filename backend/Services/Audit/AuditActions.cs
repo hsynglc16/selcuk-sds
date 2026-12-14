@@ -46,4 +46,8 @@ public static class AuditActions
     public const string TermReportSubmitted = "TermReportSubmitted";
     public const string TermReportRevisionRequested = "TermReportRevisionRequested";
     public const string TermEvaluationSaved = "TermEvaluationSaved";
+    public const string LoginCredentialsIssued = "LoginCredentialsIssued";
+    public const string LoginCredentialsEmailFailed = "LoginCredentialsEmailFailed";
+    public const string OneTimePasswordUsed = "OneTimePasswordUsed";
+    public const string InitialPasswordSet = "InitialPasswordSet";
 }

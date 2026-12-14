@@ -1610,6 +1610,9 @@ namespace SelcukSDS.Api.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<bool>("EmailIsPlaceholder")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -1649,6 +1652,12 @@ namespace SelcukSDS.Api.Data.Migrations
                         .HasColumnType("character varying(64)");
 
                     b.Property<DateTime?>("TempPasswordExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("TempPasswordSingleUse")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("TempPasswordUsedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Title")

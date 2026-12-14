@@ -139,6 +139,7 @@ public sealed class FacultyAccountsController(
         }
 
         var old = new { user.Email, user.PersonnelId, user.FullName, user.Title, user.HomeDepartmentId };
+        if (EmailNormalizer.Normalize(request.Email) != user.Email) user.EmailIsPlaceholder = false;
         user.PersonnelId = request.PersonnelId.Trim();
         user.FullName = request.FullName.Trim();
         user.Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim();

@@ -27,6 +27,21 @@ public class User
     /// <summary>Geçici şifrenin son geçerlilik anı (UTC). Kalıcı şifrede null.</summary>
     public DateTime? TempPasswordExpiresAt { get; set; }
 
+    /// <summary>
+    /// Geçici şifre toplu "Giriş bilgisi gönder" ile verildi: yalnızca bir girişte kullanılabilir (diğer geçici
+    /// şifreler süre bitene kadar tekrar kullanılabilir).
+    /// </summary>
+    public bool TempPasswordSingleUse { get; set; }
+
+    /// <summary>Tek kullanımlık geçici şifreyle ilk giriş anı (UTC); doluysa aynı şifreyle bir daha giriş yapılamaz.</summary>
+    public DateTime? TempPasswordUsedAt { get; set; }
+
+    /// <summary>
+    /// E-posta personel rehberinden alınamadığı için Bologna dönem kurulumunda uydurulan adres. Bu adrese giriş
+    /// bilgisi gönderilmez; başkan adresi düzeltince veya rehberden güncellenince temizlenir.
+    /// </summary>
+    public bool EmailIsPlaceholder { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     /// <summary>

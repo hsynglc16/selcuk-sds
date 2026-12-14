@@ -99,6 +99,36 @@ public sealed record CreateUserResponse(UserDto User, string TemporaryPassword, 
 
 public sealed record TemporaryPasswordResponse(int UserId, string TemporaryPassword, DateTime ExpiresAt);
 
+// ---------- Toplu giriş bilgisi ----------
+
+/// <summary>Bölüm başkanı: seçilen personele tek kullanımlık giriş bilgisi.</summary>
+public sealed class SendLoginCredentialsRequest
+{
+    public List<int>? UserIds { get; set; }
+}
+
+/// <summary>Gönderimden önce arayüzün ne olacağını söyleyebilmesi için: e-posta mı, indirilecek liste mi.</summary>
+public sealed record CredentialDeliveryDto(bool EmailEnabled, int ValidHours);
+
+public static class LoginCredentialStatus
+{
+    /// <summary>E-postayla gönderildi.</summary>
+    public const string Emailed = "Emailed";
+
+    /// <summary>Şifre bu yanıttaki listede; başkan indirip kişiye iletir.</summary>
+    public const string InList = "InList";
+
+    /// <summary>İşlem yapılmadı (pasif hesap, kendi hesabı).</summary>
+    public const string Skipped = "Skipped";
+}
+
+/// <summary>Kişi başına sonuç. <see cref="TemporaryPassword"/> yalnızca listedekiler için ve yalnızca bu yanıtta bir kez döner.</summary>
+public sealed record LoginCredentialResultDto(
+    int UserId, string FullName, string Email, string Status, string? Reason, string? TemporaryPassword, DateTime? ExpiresAt);
+
+public sealed record SendLoginCredentialsResponse(
+    bool EmailEnabled, int Emailed, int Listed, int Skipped, IReadOnlyList<LoginCredentialResultDto> Results);
+
 // ---------- Notlandırma yönetmeliği ----------
 
 public sealed record LetterGradeRangeDto(string Letter, int Min, int Max);

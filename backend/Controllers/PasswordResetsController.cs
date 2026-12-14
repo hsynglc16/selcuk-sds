@@ -60,7 +60,7 @@ public sealed class PasswordResetsController(
     {
         var request = await db.PasswordResetRequests.AsNoTracking()
             .Where(r => r.Id == requestId)
-            .Select(r => new { r.User.HomeDepartmentId, Institutional = r.User.RoleAssignments.Any(a => a.RevokedAt == null) })
+            .Select(r => new { r.User.HomeDepartmentId, r.UserId })
             .FirstOrDefaultAsync(ct);
 
         if (request is null)
@@ -68,10 +68,11 @@ public sealed class PasswordResetsController(
             return Failure(ServiceErrorType.NotFound, "Şifre sıfırlama talebi bulunamadı.");
         }
 
-        if (request.Institutional)
+        // Same split as the lists: institutional accounts, head candidates and accounts without a department go to the Dekanlık.
+        if (await db.Users.Where(UserAccounts.ResetHandledByFaculty).AnyAsync(u => u.Id == request.UserId, ct))
         {
             return Failure(ServiceErrorType.Forbidden,
-                "Bölüm başkanı ve Dekanlık hesaplarının şifre talepleri Dekanlık tarafından işlenir.", ErrorCodes.ForbiddenScope);
+                "Bölüm başkanı, başkan adayı ve Dekanlık hesaplarının şifre talepleri Dekanlık tarafından işlenir.", ErrorCodes.ForbiddenScope);
         }
 
         return await EnsureAsync(access, Permission.ProcessPasswordResets, new AccessTarget(DepartmentId: request.HomeDepartmentId), ct);

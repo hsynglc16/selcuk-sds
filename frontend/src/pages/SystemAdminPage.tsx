@@ -494,7 +494,44 @@ const SystemInfoSection: React.FC = () => {
           </div>
         ))}
       </Card>
+      <SmtpStatusCard />
     </div>
+  );
+};
+
+/** SMTP durumu. Ayarlar yalnızca sunucu ortam değişkenlerinden (Smtp__Host, Smtp__From, ...) okunur. */
+export const SmtpStatusCard: React.FC = () => {
+  const { data } = useQuery({ queryKey: ['admin-email-status'], queryFn: systemAdminApi.emailStatus });
+  if (!data) return null;
+  const rows: [string, React.ReactNode][] = data.configured
+    ? [
+        ['Sunucu', `${data.host}:${data.port}`],
+        ['Gönderen', data.from ?? '—'],
+        ['SSL/TLS', data.enableSsl ? 'Açık' : 'Kapalı'],
+        ['E-postada giriş sayfası adresi', data.loginUrlSet ? 'Var' : 'Yok (Smtp__LoginUrl tanımlı değil)'],
+      ]
+    : [];
+  return (
+    <Card className="divide-y divide-gray-100">
+      <div className="flex justify-between px-5 py-3 text-sm">
+        <span className="text-gray-500">E-posta (SMTP)</span>
+        <span className={`font-medium ${data.configured ? 'text-green-700' : 'text-amber-700'}`}>
+          {data.configured ? 'Yapılandırılmış' : 'Yapılandırılmamış'}
+        </span>
+      </div>
+      {rows.map(([k, v]) => (
+        <div key={k} className="flex justify-between px-5 py-3 text-sm">
+          <span className="text-gray-500">{k}</span>
+          <span className="font-medium text-gray-900">{v}</span>
+        </div>
+      ))}
+      {!data.configured && (
+        <p className="px-5 py-3 text-xs text-gray-600">
+          Smtp__Host ve Smtp__From ortam değişkenleri tanımlı değil. Bölüm başkanlarının “Giriş bilgisi gönder” işlemi
+          e-posta yerine indirilecek şifre listesi üretir.
+        </p>
+      )}
+    </Card>
   );
 };
 

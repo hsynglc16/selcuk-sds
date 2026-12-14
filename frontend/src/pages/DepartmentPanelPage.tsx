@@ -15,10 +15,12 @@ import {
   CalendarCheck,
   FileText,
   Trash2,
+  Mail,
 } from 'lucide-react';
 import { SubmittedReportsSection } from '../components/SubmittedReportsSection';
 import { AppLayout } from '../components/AppLayout';
 import { TemporaryPasswordModal, type TemporaryPasswordInfo } from '../components/TemporaryPasswordModal';
+import { LoginCredentialsDialog } from '../components/LoginCredentialsDialog';
 import {
   Alert,
   Card,
@@ -69,7 +71,7 @@ const TABS: PanelTab<DepartmentTab>[] = [
     key: 'users',
     label: 'Kullanıcılar',
     icon: <Users className="w-4 h-4" />,
-    help: 'Bölümünüzdeki öğretim elemanlarına hesap açın; yeni hesaba 72 saat geçerli geçici şifre verilir. Başkan ve Dekanlık hesaplarını Dekanlık yönetir.',
+    help: 'Bölümünüzdeki öğretim elemanlarına hesap açın. Birden çok kişiyi seçip “Giriş bilgisi gönder” ile 48 saat geçerli, tek kullanımlık şifre gönderin: SMTP varsa e-postayla gider, yoksa CSV/PDF liste indirirsiniz. Başkan ve Dekanlık hesaplarını Dekanlık yönetir.',
   },
   {
     key: 'password-resets',
@@ -240,6 +242,22 @@ const UsersSection: React.FC<
     );
   }, [users, departmentId, search]);
 
+  // "Giriş bilgisi gönder": active staff only; institutional accounts belong to the Dekanlık, the head's own account is excluded.
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [sending, setSending] = useState(false);
+  const canSelect = (u: UserDto) =>
+    u.isActive && u.id !== currentUser?.id && !u.isFacultyManagement && !u.isHeadCandidate && u.headOfDepartmentIds.length === 0;
+  const selectable = visible.filter(canSelect);
+  const allVisibleSelected = selectable.length > 0 && selectable.every((u) => selected.has(u.id));
+  const toggle = (id: number) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const selectedUsers = users.filter((u) => selected.has(u.id) && canSelect(u));
+
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['users'] });
     queryClient.invalidateQueries({ queryKey: ['user-directory'] });
@@ -328,7 +346,7 @@ const UsersSection: React.FC<
     <div>
       <SectionHeader
         title="Kullanıcılar"
-        description="Yeni hesaplara tek kullanımlık, 72 saat geçerli geçici şifre verilir."
+        description="Yeni hesaplara 72 saat geçerli geçici şifre verilir. Personeli seçip “Giriş bilgisi gönder” ile toplu, 48 saat geçerli tek kullanımlık şifre gönderebilirsiniz."
         actions={
           <div className="flex flex-wrap gap-2">
             {departmentId !== 'ALL' && (
@@ -362,10 +380,52 @@ const UsersSection: React.FC<
         className={`${inputClass} mb-4 max-w-sm`}
       />
 
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setSelected(new Set(selectable.filter((u) => u.mustChangePassword).map((u) => u.id)))}
+          className={secondaryButtonClass}
+        >
+          Şifre değişikliği bekleyenleri seç
+        </button>
+        {selected.size > 0 && (
+          <button type="button" onClick={() => setSelected(new Set())} className={secondaryButtonClass}>
+            Seçimi temizle
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={selectedUsers.length === 0}
+          onClick={() => setSending(true)}
+          className={primaryButtonClass}
+        >
+          <Mail className="w-4 h-4" />
+          Giriş bilgisi gönder ({selectedUsers.length})
+        </button>
+      </div>
+
       <Card className="overflow-x-auto">
         <table className="w-full">
           <thead className="bg-gray-50/80 border-b border-gray-100">
             <tr>
+              <th className={`${thClass} w-10`}>
+                <input
+                  type="checkbox"
+                  aria-label="Görünen tüm personeli seç"
+                  checked={allVisibleSelected}
+                  disabled={selectable.length === 0}
+                  onChange={(e) =>
+                    setSelected((prev) => {
+                      const next = new Set(prev);
+                      for (const u of selectable) {
+                        if (e.target.checked) next.add(u.id);
+                        else next.delete(u.id);
+                      }
+                      return next;
+                    })
+                  }
+                />
+              </th>
               <th className={thClass}>Ad Soyad</th>
               <th className={thClass}>E-posta / Personel No</th>
               <th className={thClass}>Kadro Bölümü</th>
@@ -376,20 +436,30 @@ const UsersSection: React.FC<
           <tbody className="divide-y divide-gray-100">
             {isLoading && (
               <tr>
-                <td className={tdClass} colSpan={5}>
+                <td className={tdClass} colSpan={6}>
                   Yükleniyor...
                 </td>
               </tr>
             )}
             {!isLoading && visible.length === 0 && (
               <tr>
-                <td className={`${tdClass} text-gray-500`} colSpan={5}>
+                <td className={`${tdClass} text-gray-500`} colSpan={6}>
                   Kullanıcı bulunamadı.
                 </td>
               </tr>
             )}
             {visible.map((u) => (
               <tr key={u.id} className={u.isActive ? '' : 'opacity-60'}>
+                <td className={tdClass}>
+                  {canSelect(u) && (
+                    <input
+                      type="checkbox"
+                      aria-label={`${u.fullName} seç`}
+                      checked={selected.has(u.id)}
+                      onChange={() => toggle(u.id)}
+                    />
+                  )}
+                </td>
                 <td className={tdClass}>
                   <div className="font-semibold">
                     {u.title ? `${u.title} ` : ''}
@@ -420,7 +490,7 @@ const UsersSection: React.FC<
                 <td className={tdClass}>{u.homeDepartmentName ?? '—'}</td>
                 <td className={tdClass}>{u.isActive ? 'Aktif' : 'Pasif'}</td>
                 <td className={tdClass}>
-                  {u.id !== currentUser?.id && (u.isFacultyManagement || u.headOfDepartmentIds.length > 0) ? (
+                  {u.id !== currentUser?.id && (u.isFacultyManagement || u.isHeadCandidate || u.headOfDepartmentIds.length > 0) ? (
                     // Kurumsal rol sahiplerini Dekanlık / Sistem Admini yönetir (backend 403 döner).
                     <span className="text-gray-500">Dekanlık yönetir</span>
                   ) : (
@@ -469,6 +539,18 @@ const UsersSection: React.FC<
           </tbody>
         </table>
       </Card>
+
+      {sending && (
+        <LoginCredentialsDialog
+          users={selectedUsers}
+          departmentName={departmentId === 'ALL' ? null : departments.find((d) => d.id === departmentId)?.name}
+          onClose={() => setSending(false)}
+          onSent={() => {
+            setSelected(new Set());
+            invalidate();
+          }}
+        />
+      )}
 
       {editing && (
         <Modal title={editing === 'new' ? 'Yeni Kullanıcı' : 'Kullanıcıyı Düzenle'} onClose={() => setEditing(null)}>

@@ -7,6 +7,7 @@ public static class ErrorCodes
     public const string ForbiddenScope = "FORBIDDEN_SCOPE";
     public const string TermLocked = "TERM_LOCKED";
     public const string TempPasswordExpired = "TEMP_PASSWORD_EXPIRED";
+    public const string TempPasswordUsed = "TEMP_PASSWORD_USED";
     public const string ReasonRequired = "REASON_REQUIRED";
     public const string SessionStale = "SESSION_STALE";
     public const string UserInactive = "USER_INACTIVE";

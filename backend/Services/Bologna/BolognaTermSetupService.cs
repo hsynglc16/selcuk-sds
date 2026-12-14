@@ -396,6 +396,7 @@ public sealed class BolognaTermSetupService(
             HomeDepartmentId = departmentId,
             PasswordHash = hasher.Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
             MustChangePassword = true,
+            EmailIsPlaceholder = !emailFromDirectory,
             CreatedAt = DateTime.UtcNow
         };
         db.Users.Add(user);

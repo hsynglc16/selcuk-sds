@@ -74,6 +74,8 @@ Tüm gizli değerler **ortam değişkeni** ya da `dotnet user-secrets` ile veril
 | `Secrets__SettingsKey` | Ekrandan girilen API anahtarını veritabanında şifrelemek (AES-GCM) için anahtar. Verilmezse `Jwt__Key`'den türetilir; değişirse kayıtlı anahtar yeniden girilmelidir |
 | `Seed__InitialDepartmentHeadEmail` / `Seed__InitialDepartmentCode` | İlk Bölüm Başkanı hesabı (varsayılan `bm.baskan@selcuk.edu.tr`, `BM`) |
 | `Gemini__ApiKey` | Google Gemini API anahtarı (isteğe bağlı). Tanımlıysa Sistem Admini ekranındaki anahtardan önceliklidir |
+| `Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__From`, `Smtp__FromName`, `Smtp__EnableSsl` | E-posta sunucusu (isteğe bağlı). `Smtp__Host` ve `Smtp__From` doluysa toplu giriş bilgileri e-postayla gider; boşsa başkana CSV/PDF liste verilir. Durum Sistem Admini → Sistem Bilgisi'nde görünür |
+| `Smtp__LoginUrl` | E-postaya yazılacak giriş sayfası adresi (isteğe bağlı) |
 | `Gemini__Model` | Varsayılan model adı `GeminiClient.cs` içinde |
 | `Seed__Demo` / `Seed__DemoPassword` | Yalnızca yerel sunum için örnek dönem/ders/kullanıcı oluşturur. Canlı sistemde `false` |
 | `Swagger__Enabled` | API belgesi (`/swagger`) |

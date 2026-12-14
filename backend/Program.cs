@@ -83,6 +83,8 @@ builder.Services.AddScoped<IMatchingService, MatchingService>();
 builder.Services.AddScoped<IScoringService, ScoringService>();
 builder.Services.AddScoped<SelcukSDS.Api.Services.Booklets.IBookletMappingService, SelcukSDS.Api.Services.Booklets.BookletMappingService>();
 builder.Services.AddSingleton<ITemporaryPasswordService, TemporaryPasswordService>();
+builder.Services.Configure<SelcukSDS.Api.Services.Email.SmtpOptions>(configuration.GetSection(SelcukSDS.Api.Services.Email.SmtpOptions.SectionName));
+builder.Services.AddSingleton<SelcukSDS.Api.Services.Email.IEmailSender, SelcukSDS.Api.Services.Email.SmtpEmailSender>();
 builder.Services.AddScoped<IAccessScopeService, AccessScopeService>();
 builder.Services.AddScoped<IAuditLogger, AuditLogger>();
 // AI (Gemini REST). The key is read from user-secrets/env (Gemini:ApiKey); without it AI endpoints return 503.

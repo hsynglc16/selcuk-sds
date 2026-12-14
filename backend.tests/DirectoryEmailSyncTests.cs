@@ -25,8 +25,8 @@ public class DirectoryEmailSyncTests
     {
         var f = await OrgFixture.CreateAsync();
         f.Db.Users.AddRange(
-            new User { Email = "ayse.ornek@selcuk.edu.tr", PersonnelId = "BLG10000001", FullName = "Ayşe Örnek", PasswordHash = "x", HomeDepartmentId = f.BmId },
-            new User { Email = "veli.yok@selcuk.edu.tr", PersonnelId = "BLG10000002", FullName = "Veli Yok", PasswordHash = "x", HomeDepartmentId = f.BmId },
+            new User { Email = "ayse.ornek@selcuk.edu.tr", PersonnelId = "BLG10000001", FullName = "Ayşe Örnek", PasswordHash = "x", HomeDepartmentId = f.BmId, EmailIsPlaceholder = true },
+            new User { Email = "veli.yok@selcuk.edu.tr", PersonnelId = "BLG10000002", FullName = "Veli Yok", PasswordHash = "x", HomeDepartmentId = f.BmId, EmailIsPlaceholder = true },
             new User { Email = "manual@selcuk.edu.tr", PersonnelId = "90001", FullName = "Elle Açılan", PasswordHash = "x", HomeDepartmentId = f.BmId });
         await f.Db.SaveChangesAsync();
         var directory = new FakeStaffDirectory(
@@ -40,6 +40,9 @@ public class DirectoryEmailSyncTests
         Assert.Equal(["Veli Yok"], dto.NotFound);
         Assert.Equal("aornek@selcuk.edu.tr", (await f.Db.Users.SingleAsync(u => u.FullName == "Ayşe Örnek")).Email);
         Assert.Equal("manual@selcuk.edu.tr", (await f.Db.Users.SingleAsync(u => u.FullName == "Elle Açılan")).Email);
+        // A confirmed address loses the "unverified" mark; one still missing from the directory keeps it.
+        Assert.False((await f.Db.Users.SingleAsync(u => u.FullName == "Ayşe Örnek")).EmailIsPlaceholder);
+        Assert.True((await f.Db.Users.SingleAsync(u => u.FullName == "Veli Yok")).EmailIsPlaceholder);
     }
 
     [Fact]
