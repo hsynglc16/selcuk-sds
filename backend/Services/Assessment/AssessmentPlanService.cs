@@ -57,7 +57,19 @@ public sealed class AssessmentPlanService(AppDbContext db, ICurrentUser currentU
         plan.Components.Add(new AssessmentComponent { Name = "Vize", Type = AssessmentComponentType.Midterm, Weight = midterm, OrderNo = 1 });
         plan.Components.Add(finalComponent);
         db.AssessmentPlans.Add(plan);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // Parallel first requests for the same offering (the page loads several queries at once) all try to create
+            // the plan; the unique OfferingId index keeps one. Drop ours and use the plan the other request created.
+            db.Entry(plan).State = EntityState.Detached;
+            foreach (var component in plan.Components) db.Entry(component).State = EntityState.Detached;
+            return await db.AssessmentPlans.Include(p => p.Components).FirstOrDefaultAsync(p => p.OfferingId == offeringId, ct)
+                ?? throw new InvalidOperationException($"Assessment plan of offering {offeringId} could not be created.");
+        }
 
         plan.Components.Add(new AssessmentComponent
         {

@@ -38,7 +38,7 @@ docker compose up --build
 ```
 
 - Arayüz: http://localhost:3000, API: http://localhost:5000/api, sağlık kontrolü: `/api/health`
-- İlk açılışta veritabanı şeması otomatik oluşturulur (EF Core migration) ve iki başlangıç hesabı açılır (aşağıya bakın).
+- İlk açılışta veritabanı şeması otomatik oluşturulur (EF Core migration) ve Teknoloji Fakültesi, 5 bölüm ile başlangıç hesapları (sistem admini, dekan, 5 bölüm başkanı) açılır (aşağıya bakın).
 
 ### Docker olmadan
 
@@ -164,7 +164,16 @@ eksiksiz yapılabilir. Yapay zekâ önerileri öğretim elemanı onaylamadan hi�
 1. Render hesabında **New → Blueprint** ile bu depo seçilir; `render.yaml` bir web servisi ve bir PostgreSQL oluşturur.
 2. Render panelinde `Seed__InitialPassword` (ilk hesapların geçici şifresi) ve isteğe bağlı `Gemini__ApiKey` girilir.
    `Jwt__Key` Render tarafından rastgele üretilir.
-3. İlk dağıtımda migration'lar çalışır ve üç başlangıç hesabı açılır. Adres: `https://<servis-adı>.onrender.com`.
+3. İlk dağıtımda migration'lar çalışır; fakülte, 5 bölüm ve 7 başlangıç hesabı (sistem admini, dekan, 5 bölüm başkanı)
+   `Seed__InitialPassword` şifresiyle açılır. Adres: `https://<servis-adı>.onrender.com`. Ardından `Smtp__LoginUrl` bu
+   adresin `/login` sayfasına ayarlanır.
+
+Render ücretsiz planının kısıtları:
+
+- Ücretsiz web servislerinde SMTP portları (25, 465, 587) kapalıdır; "Giriş bilgisi gönder" e-postası ancak ücretli
+  planda gider (e-posta yapılandırılmazsa başkana CSV/PDF liste verilir).
+- Ücretsiz PostgreSQL oluşturulduktan 30 gün sonra sona erer ve yedeklenmez; kalıcı kullanım için ücretli veritabanı gerekir.
+- 15 dakika istek gelmeyen servis uyur; sonraki ilk açılış yaklaşık bir dakika sürer.
 
 Kök dizindeki `Dockerfile` arayüzü derleyip API ile aynı servisten sunar; başka bir Docker barındırıcısında (Koyeb vb.)
 aynı ortam değişkenleriyle çalışır.
@@ -174,6 +183,7 @@ aynı ortam değişkenleriyle çalışır.
 - Kullanım kılavuzları (ekran görüntülü): [`docs/kullanim-kilavuzlari/`](docs/kullanim-kilavuzlari/) — Dekanlık, Bölüm Başkanı, Öğretim Elemanı, Yardımcı, Sistem Admini
 - Son kontrollerde yapılan düzeltmeler: [`docs/Duzeltme_Aciklamalari.pdf`](docs/Duzeltme_Aciklamalari.pdf)
 - Yedekleme ve geri yükleme: [`docs/yedekleme-ve-geri-yukleme.md`](docs/yedekleme-ve-geri-yukleme.md)
+- Proje kuralları (yönergeden türetilen iş kuralları): [`docs/proje-kurallari.md`](docs/proje-kurallari.md)
 - Tanıtım videosu senaryosu ve teslim e-postası taslağı: [`docs/teslim/`](docs/teslim/)
 
 ## Testler

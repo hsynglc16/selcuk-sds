@@ -24,7 +24,7 @@ API REST + DTO yapısında kalır, böylece web ve mobil istemciler aynı uçlar
 
 **Bu listenin dışında kütüphane, servis veya araç kullanılmaz.** Yönergenin bu yığınla karşılanamayan maddeleri (A.8) ilgili alt projenin tasarımında, kullanıcıyla birlikte karara bağlanır.
 
-### A.2 `Yeni Metin Belgesi.md` ile çelişkilerin çözümü
+### A.2 `docs/proje-kurallari.md` (eski adı `Yeni Metin Belgesi.md`) ile çelişkilerin çözümü
 
 O dosyadaki şu kurallar **geçersizdir**. Yönerge bunların yerine geçer:
 
@@ -36,7 +36,7 @@ O dosyadaki şu kurallar **geçersizdir**. Yönerge bunların yerine geçer:
 | Vize %40 + Final %60 sabit, yalnızca Vize/Final/Bütünleme | Ders bazında değerlendirme planı: bileşenler ve ağırlıklar ayarlanabilir, bütünlemenin hangi bileşenin yerine geçtiği tanımlanır | Yönerge §3: "Sınav ağırlıkları … ayarlanabilir olmalıdır" |
 | Dönem değerlendirme en az 2 sınav ister | Değerlendirme planındaki zorunlu bileşenler tamamlanınca açılır. Tek final ve proje ağırlıklı dersler de desteklenir. | Yönerge §5 |
 
-> `Yeni Metin Belgesi.md` dosyası bu tabloya göre güncellenmiştir (2026-12-08).
+> `docs/proje-kurallari.md` (eski adı `Yeni Metin Belgesi.md`) dosyası bu tabloya göre güncellenmiştir (2026-12-08).
 
 ### A.3 Roller
 
