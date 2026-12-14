@@ -72,6 +72,33 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
         return header;
     }
 
+    public const string ResponsibleSignerRole = "Dersin sorumlu öğretim elemanı";
+
+    /// <summary>Signers of a course report: every responsible instructor; a blank line when none is assigned.</summary>
+    private static IReadOnlyList<ReportSigner> OfferingSigners(CourseOffering o)
+    {
+        var signers = o.Staff.Where(s => s.Role == StaffRole.Responsible)
+            .OrderBy(s => s.User.FullName, StringComparer.Create(Tr, false))
+            .Select(s => new ReportSigner(ResponsibleSignerRole, s.User.Title, s.User.FullName))
+            .ToList();
+        return signers.Count > 0 ? signers : [new ReportSigner(ResponsibleSignerRole, null, string.Empty)];
+    }
+
+    /// <summary>Signers of an institutional report: current holders of the role; a blank line when the post is empty.</summary>
+    private async Task<IReadOnlyList<ReportSigner>> InstitutionalSignersAsync(OrgRole role, int? departmentId, string label, CancellationToken ct)
+    {
+        var holders = await db.UserRoleAssignments.AsNoTracking()
+            .Where(r => r.Role == role && r.RevokedAt == null && r.User.IsActive && (departmentId == null || r.DepartmentId == departmentId))
+            .Select(r => new { r.User.Title, r.User.FullName })
+            .Distinct()
+            .ToListAsync(ct);
+        var signers = holders
+            .OrderBy(h => h.FullName, StringComparer.Create(Tr, false))
+            .Select(h => new ReportSigner(label, h.Title, h.FullName))
+            .ToList();
+        return signers.Count > 0 ? signers : [new ReportSigner(label, null, string.Empty)];
+    }
+
     public async Task<ServiceResult<ReportDocument>> ExamReportAsync(int examId, CancellationToken ct = default)
     {
         var analysis = await scoring.GetExamAnalysisAsync(examId, null, null, ct);
@@ -175,7 +202,7 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
         var header = OfferingHeader(offering, ExamTypeLabel(a.ExamType));
         header.Add(new ReportField("Rapor durumu", StatusLabel(workflow?.Status ?? ReportStatus.Draft)));
         return ServiceResult<ReportDocument>.Ok(new ReportDocument(title, header, sections,
-            $"{offering.Course.CourseCode}_{a.ExamType}_Sinav_Raporu"));
+            $"{offering.Course.CourseCode}_{a.ExamType}_Sinav_Raporu", OfferingSigners(offering)));
     }
 
     public async Task<ServiceResult<ReportDocument>> TermReportAsync(int offeringId, CancellationToken ct = default)
@@ -256,7 +283,7 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
         var termHeader = OfferingHeader(offering, null);
         termHeader.Add(new ReportField("Rapor durumu", StatusLabel(termWorkflow?.Status ?? ReportStatus.Draft)));
         return ServiceResult<ReportDocument>.Ok(new ReportDocument("Dönem Sonu Değerlendirme Raporu", termHeader, sections,
-            $"{offering.Course.CourseCode}_Donem_Raporu"));
+            $"{offering.Course.CourseCode}_Donem_Raporu", OfferingSigners(offering)));
     }
 
     private sealed record OfferingSummary(CourseOffering Offering, int Exams, int CompletedExams, int? Students, decimal? Average, decimal? PassRate, bool PlanComplete, bool Submitted = false);
@@ -347,7 +374,8 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
             new("Rapor tarihi", DateTime.Now.ToString("dd.MM.yyyy HH:mm", Tr)),
         };
         return ServiceResult<ReportDocument>.Ok(new ReportDocument("Bölüm Değerlendirme Raporu", header, sections,
-            $"{department.Code}_{term.AcademicYear}_Bolum_Raporu"));
+            $"{department.Code}_{term.AcademicYear}_Bolum_Raporu",
+            await InstitutionalSignersAsync(OrgRole.DepartmentHead, departmentId, "Bölüm Başkanı", ct)));
     }
 
     public async Task<ServiceResult<ReportDocument>> FacultyReportAsync(int termId, CancellationToken ct = default)
@@ -390,7 +418,8 @@ public sealed class ReportService(AppDbContext db, IScoringService scoring, ITer
                 ["Bölüm", "Açılan ders", "Tamamlanan", "Öğrenci", "Ortalama", "Geçme (%)"], rows)),
         };
         return ServiceResult<ReportDocument>.Ok(new ReportDocument("Fakülte Değerlendirme Raporu", header, sections,
-            $"{term.AcademicYear}_Fakulte_Raporu"));
+            $"{term.AcademicYear}_Fakulte_Raporu",
+            await InstitutionalSignersAsync(OrgRole.FacultyManagement, null, "Dekanlık", ct)));
     }
 
     public byte[] ToExcel(ReportDocument report)

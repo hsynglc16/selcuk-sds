@@ -243,6 +243,8 @@ export interface StudentQuestionAnswerDto {
   maxPoints: number;
   isMultiMark?: boolean;
   isCancelled?: boolean;
+  /** Classic question of a Mixed (or OpenEnded) exam; scored by hand, not on the optical form. */
+  isOpenEnded?: boolean;
 }
 
 export interface StudentExamDetailDto {

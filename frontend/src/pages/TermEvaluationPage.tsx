@@ -11,6 +11,8 @@ import { DirectScoresPanel } from '../components/assessment/DirectScoresPanel';
 import { useAuth } from '../context/AuthContext';
 import { getOfferingCapabilities } from '../lib/access';
 import { saveBlob } from '../lib/download';
+import { SignatureBlock } from '../components/report/SignatureBlock';
+import { signersFromStaff } from '../lib/reportSigners';
 
 const WRITABLE = ['Draft', 'Active'];
 
@@ -326,6 +328,7 @@ export const TermEvaluationPage: React.FC = () => {
                 Bonus ayrıca eklenir ve dönem puanı 100'ü geçemez.
               </p>
             </div>
+            <SignatureBlock signers={signersFromStaff(offering?.staff)} className="hidden print:block" />
           </>
         )}
       </div>

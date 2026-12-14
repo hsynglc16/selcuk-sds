@@ -1,5 +1,6 @@
 import { apiClient } from './client';
 import { saveBlob } from '../lib/download';
+import type { ReportSigner } from '../lib/reportSigners';
 
 export interface ReportField {
   label: string;
@@ -20,6 +21,8 @@ export interface ReportDocument {
   header: ReportField[];
   sections: ReportSection[];
   fileBaseName: string;
+  /** Hand-signature lines printed at the end of the report. */
+  signers?: ReportSigner[] | null;
 }
 
 export type ReportKind = 'exam' | 'term' | 'department' | 'faculty';

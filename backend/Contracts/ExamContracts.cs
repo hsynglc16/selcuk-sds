@@ -450,7 +450,8 @@ public sealed record StudentQuestionAnswerDto(
     decimal EarnedPoints,
     decimal MaxPoints,
     bool IsMultiMark = false,
-    bool IsCancelled = false);
+    bool IsCancelled = false,
+    bool IsOpenEnded = false);
 
 public sealed record StudentExamDetailDto(
     int StudentId,

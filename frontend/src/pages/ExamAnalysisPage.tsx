@@ -24,7 +24,9 @@ import {
 } from 'recharts';
 import { AppLayout } from '../components/AppLayout';
 import { ImprovementSuggestionsPanel } from '../components/ai/ImprovementSuggestionsPanel';
-import { examsApi } from '../api/client';
+import { examsApi, offeringsApi } from '../api/client';
+import { SignatureBlock } from '../components/report/SignatureBlock';
+import { signersFromStaff } from '../lib/reportSigners';
 import type { ExamType } from '../types';
 import { saveBlob } from '../lib/download';
 
@@ -52,6 +54,12 @@ export const ExamAnalysisPage: React.FC = () => {
     queryKey: ['exam', numericExamId],
     queryFn: () => examsApi.get(numericExamId),
     enabled: Number.isFinite(numericExamId) && numericExamId > 0,
+  });
+
+  const { data: offering } = useQuery({
+    queryKey: ['offering', numericOfferingId],
+    queryFn: () => offeringsApi.get(numericOfferingId),
+    enabled: Number.isFinite(numericOfferingId) && numericOfferingId > 0,
   });
 
   const storedEvalType = localStorage.getItem(`selcuk_sds_eval_type_${numericExamId}`);
@@ -238,6 +246,7 @@ export const ExamAnalysisPage: React.FC = () => {
             <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-gray-900">Öğrenci Performans İncelemesi</h2>
+                <div className="flex items-center gap-2">
                 <select
                   value={activeStudent?.studentId ?? ''}
                   onChange={(e) => setSelectedStudentId(Number(e.target.value))}
@@ -251,6 +260,16 @@ export const ExamAnalysisPage: React.FC = () => {
                     </option>
                   ))}
                 </select>
+                {activeStudent && (
+                  <Link
+                    to={`/reports/exams/${numericExamId}/students/${activeStudent.studentId}`}
+                    className="px-3 py-1.5 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700 flex items-center gap-1.5 print:hidden whitespace-nowrap"
+                  >
+                    <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                    Öğrenci raporu
+                  </Link>
+                )}
+                </div>
               </div>
 
               {activeStudent && (
@@ -488,6 +507,7 @@ export const ExamAnalysisPage: React.FC = () => {
           )}
 
           <ImprovementSuggestionsPanel examId={numericExamId} offeringId={numericOfferingId} />
+          <SignatureBlock signers={signersFromStaff(offering?.staff)} className="hidden print:block" />
         </div>
       )}
     </AppLayout>

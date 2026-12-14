@@ -1889,7 +1889,8 @@ public sealed class ScoringService(
                             false,
                             true,
                             0m,
-                            Math.Round(maxPoints, 2, MidpointRounding.AwayFromZero)));
+                            Math.Round(maxPoints, 2, MidpointRounding.AwayFromZero),
+                            IsOpenEnded: true));
                     }
                     else
                     {
@@ -1935,7 +1936,8 @@ public sealed class ScoringService(
                             qPass,
                             false,
                             qEarned,
-                            Math.Round(maxPoints, 2, MidpointRounding.AwayFromZero)));
+                            Math.Round(maxPoints, 2, MidpointRounding.AwayFromZero),
+                            IsOpenEnded: true));
                     }
 
                     continue;
@@ -1955,7 +1957,8 @@ public sealed class ScoringService(
 
                     computedRaw += entered;
                     answerDtos.Add(new StudentQuestionAnswerDto(qNo, isAbsent ? "Girmedi" : $"{entered:0.##}", "Klasik", pass, isAbsent,
-                        Math.Round(entered, 2, MidpointRounding.AwayFromZero), Math.Round(maxPoints, 2, MidpointRounding.AwayFromZero)));
+                        Math.Round(entered, 2, MidpointRounding.AwayFromZero), Math.Round(maxPoints, 2, MidpointRounding.AwayFromZero),
+                        IsOpenEnded: true));
                     continue;
                 }
 
@@ -1980,7 +1983,8 @@ public sealed class ScoringService(
                         Math.Round(cancelledEarned, 2, MidpointRounding.AwayFromZero),
                         Math.Round(maxPoints, 2, MidpointRounding.AwayFromZero),
                         isMulti,
-                        IsCancelled: true));
+                        IsCancelled: true,
+                        IsOpenEnded: qDef.IsOpenEnded));
                     continue;
                 }
 

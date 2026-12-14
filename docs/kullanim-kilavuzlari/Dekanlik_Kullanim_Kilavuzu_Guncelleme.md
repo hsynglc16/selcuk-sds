@@ -118,3 +118,14 @@ Geçici veya tek kullanımlık şifreyle giriş yaptığınızda sistem sizi **�
 belirlemeden başka hiçbir sayfaya geçemezsiniz. Bu zorunlu ekranda **mevcut şifre sorulmaz**: yalnızca **Yeni Şifre** ve
 **Yeni Şifre (Tekrar)** alanlarını doldurursunuz. Yeni şifre en az 8 karakter olmalı, harf ve rakam içermeli ve geçici
 şifreyle aynı olmamalıdır. Menüden açılan normal **Şifre Değiştir** ekranı ise mevcut şifrenizi sormaya devam eder.
+
+## Raporlarda imza alanı
+
+Sistemdeki tüm raporların PDF ve yazdırma görünümünün son sayfasında, içeriğin bitiminde bölünmeden tek sayfada kalan bir
+**imza alanı** bulunur: imzalayanın görevi, **unvanı, adı soyadı**, boş bir **Tarih** satırı ve boş bir **İmza** alanı. Çıktı
+alındıktan sonra elle imzalanır. Word olarak indirilen raporlarda da aynı alan vardır; Excel çıktılarında yoktur.
+
+- **Fakülte Değerlendirme Raporu** görevdeki **Dekanlık** hesaplarının unvan ve adlarıyla çıkar (birden fazla hesap varsa
+  her biri için ayrı alan). Unvanı ve adı doğru görünmesi için Kurumsal Hesaplar'daki kayıtları güncel tutun.
+- **Bölüm Değerlendirme Raporu** bölümün görevdeki Bölüm Başkanı adıyla, ders raporları dersin sorumlu öğretim elemanı
+  adıyla çıkar. Görev boşsa ad satırı elle doldurulmak üzere boş bırakılır.

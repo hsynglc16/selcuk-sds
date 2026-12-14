@@ -40,3 +40,39 @@ Geçici veya tek kullanımlık şifreyle giriş yaptığınızda sistem sizi **�
 belirlemeden başka hiçbir sayfaya geçemezsiniz. Bu zorunlu ekranda **mevcut şifre sorulmaz**: yalnızca **Yeni Şifre** ve
 **Yeni Şifre (Tekrar)** alanlarını doldurursunuz. Yeni şifre en az 8 karakter olmalı, harf ve rakam içermeli ve geçici
 şifreyle aynı olmamalıdır. Menüden açılan normal **Şifre Değiştir** ekranı ise mevcut şifrenizi sormaya devam eder.
+
+## Öğrenci raporu ve optik form
+
+**Sınav Başarı Analiz Raporu** sayfasındaki **Öğrenci Performans İncelemesi** bölümünde öğrenciyi seçip **Öğrenci raporu**
+düğmesine basın. Açılan rapor yalnızca o öğrencinin bilgilerini içerir: sınav puanı, doğru/yanlış/boş sayıları, soru bazlı
+sonuç tablosu ve en altta imza alanı. **PDF olarak kaydet / Yazdır** ile çıktı alabilirsiniz.
+
+Sınav test (çoktan seçmeli) ise ya da Karma sınavın test kısmı varsa rapora **optik form** eklenir. Her soru satırında A–E
+şıkları gösterilir:
+
+- **Yeşil çerçeveli şık:** doğru cevap.
+- **Yeşil dolu şık (✓):** öğrencinin doğru işareti.
+- **Kırmızı dolu şık (✗):** öğrencinin yanlış işareti.
+- **Gri satır (B):** boş bırakılan soru.
+- **Sarı satır (Ç):** çift veya okunamayan işaret. Optik okuyucu hangi şıkların işaretlendiğini vermediği için şık gösterilmez.
+- **İ:** iptal edilen soru.
+
+Doğru cevaplar öğrencinin **kendi kitapçığının** cevap anahtarından alınır ve sorular öğrencinin kitapçığındaki sırayla
+gösterilir; kitapçık türü formun üstünde yazar. Karma sınavın klasik soruları optik formda yer almaz, soru bazlı tabloda
+"Klasik" olarak görünür. Açık uçlu sınavlarda ve sınava girmeyen öğrencide optik form gösterilmez. Renkler siyah-beyaz
+çıktıda kaybolursa satır sonundaki ✓, ✗, B, Ç, İ işaretleri okunmaya devam eder.
+
+## Raporlarda imza alanı
+
+Sistemdeki tüm raporların (sınav raporu, dönem sonu raporu, öğrenci raporu, bölüm ve fakülte raporu) PDF ve yazdırma
+görünümünün son sayfasında, içeriğin bitiminde bir **imza alanı** bulunur. Alan bölünmeden tek sayfada kalır ve şunları içerir:
+
+- imzalayanın görevi (ör. "Dersin sorumlu öğretim elemanı"),
+- **unvanı, adı soyadı** (kullanıcı kaydındaki unvan ile),
+- boş bir **Tarih** satırı ve boş bir **İmza** alanı; çıktı alındıktan sonra elle doldurulur.
+
+Ders raporlarını (sınav, dönem sonu, öğrenci) dersin **sorumlu öğretim elemanı** imzalar; birden fazla sorumlu varsa her
+biri için ayrı alan çıkar, yardımcı öğretim elemanları imza alanında yer almaz. Derse sorumlu atanmamışsa ad satırı elle
+doldurulmak üzere boş bırakılır. Sınav Başarı Analiz Raporu ve Dönem Değerlendirme sayfalarındaki **Yazdır** çıktısına da aynı
+alan eklenir; bu sayfalarda alan ekranda görünmez, yalnızca çıktıda yer alır. Word olarak indirilen raporlarda da aynı imza
+alanı bulunur; Excel çıktılarında yoktur.

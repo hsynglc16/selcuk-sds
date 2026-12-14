@@ -68,6 +68,12 @@ public static class DocxWriter
             }
         }
 
+        if (report.Signers is { Count: > 0 } signers)
+        {
+            body.Append(Paragraph(string.Empty));
+            body.Append(SignatureTable(signers));
+        }
+
         body.Append("""<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>""");
         return $"""
             <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -114,6 +120,60 @@ public static class DocxWriter
         sb.Append("</w:tbl>");
         return sb.ToString();
     }
+
+    public const string DateLine = "Tarih: ....../....../..........";
+    public const string SignatureLine = "İmza: ..............................";
+
+    /// <summary>Borderless signature block, one column per signer (at most three per row); kept on one page.</summary>
+    private static string SignatureTable(IReadOnlyList<ReportSigner> signers)
+    {
+        const int perRow = 3;
+        var columns = Math.Min(perRow, signers.Count);
+        var cellWidth = TableWidthTwips / columns;
+        var sb = new StringBuilder($"""<w:tbl><w:tblPr><w:tblW w:w="{cellWidth * columns}" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>""");
+        for (var c = 0; c < columns; c++)
+        {
+            sb.Append($"""<w:gridCol w:w="{cellWidth}"/>""");
+        }
+
+        sb.Append("</w:tblGrid>");
+        foreach (var chunk in signers.Chunk(perRow))
+        {
+            sb.Append("""<w:tr><w:trPr><w:cantSplit/></w:trPr>""");
+            for (var c = 0; c < columns; c++)
+            {
+                sb.Append($"""<w:tc><w:tcPr><w:tcW w:w="{cellWidth}" w:type="dxa"/></w:tcPr>""");
+                if (c < chunk.Length)
+                {
+                    var s = chunk[c];
+                    sb.Append(KeepParagraph(s.Role, bold: true, size: 18));
+                    sb.Append(KeepParagraph(SignerName(s), bold: false, size: 20));
+                    sb.Append(KeepParagraph(DateLine, bold: false, size: 20));
+                    sb.Append(KeepParagraph(SignatureLine, bold: false, size: 20));
+                }
+                else
+                {
+                    sb.Append("<w:p/>");
+                }
+
+                sb.Append("</w:tc>");
+            }
+
+            sb.Append("</w:tr>");
+        }
+
+        sb.Append("</w:tbl>");
+        return sb.ToString();
+    }
+
+    /// <summary>"Unvan Ad Soyad", or a dotted line to fill in by hand when the post has no holder.</summary>
+    public static string SignerName(ReportSigner s) =>
+        string.IsNullOrWhiteSpace(s.FullName)
+            ? "Unvan, Ad Soyad: ..............................."
+            : string.IsNullOrWhiteSpace(s.Title) ? s.FullName : $"{s.Title} {s.FullName}";
+
+    private static string KeepParagraph(string text, bool bold, int size) =>
+        $"""<w:p><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="120"/></w:pPr>{Run(text, bold, size)}</w:p>""";
 
     /// <summary>Exactly <paramref name="columns"/> cells per row: a row must match the table grid.</summary>
     private static string Row(IReadOnlyList<string> cells, int columns, int cellWidth, bool header)

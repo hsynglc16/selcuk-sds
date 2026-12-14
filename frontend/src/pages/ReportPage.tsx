@@ -5,6 +5,7 @@ import { FileDown, FileSpreadsheet, FileText, Printer } from 'lucide-react';
 import { AppLayout } from '../components/AppLayout';
 import { SelcukLogo } from '../components/SelcukLogo';
 import { ReportWorkflowPanel } from '../components/ReportWorkflowPanel';
+import { SignatureBlock } from '../components/report/SignatureBlock';
 import { extractErrorMessage } from '../api/client';
 import { reportsApi, type ReportKind } from '../api/reports';
 
@@ -155,6 +156,7 @@ export const ReportPage: React.FC = () => {
                 )}
               </section>
             ))}
+            <SignatureBlock signers={report.signers} />
           </article>
         )}
       </div>

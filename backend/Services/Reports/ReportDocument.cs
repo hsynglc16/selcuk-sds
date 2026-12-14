@@ -6,7 +6,8 @@ public sealed record ReportDocument(
     string Title,
     IReadOnlyList<ReportField> Header,
     IReadOnlyList<ReportSection> Sections,
-    string FileBaseName);
+    string FileBaseName,
+    IReadOnlyList<ReportSigner>? Signers = null);
 
 public sealed record ReportField(string Label, string Value);
 
@@ -17,3 +18,6 @@ public sealed record ReportSection(
     IReadOnlyList<string>? Paragraphs = null,
     IReadOnlyList<ReportField>? Fields = null,
     ReportTable? Table = null);
+
+/// <summary>Hand-signature line printed at the end of every report: role, academic title, name; date and signature stay blank.</summary>
+public sealed record ReportSigner(string Role, string? Title, string FullName);

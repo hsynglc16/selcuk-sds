@@ -23,6 +23,7 @@ import { ExamWizardPage } from './pages/ExamWizardPage';
 import { ExamAnalysisPage } from './pages/ExamAnalysisPage';
 import { TermEvaluationPage } from './pages/TermEvaluationPage';
 import { ReportPage } from './pages/ReportPage';
+import { StudentReportPage } from './pages/StudentReportPage';
 import { ContinuousImprovementPage } from './pages/ContinuousImprovementPage';
 
 /** departmentHead: Bölüm Paneli; Dekanlık dahil başkan olmayan herkes geri çevrilir. */
@@ -154,6 +155,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <ContinuousImprovementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/exams/:examId/students/:studentId"
+            element={
+              <ProtectedRoute>
+                <StudentReportPage />
               </ProtectedRoute>
             }
           />
