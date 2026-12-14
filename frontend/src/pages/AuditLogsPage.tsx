@@ -36,6 +36,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   UserCreated: 'Kullanıcı açıldı',
   UserUpdated: 'Kullanıcı güncellendi',
   UserDeactivated: 'Kullanıcı pasifleştirildi',
+  UserDeleted: 'Kullanıcı silindi',
   UserActivated: 'Kullanıcı aktifleştirildi',
   PasswordResetIssued: 'Geçici şifre verildi',
   LoginCredentialsIssued: 'Tek kullanımlık giriş bilgisi verildi',

@@ -144,6 +144,29 @@ public sealed class FacultyAccountsController(
     [HttpPost("accounts/{id:int}/activate")]
     public Task<ActionResult<UserDto>> ActivateAccount(int id, CancellationToken ct) => SetActiveAsync(id, true, ct);
 
+    /// <summary>Kurumsal hesabı siler; ders görevlendirmesi gibi geçmişi olan hesap silinmez (pasifleştirilir).</summary>
+    [HttpDelete("accounts/{id:int}")]
+    public async Task<IActionResult> DeleteAccount(int id, CancellationToken ct)
+    {
+        if (await EnsureAsync(access, Permission.ManageFacultyAccounts, new AccessTarget(), ct) is { } denied)
+        {
+            return denied;
+        }
+
+        var user = await db.Users.Where(UserAccounts.ManagedByFaculty).FirstOrDefaultAsync(u => u.Id == id, ct);
+        if (user is null)
+        {
+            return Failure(ServiceErrorType.NotFound, AccountNotFoundMessage);
+        }
+
+        if (await UserAccounts.DeleteAsync(db, audit, user, currentUser.RequireUserId(), ct) is { } error)
+        {
+            return Failure(error.Type, error.Message);
+        }
+
+        return NoContent();
+    }
+
     private async Task<ActionResult<UserDto>> SetActiveAsync(int id, bool active, CancellationToken ct)
     {
         if (await EnsureAsync(access, Permission.ManageFacultyAccounts, new AccessTarget(), ct) is { } denied)

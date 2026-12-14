@@ -410,6 +410,9 @@ export const usersApi = {
     const { data } = await apiClient.post<UserDto>(`/users/${id}/deactivate`);
     return data;
   },
+  remove: async (id: number): Promise<void> => {
+    await apiClient.delete(`/users/${id}`);
+  },
   resetPassword: async (id: number): Promise<TemporaryPasswordResponse> => {
     const { data } = await apiClient.post<TemporaryPasswordResponse>(`/users/${id}/reset-password`);
     return data;
@@ -467,6 +470,9 @@ export const facultyAccountsApi = {
   deactivateAccount: async (id: number): Promise<UserDto> => {
     const { data } = await apiClient.post<UserDto>(`/faculty/accounts/${id}/deactivate`);
     return data;
+  },
+  deleteAccount: async (id: number): Promise<void> => {
+    await apiClient.delete(`/faculty/accounts/${id}`);
   },
   resetAccountPassword: async (id: number): Promise<TemporaryPasswordResponse> => {
     const { data } = await apiClient.post<TemporaryPasswordResponse>(`/faculty/accounts/${id}/reset-password`);

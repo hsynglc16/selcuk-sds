@@ -69,3 +69,8 @@ gelir. Personel numarasını her zaman siz girersiniz. **Hesap Aç** ile hesap g
 ve geçici şifre bir kez gösterilir. Başkanı olan bir bölüme ikinci başkan atanamaz; önce mevcut başkanın rolü Dekanlık
 Paneli'nden kaldırılmalıdır. Sistemde hiç bölüm yoksa liste boş gelir; önce Dekanlık hesabını açın, Dekanlık bölümleri
 Dekanlık Paneli → Bölümler sekmesinden ekledikten sonra bölüm başkanları burada listelenir.
+
+## Yönetici hesabı silme
+
+Yönetici Hesapları tablosunda kendi hesabınız dışındaki her satırda **Sil** düğmesi vardır. Yalnızca yönetici hesapları (Dekanlık, Bölüm Başkanı, Sistem Admini) silinir; öğretim elemanı hesapları akademik birimde silinir.
+Silme geri alınamaz; onay penceresinde **Tamam** dediğinizde hesap, rol atamaları ve şifre talepleriyle birlikte kalıcı olarak silinir. İşlem Kayıtları'nda "Kullanıcı silindi" olarak kişinin e-postasıyla kalır. Ders görevlendirmesi olan ya da Bologna aktarımı başlatmış hesaplar, geçmiş korunduğu için silinmez; bunları **Pasifleştir** ile kapatın. Kendi hesabınızı ve sistemdeki son etkin Dekanlık hesabını silemezsiniz. Son etkin Sistem Admini hesabı da silinemez.

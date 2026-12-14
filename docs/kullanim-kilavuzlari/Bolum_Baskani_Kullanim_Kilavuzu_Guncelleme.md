@@ -74,3 +74,8 @@ Kutunun işaretini kaldırırsanız liste sıra, öğrenci numarası, ad soyad v
 **PDF olarak kaydet / Yazdır**, **Word indir** ve **Excel indir** çıktıları ekranda seçili olan listeyle alınır; kimlikli
 dosyanın adı `_Kimlikli` ile biter. Kimlikli liste kişisel veri içerir; yalnızca yetkili kişilerle paylaşın. Sayfayı
 yeniden açtığınızda kutu yine işaretli (anonim) gelir.
+
+## Kullanıcı silme
+
+Bölüm Paneli'ndeki kullanıcı listesinde, kendi bölümünüzün kullanıcıları için **Sil** düğmesi vardır. Bölüm başkanı, başkan adayı ve Dekanlık hesaplarını Dekanlık Paneli veya Sistem Admini siler.
+Silme geri alınamaz; onay penceresinde **Tamam** dediğinizde hesap, rol atamaları ve şifre talepleriyle birlikte kalıcı olarak silinir. İşlem Kayıtları'nda "Kullanıcı silindi" olarak kişinin e-postasıyla kalır. Ders görevlendirmesi olan ya da Bologna aktarımı başlatmış hesaplar, geçmiş korunduğu için silinmez; bunları **Pasifleştir** ile kapatın. Kendi hesabınızı ve sistemdeki son etkin Dekanlık hesabını silemezsiniz.

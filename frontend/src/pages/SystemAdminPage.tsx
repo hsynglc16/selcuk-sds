@@ -249,6 +249,11 @@ const AccountsSection: React.FC = () => {
     onSuccess: () => { setError(null); refresh(); },
     onError: (e) => setError(extractErrorMessage(e)),
   });
+  const remove = useMutation({
+    mutationFn: (a: AdminAccountDto) => systemAdminApi.deleteAccount(a.id),
+    onSuccess: () => { setError(null); refresh(); },
+    onError: (e) => setError(extractErrorMessage(e)),
+  });
   const toggleActive = useMutation({
     mutationFn: (a: AdminAccountDto) => systemAdminApi.setActive(a.id, !a.isActive),
     onSuccess: () => { setError(null); refresh(); },
@@ -333,6 +338,18 @@ const AccountsSection: React.FC = () => {
                     {a.id !== user?.id && (
                       <button type="button" className={a.isActive ? dangerButtonClass : secondaryButtonClass} onClick={() => toggleActive.mutate(a)}>
                         {a.isActive ? 'Pasifleştir' : 'Etkinleştir'}
+                      </button>
+                    )}
+                    {a.id !== user?.id && (
+                      <button
+                        type="button"
+                        className={dangerButtonClass}
+                        disabled={remove.isPending}
+                        onClick={() => {
+                          if (window.confirm(`${a.fullName} kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`)) remove.mutate(a);
+                        }}
+                      >
+                        Sil
                       </button>
                     )}
                   </div>

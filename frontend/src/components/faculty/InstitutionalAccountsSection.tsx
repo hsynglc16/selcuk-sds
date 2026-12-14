@@ -134,6 +134,15 @@ export const InstitutionalAccountsSection: React.FC = () => {
     onError: (err) => setError(extractErrorMessage(err, 'Hesap durumu değiştirilemedi.')),
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (u: UserDto) => facultyAccountsApi.deleteAccount(u.id),
+    onSuccess: () => {
+      setError(null);
+      invalidate();
+    },
+    onError: (err) => setError(extractErrorMessage(err, 'Hesap silinemedi.')),
+  });
+
   const resetMutation = useMutation({
     mutationFn: (u: UserDto) => facultyAccountsApi.resetAccountPassword(u.id),
     onSuccess: (res, u) => {
@@ -278,6 +287,20 @@ export const InstitutionalAccountsSection: React.FC = () => {
                         className={u.isActive ? dangerButtonClass : secondaryButtonClass}
                       >
                         {u.isActive ? 'Pasifleştir' : 'Aktifleştir'}
+                      </button>
+                    )}
+                    {u.id !== currentUser?.id && (
+                      <button
+                        type="button"
+                        disabled={deleteMutation.isPending}
+                        onClick={() => {
+                          if (window.confirm(`${u.fullName} kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`)) {
+                            deleteMutation.mutate(u);
+                          }
+                        }}
+                        className={dangerButtonClass}
+                      >
+                        Sil
                       </button>
                     )}
                   </div>

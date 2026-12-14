@@ -10,6 +10,7 @@ public static class AuditActions
     public const string GradingRuleChanged = "GradingRuleChanged";
     public const string UserUpdated = "UserUpdated";
     public const string UserDeactivated = "UserDeactivated";
+    public const string UserDeleted = "UserDeleted";
     public const string UserActivated = "UserActivated";
     public const string PasswordResetIssued = "PasswordResetIssued";
     public const string PasswordResetRejected = "PasswordResetRejected";

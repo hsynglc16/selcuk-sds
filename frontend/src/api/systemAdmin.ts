@@ -117,6 +117,9 @@ export const systemAdminApi = {
     (await apiClient.post<AdminAccountDto>(`${base}/accounts/${id}/active`, null, { params: { value } })).data,
   resetPassword: async (id: number) =>
     (await apiClient.post<TemporaryPasswordResponse>(`${base}/accounts/${id}/reset-password`)).data,
+  deleteAccount: async (id: number) => {
+    await apiClient.delete(`${base}/accounts/${id}`);
+  },
   departmentHeads: async () => (await apiClient.get<DepartmentHeadRowDto[]>(`${base}/department-heads`)).data,
   createDepartmentHead: async (payload: CreateDepartmentHeadPayload) =>
     (await apiClient.post<CreateUserResponse>(`${base}/department-heads`, payload)).data,

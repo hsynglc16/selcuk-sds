@@ -11,6 +11,7 @@ const facultyAccountsApi = vi.hoisted(() => ({
   updateAccount: vi.fn(),
   activateAccount: vi.fn(),
   deactivateAccount: vi.fn(),
+  deleteAccount: vi.fn(),
   resetAccountPassword: vi.fn(),
   listPasswordResets: vi.fn(),
   approvePasswordReset: vi.fn(),
@@ -161,6 +162,22 @@ describe('Dekanlık Paneli → Kurumsal Hesaplar', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Pasifleştir' }));
     await waitFor(() => expect(facultyAccountsApi.deactivateAccount).toHaveBeenCalledWith(5));
+  });
+
+  it('onaydan sonra hesabı siler; onay verilmezse silmez', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    facultyAccountsApi.listAccounts.mockResolvedValue([head()]);
+    departmentsApi.list.mockResolvedValue([BM]);
+    facultyAccountsApi.deleteAccount.mockResolvedValue(undefined);
+    renderWithClient(<InstitutionalAccountsSection />);
+
+    const button = await screen.findByRole('button', { name: 'Sil' });
+    fireEvent.click(button);
+    expect(facultyAccountsApi.deleteAccount).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(button);
+    await waitFor(() => expect(facultyAccountsApi.deleteAccount).toHaveBeenCalledWith(5));
   });
 });
 

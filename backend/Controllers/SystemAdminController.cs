@@ -196,6 +196,23 @@ public sealed class SystemAdminController(
         return await AccountAsync(id, ct);
     }
 
+    /// <summary>Yönetici hesabını (Dekanlık, Bölüm Başkanı, Sistem Admini) siler; geçmişi olan hesap silinmez.</summary>
+    [HttpDelete("accounts/{id:int}")]
+    public async Task<IActionResult> DeleteAccount(int id, CancellationToken ct)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
+        if (user is null) return Failure(ServiceErrorType.NotFound, "Kullanıcı bulunamadı.");
+        var isManager = user.IsSystemAdmin || await db.UserRoleAssignments.AnyAsync(a => a.UserId == id && a.RevokedAt == null, ct);
+        if (!isManager)
+            return Failure(ServiceErrorType.Forbidden,
+                "Sistem Admini yalnızca yönetici hesaplarını siler. Öğretim elemanı hesapları akademik birimde yönetilir.",
+                ErrorCodes.ForbiddenScope);
+
+        if (await UserAccounts.DeleteAsync(db, audit, user, currentUser.RequireUserId(), ct) is { } error)
+            return Failure(error.Type, error.Message);
+        return NoContent();
+    }
+
     // ---------- Bölüm başkanları ----------
 
     /// <summary>

@@ -315,6 +315,15 @@ const UsersSection: React.FC<
     onError: (err) => setError(extractErrorMessage(err, 'Kullanıcı durumu değiştirilemedi.')),
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (u: UserDto) => usersApi.remove(u.id),
+    onSuccess: () => {
+      setError(null);
+      invalidate();
+    },
+    onError: (err) => setError(extractErrorMessage(err, 'Kullanıcı silinemedi.')),
+  });
+
   const resetMutation = useMutation({
     mutationFn: (u: UserDto) => usersApi.resetPassword(u.id),
     onSuccess: (res, u) => {
@@ -529,6 +538,20 @@ const UsersSection: React.FC<
                           className={u.isActive ? dangerButtonClass : secondaryButtonClass}
                         >
                           {u.isActive ? 'Pasifleştir' : 'Aktifleştir'}
+                        </button>
+                      )}
+                      {u.id !== currentUser?.id && (
+                        <button
+                          type="button"
+                          disabled={deleteMutation.isPending}
+                          onClick={() => {
+                            if (window.confirm(`${u.fullName} kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`)) {
+                              deleteMutation.mutate(u);
+                            }
+                          }}
+                          className={dangerButtonClass}
+                        >
+                          Sil
                         </button>
                       )}
                     </div>

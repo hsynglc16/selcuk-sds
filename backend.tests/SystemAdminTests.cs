@@ -360,6 +360,30 @@ public class SystemAdminTests : IDisposable
     }
 
     [Fact]
+    public async Task System_admin_deletes_manager_accounts_only_and_keeps_the_last_dean()
+    {
+        var (admin, dean, instructor) = await SeedAsync();
+        var (controller, _) = Controller(admin.Id);
+
+        static int? Status(IActionResult r) => r is NoContentResult ? 204 : (r as ObjectResult)?.StatusCode;
+        Assert.Equal(StatusCodes.Status403Forbidden, Status(await controller.DeleteAccount(instructor.Id, default)));
+        Assert.Equal(StatusCodes.Status409Conflict, Status(await controller.DeleteAccount(admin.Id, default)));
+
+        var deans = await _db.UserRoleAssignments.Where(a => a.Role == OrgRole.FacultyManagement && a.RevokedAt == null)
+            .Select(a => a.UserId).Distinct().ToListAsync();
+        Assert.Equal([dean.Id], deans); // the only Dekanlık account cannot be deleted
+            Assert.Equal(StatusCodes.Status409Conflict, Status(await controller.DeleteAccount(dean.Id, default)));
+
+        var created = OkValue(await controller.CreateAccount(new CreateManagerRequest
+        {
+            FullName = "Yanlış Hesap", Email = "yanlis@selcuk.edu.tr", PersonnelId = "77777", Role = "FacultyManagement"
+        }, default));
+        Assert.Equal(204, Status(await controller.DeleteAccount(created.User.Id, default)));
+        Assert.False(await _db.Users.AnyAsync(u => u.Id == created.User.Id));
+        Assert.True(await _db.AuditLogs.AnyAsync(a => a.Action == AuditActions.UserDeleted && a.EntityId == created.User.Id.ToString()));
+    }
+
+    [Fact]
     public void Protector_rejects_values_encrypted_with_another_key()
     {
         var other = new SettingsProtector("another-secret-key-at-least-32-bytes!!");

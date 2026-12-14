@@ -216,6 +216,34 @@ public sealed class UsersController(
     [HttpPost("{id:int}/activate")]
     public async Task<ActionResult<UserDto>> Activate(int id, CancellationToken ct) => await SetActiveAsync(id, true, ct);
 
+    /// <summary>Bölüm kullanıcısını siler; ders görevlendirmesi gibi geçmişi olan hesap silinmez (pasifleştirilir).</summary>
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
+        if (user is null)
+        {
+            return Failure(ServiceErrorType.NotFound, "Kullanıcı bulunamadı.");
+        }
+
+        if (await EnsureAsync(access, Permission.ManageUsers, new AccessTarget(DepartmentId: user.HomeDepartmentId), ct) is { } denied)
+        {
+            return denied;
+        }
+
+        if (await DenyInstitutionalAsync(id, ct) is { } institutional)
+        {
+            return institutional;
+        }
+
+        if (await UserAccounts.DeleteAsync(db, audit, user, currentUser.RequireUserId(), ct) is { } error)
+        {
+            return Failure(error.Type, error.Message);
+        }
+
+        return NoContent();
+    }
+
     /// <summary>Yetkilinin doğrudan geçici şifre üretmesi (talep beklemeden).</summary>
     [HttpPost("{id:int}/reset-password")]
     public async Task<ActionResult<TemporaryPasswordResponse>> ResetPassword(int id, CancellationToken ct)
