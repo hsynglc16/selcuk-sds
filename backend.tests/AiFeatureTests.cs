@@ -37,7 +37,7 @@ public sealed class AiFeatureTests
         var (request, body) = handler.Calls.Single();
         Assert.Equal("test-key", request.Headers.GetValues("x-goog-api-key").Single());
         Assert.DoesNotContain("key=", request.RequestUri!.ToString());
-        Assert.EndsWith("models/gemini-3.8-flash:generateContent", request.RequestUri!.AbsolutePath);
+        Assert.EndsWith($"models/{GeminiOptions.DefaultModel}:generateContent", request.RequestUri!.AbsolutePath);
         using var doc = JsonDocument.Parse(body);
         var config = doc.RootElement.GetProperty("generationConfig");
         Assert.Equal("application/json", config.GetProperty("responseMimeType").GetString());
@@ -184,7 +184,7 @@ public sealed class AiFeatureTests
         Assert.Equal(0, await f.Db.ExamQuestions.CountAsync());
         var log = await f.Db.AiInvocations.SingleAsync();
         Assert.True(log.Succeeded);
-        Assert.Equal("gemini-3.8-flash", log.Model);
+        Assert.Equal(GeminiOptions.DefaultModel, log.Model);
         Assert.Equal("gemini-3.8-flash-001", log.ModelVersion);
         Assert.Equal(f.ActiveExamId, log.ExamId);
     }
@@ -361,7 +361,7 @@ public sealed class AiFeatureTests
         Assert.Equal(["Kabul edilmiş", "S2'nin başarısı %30; konuya ek süre ayırın."], response.Suggestions.Select(s => s.Text));
         var draft = response.Suggestions[1];
         Assert.Equal((SuggestionStatus.Draft, 2, 12, "ÖÇ2"), (draft.Status, draft.RelatedQuestionNumber!.Value, draft.RelatedOutcomeId!.Value, draft.RelatedOutcomeCode));
-        Assert.StartsWith("gemini-3.8-flash", draft.Model);
+        Assert.StartsWith(GeminiOptions.DefaultModel, draft.Model);
         Assert.Contains("0–100 arası yüzde", handler.LastBody);
     }
 

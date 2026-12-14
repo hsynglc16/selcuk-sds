@@ -13,7 +13,12 @@ namespace SelcukSDS.Api.Services.Ai;
 public sealed class GeminiOptions
 {
     public const string SectionName = "Gemini";
-    public const string DefaultModel = "gemini-3.8-flash";
+    /// <summary>
+    /// Fast model: measured 1–2 s on a 25-question mapping while gemini-3.8-flash took 50–90 s or answered 503 (Dec 2026).
+    /// </summary>
+    public const string DefaultModel = "gemini-3.5-flash-lite";
+
+    public const string DefaultFallbackModel = "gemini-3.1-flash-lite";
 
     public string? ApiKey { get; set; }
     public string Model { get; set; } = DefaultModel;
@@ -22,7 +27,17 @@ public sealed class GeminiOptions
     /// <summary>"low" keeps latency well under the timeout. Leave empty for models without thinking levels.</summary>
     public string? ThinkingLevel { get; set; } = "low";
 
+    /// <summary>Overall deadline for one call, every attempt and the fallback included.</summary>
     public int TimeoutSeconds { get; set; } = 170;
+
+    /// <summary>
+    /// Used when the configured model is busy (429/500/503/504) or gives no answer within
+    /// <see cref="PrimaryAttemptSeconds"/>. Empty: no fallback.
+    /// </summary>
+    public string? FallbackModel { get; set; } = DefaultFallbackModel;
+
+    /// <summary>How long the configured model may take before the call moves to <see cref="FallbackModel"/>.</summary>
+    public int PrimaryAttemptSeconds { get; set; } = 60;
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
 }
@@ -106,8 +121,12 @@ public sealed class GeminiClient(
         };
 
         var baseUrl = _options.BaseUrl.EndsWith('/') ? _options.BaseUrl : _options.BaseUrl + "/";
-        var url = $"{baseUrl}models/{Uri.EscapeDataString(Model)}:generateContent";
         var payload = body.ToJsonString(RequestJson);
+        var primary = Model;
+        var fallback = string.IsNullOrWhiteSpace(_options.FallbackModel) || _options.FallbackModel.Trim() == primary
+            ? null
+            : _options.FallbackModel.Trim();
+        var model = primary;
 
         // One overall deadline covers every attempt, so a retry never extends the caller's wait.
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -116,19 +135,32 @@ public sealed class GeminiClient(
         var watch = Stopwatch.StartNew();
         for (var attempt = 1; ; attempt++)
         {
+            var url = $"{baseUrl}models/{Uri.EscapeDataString(model)}:generateContent";
             using var message = new HttpRequestMessage(HttpMethod.Post, url)
             {
                 Content = new StringContent(payload, Encoding.UTF8, "application/json")
             };
             message.Headers.Add("x-goog-api-key", ApiKey);
 
+            // While a fallback is still available, the configured model gets only part of the deadline.
+            var canFallBack = fallback is not null && model == primary;
+            using var attemptTimeout = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+            if (canFallBack) attemptTimeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, _options.PrimaryAttemptSeconds)));
+
             string raw;
             HttpStatusCode status;
             try
             {
-                using var response = await http.SendAsync(message, timeout.Token);
+                using var response = await http.SendAsync(message, attemptTimeout.Token);
                 status = response.StatusCode;
-                raw = await response.Content.ReadAsStringAsync(timeout.Token);
+                raw = await response.Content.ReadAsStringAsync(attemptTimeout.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested && canFallBack && !timeout.IsCancellationRequested)
+            {
+                logger.LogWarning("Gemini model {Model} gave no answer in {Seconds} s; trying {Fallback}.",
+                    model, _options.PrimaryAttemptSeconds, fallback);
+                model = fallback!;
+                continue;
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
@@ -141,13 +173,20 @@ public sealed class GeminiClient(
 
             if ((int)status is >= 200 and < 300)
             {
-                logger.LogInformation("Gemini call succeeded in {Elapsed} ms (attempt {Attempt}).", watch.ElapsedMilliseconds, attempt);
-                return ParseResponse(raw, Model);
+                logger.LogInformation("Gemini call succeeded in {Elapsed} ms with {Model} (attempt {Attempt}).",
+                    watch.ElapsedMilliseconds, model, attempt);
+                return ParseResponse(raw, model);
             }
 
             // Log only the status and the provider's error message; the request body is never logged.
             var providerMessage = TryReadErrorMessage(raw);
             logger.LogWarning("Gemini call failed: {Status} {Message} (attempt {Attempt})", (int)status, providerMessage, attempt);
+
+            if (attempt < MaxAttempts && IsTransient(status) && canFallBack)
+            {
+                model = fallback!; // the configured model is busy: no point waiting for it
+                continue;
+            }
 
             if (attempt < MaxAttempts && IsTransient(status))
             {

@@ -15,11 +15,13 @@ public class GeminiClientRetryTests
     private sealed class SequenceHandler(params HttpStatusCode[] statuses) : HttpMessageHandler
     {
         public int Calls { get; private set; }
+        public List<string> Paths { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var status = statuses[Math.Min(Calls, statuses.Length - 1)];
             Calls++;
+            Paths.Add(request.RequestUri!.AbsolutePath);
             var body = status == HttpStatusCode.OK ? OkBody : """{"error":{"message":"busy"}}""";
             return Task.FromResult(new HttpResponseMessage(status)
             {
@@ -28,10 +30,62 @@ public class GeminiClientRetryTests
         }
     }
 
-    private static GeminiClient Client(HttpMessageHandler handler) => new(
+    private static GeminiClient Client(HttpMessageHandler handler, string? fallback = null, int primarySeconds = 60) => new(
         new HttpClient(handler),
-        Options.Create(new GeminiOptions { ApiKey = "test-key", BaseUrl = "https://gemini.test/", TimeoutSeconds = 60 }),
+        Options.Create(new GeminiOptions
+        {
+            ApiKey = "test-key", BaseUrl = "https://gemini.test/", TimeoutSeconds = 60, Model = "main-model",
+            FallbackModel = fallback, PrimaryAttemptSeconds = primarySeconds
+        }),
         NullLogger<GeminiClient>.Instance);
+
+    /// <summary>The main model never answers; the fallback model answers at once.</summary>
+    private sealed class SlowMainHandler : HttpMessageHandler
+    {
+        public List<string> Paths { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Paths.Add(request.RequestUri!.AbsolutePath);
+            if (request.RequestUri.AbsolutePath.Contains("main-model")) await Task.Delay(Timeout.Infinite, ct);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(OkBody, Encoding.UTF8, "application/json") };
+        }
+    }
+
+    [Fact]
+    public async Task Busy_main_model_moves_to_the_fallback_model_at_once()
+    {
+        var handler = new SequenceHandler(HttpStatusCode.ServiceUnavailable, HttpStatusCode.OK);
+
+        var response = await Client(handler, fallback: "backup-model").GenerateJsonAsync(Request(), CancellationToken.None);
+
+        Assert.Equal("backup-model", response.Model);
+        Assert.Equal(["/models/main-model:generateContent", "/models/backup-model:generateContent"], handler.Paths);
+    }
+
+    [Fact]
+    public async Task Slow_main_model_moves_to_the_fallback_model_within_the_deadline()
+    {
+        var handler = new SlowMainHandler();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var response = await Client(handler, fallback: "backup-model", primarySeconds: 1).GenerateJsonAsync(Request(), CancellationToken.None);
+
+        Assert.Equal("backup-model", response.Model);
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0.5, 30);
+        Assert.Equal(2, handler.Paths.Count);
+    }
+
+    [Fact]
+    public async Task Without_a_fallback_the_main_model_is_retried()
+    {
+        var handler = new SequenceHandler(HttpStatusCode.ServiceUnavailable, HttpStatusCode.OK);
+
+        var response = await Client(handler).GenerateJsonAsync(Request(), CancellationToken.None);
+
+        Assert.Equal("main-model", response.Model);
+        Assert.All(handler.Paths, p => Assert.Contains("main-model", p));
+    }
 
     private static GeminiRequest Request() => new("prompt", new JsonObject { ["type"] = "OBJECT" });
 

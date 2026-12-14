@@ -80,3 +80,12 @@ Silme geri alınamaz; onay penceresinde **Tamam** dediğinizde hesap, rol atamal
 Selçuk Üniversitesi'nde personel numarası sistemi olmadığı için hesaplarda personel numarası alanı kaldırıldı. Hesap
 açarken ve düzenlerken yalnızca unvan, ad soyad ve e-posta girilir; kişiyi e-posta adresi tanımlar (giriş zaten
 e-postayla yapılır).
+
+## Yapay zekâ hızı: varsayılan model ve yedek model
+
+Yapay zekâ işlemleri (cevap anahtarı okuma, kazanım eşleme, iyileştirme önerileri) uzun sürüp "170 saniye içinde yanıt
+vermedi" hatası veriyordu; neden, kullanılan modelin (gemini-3.8-flash) yoğunluk nedeniyle 50–90 saniyede yanıt vermesi ya da
+"yoğun" (503) dönmesiydi. Varsayılan model artık **gemini-3.5-flash-lite** (ölçümde 1–2 saniye). Ayrıca ana model yoğunsa
+ya da 60 saniye içinde yanıt vermezse istek aynı süre içinde otomatik olarak yedek modele (**gemini-3.1-flash-lite**) gönderilir;
+İşlem Kayıtları'ndaki yapay zekâ kaydında yanıtı veren model görünür. Yapay Zekâ Ayarları'ndan başka bir model seçerseniz o
+model ana model olur; yedek model yine devrededir.

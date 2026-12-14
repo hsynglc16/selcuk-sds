@@ -76,7 +76,8 @@ Tüm gizli değerler **ortam değişkeni** ya da `dotnet user-secrets` ile veril
 | `Gemini__ApiKey` | Google Gemini API anahtarı (isteğe bağlı). Sistem Admini ekranından anahtar kaydedilmemişse kullanılır |
 | `Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__From`, `Smtp__FromName`, `Smtp__EnableSsl` | E-posta sunucusu (isteğe bağlı). `Smtp__Host` ve `Smtp__From` doluysa toplu giriş bilgileri e-postayla gider; boşsa başkana CSV/PDF liste verilir. Durum Sistem Admini → Sistem Bilgisi'nde görünür |
 | `Smtp__LoginUrl` | E-postaya yazılacak giriş sayfası adresi (isteğe bağlı) |
-| `Gemini__Model` | Varsayılan model adı `GeminiClient.cs` içinde |
+| `Gemini__Model` | Varsayılan `gemini-3.5-flash-lite` (hızlı model; Sistem Admini ekranından da değiştirilebilir) |
+| `Gemini__FallbackModel` / `Gemini__PrimaryAttemptSeconds` | Ana model yoğunsa (429/500/503) ya da bu süre (varsayılan 60 sn) içinde yanıt vermezse istek yedek modele gider (varsayılan `gemini-3.1-flash-lite`; boş: yedek yok) |
 | `Seed__Demo` / `Seed__DemoPassword` | Yalnızca yerel sunum için örnek dönem/ders/kullanıcı oluşturur. Canlı sistemde `false` |
 | `Swagger__Enabled` | API belgesi (`/swagger`) |
 

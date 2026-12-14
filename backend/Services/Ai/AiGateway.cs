@@ -40,6 +40,7 @@ public sealed class AiGateway(IGeminiClient client, AppDbContext db, ICurrentUse
         {
             var response = await client.GenerateJsonAsync(request, ct);
             log.Succeeded = true;
+            log.Model = response.Model; // the fallback model when the configured one was busy
             log.ModelVersion = response.ModelVersion;
             return response;
         }
