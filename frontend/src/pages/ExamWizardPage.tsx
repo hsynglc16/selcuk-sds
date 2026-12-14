@@ -699,15 +699,11 @@ export const ExamWizardPage: React.FC = () => {
       case 'Exact':
         return (
           <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            Tam Eşleşme (Exact)
+            Otomatik Eşleşme
           </span>
         );
+      // A fuzzy proposal becomes Fuzzy only when the user approves it, so it is shown as a manual match.
       case 'Fuzzy':
-        return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-            Esnek Eşleşme (Onaylı)
-          </span>
-        );
       case 'FuzzyPending':
         return (
           <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-800 border border-orange-300">
@@ -1501,24 +1497,19 @@ export const ExamWizardPage: React.FC = () => {
               {/* Özet Kartlar */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
-                  <span className="text-[11px] text-emerald-700 font-semibold">Tam Eşleşme</span>
+                  <span className="text-[11px] text-emerald-700 font-semibold">Otomatik Eşleşme</span>
                   <p className="text-xl font-bold text-emerald-900">
                     {matchingData?.exactMatchCount ?? 0}
                   </p>
                 </div>
                 <div className="bg-amber-50 border border-amber-100 rounded-xl p-3">
-                  <span className="text-[11px] text-amber-700 font-semibold">
-                    Esnek Eşleşme (Onaylı / Bekleyen)
-                  </span>
-                  <p className="text-xl font-bold text-amber-900">
-                    {matchingData?.fuzzyMatchCount ?? 0}
-                    <span className="text-sm font-semibold text-orange-700"> / {pendingMatches.length}</span>
-                  </p>
+                  <span className="text-[11px] text-amber-700 font-semibold">Onay Bekleyen</span>
+                  <p className="text-xl font-bold text-amber-900">{pendingMatches.length}</p>
                 </div>
                 <div className="bg-blue-50 border border-blue-100 rounded-xl p-3">
                   <span className="text-[11px] text-blue-700 font-semibold">Manuel Eşleşme</span>
                   <p className="text-xl font-bold text-blue-900">
-                    {matchingData?.manualMatchCount ?? 0}
+                    {(matchingData?.manualMatchCount ?? 0) + (matchingData?.fuzzyMatchCount ?? 0)}
                   </p>
                 </div>
                 <div className="bg-red-50 border border-red-100 rounded-xl p-3">
