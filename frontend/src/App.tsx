@@ -9,6 +9,7 @@ import {
 } from './lib/access';
 import { SystemAdminPage } from './pages/SystemAdminPage';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { TourProvider } from './components/OnboardingTour';
 import { LoginPage } from './pages/LoginPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -96,123 +97,125 @@ const RootRedirect: React.FC = () => {
 export default function App() {
   return (
     <AuthProvider>
-      <Routes>
-        <Route path="/" element={<RootRedirect />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route
-          path="/change-password"
-          element={
-            <ProtectedRoute allowDuringPasswordChange>
-              <ChangePasswordPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <DashboardOrAdmin />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/offerings/:offeringId"
-          element={
-            <ProtectedRoute>
-              <OfferingDetailPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/offerings/:offeringId/exams/:examId/wizard"
-          element={
-            <ProtectedRoute>
-              <ExamWizardPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/offerings/:offeringId/exams/:examId/analysis"
-          element={
-            <ProtectedRoute>
-              <ExamAnalysisPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/offerings/:offeringId/term-evaluation"
-          element={
-            <ProtectedRoute>
-              <TermEvaluationPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/offerings/:offeringId/improvement"
-          element={
-            <ProtectedRoute>
-              <ContinuousImprovementPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/reports/:kind/:id"
-          element={
-            <ProtectedRoute>
-              <ReportPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/faculty"
-          element={
-            <ProtectedRoute require="faculty">
-              <FacultyPanelPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/department"
-          element={
-            <ProtectedRoute require="departmentHead">
-              <DepartmentPanelPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/department/bologna-term-setup"
-          element={
-            <ProtectedRoute require="departmentHead">
-              <BolognaTermSetupPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/department/bologna-imports/:batchId"
-          element={
-            <ProtectedRoute require="departmentHead">
-              <BolognaImportPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/system-admin"
-          element={
-            <ProtectedRoute require="systemAdmin">
-              <SystemAdminPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/audit-logs"
-          element={
-            <ProtectedRoute>
-              <AuditLogsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="*" element={<RootRedirect />} />
-      </Routes>
+      <TourProvider>
+        <Routes>
+          <Route path="/" element={<RootRedirect />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/change-password"
+            element={
+              <ProtectedRoute allowDuringPasswordChange>
+                <ChangePasswordPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <DashboardOrAdmin />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/offerings/:offeringId"
+            element={
+              <ProtectedRoute>
+                <OfferingDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/offerings/:offeringId/exams/:examId/wizard"
+            element={
+              <ProtectedRoute>
+                <ExamWizardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/offerings/:offeringId/exams/:examId/analysis"
+            element={
+              <ProtectedRoute>
+                <ExamAnalysisPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/offerings/:offeringId/term-evaluation"
+            element={
+              <ProtectedRoute>
+                <TermEvaluationPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/offerings/:offeringId/improvement"
+            element={
+              <ProtectedRoute>
+                <ContinuousImprovementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/:kind/:id"
+            element={
+              <ProtectedRoute>
+                <ReportPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/faculty"
+            element={
+              <ProtectedRoute require="faculty">
+                <FacultyPanelPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/department"
+            element={
+              <ProtectedRoute require="departmentHead">
+                <DepartmentPanelPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/department/bologna-term-setup"
+            element={
+              <ProtectedRoute require="departmentHead">
+                <BolognaTermSetupPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/department/bologna-imports/:batchId"
+            element={
+              <ProtectedRoute require="departmentHead">
+                <BolognaImportPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/system-admin"
+            element={
+              <ProtectedRoute require="systemAdmin">
+                <SystemAdminPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/audit-logs"
+            element={
+              <ProtectedRoute>
+                <AuditLogsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<RootRedirect />} />
+        </Routes>
+      </TourProvider>
     </AuthProvider>
   );
 }

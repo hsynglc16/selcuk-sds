@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { HelpTip } from '../components/HelpTip';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -103,7 +104,10 @@ export const ExamAnalysisPage: React.FC = () => {
           {/* Başlık ve Aksiyonlar */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-xl font-bold text-gray-900">Sınav Başarı Analiz Raporu</h1>
+              <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                Sınav Başarı Analiz Raporu
+                <HelpTip text="Ortalama, başarı oranı, puan dağılımı ve soru bazlı analiz. p (güçlük) 0,30’un altında zor, 0,80’in üstünde kolaydır; D (ayırt edicilik) 0,20’nin altındaysa soru gözden geçirilmelidir. Sağ üstten rapora geçebilir veya Excel indirebilirsiniz." />
+              </h1>
               <p className="text-xs text-gray-500 mt-1">
                 {report.courseCode} — {report.courseName} ({report.academicYear}) • {examTypeName}
               </p>

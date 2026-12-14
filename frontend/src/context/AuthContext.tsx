@@ -8,6 +8,7 @@ import {
   setSessionInvalidHandler,
 } from '../api/client';
 import { hasManagementAccess as computeManagementAccess } from '../lib/access';
+import { tourSessionKey } from '../lib/tour';
 import type { LoginResponse, MeProfileDto, UserInfoDto } from '../types';
 
 export const PROFILE_QUERY_KEY = 'me-profile';
@@ -40,6 +41,8 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   /** Roles and offering assignments from `/api/me/profile`, as seen in the current view mode. */
   profile: MeProfileDto | null;
+  /** The account's real profile, independent of the view mode (e.g. for the first-login tour). */
+  realProfile: MeProfileDto | null;
   /** Active view: management users switch between their own courses and their panels. */
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
@@ -94,6 +97,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem(TOKEN_STORAGE_KEY, response.token);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
     sessionStorage.removeItem(SESSION_MESSAGE_STORAGE_KEY);
+    // A new sign-in is a new session: a tour closed without "Bir daha gösterme" shows again.
+    sessionStorage.removeItem(tourSessionKey(response.user.id));
     resetViewMode();
     setToken(response.token);
     setUser(nextUser);
@@ -164,6 +169,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         token,
         isAuthenticated: !!token && !!user,
         profile: currentProfile,
+        realProfile,
         viewMode,
         setViewMode,
         canSwitchToManagement,

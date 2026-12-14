@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { HelpTip } from '../components/HelpTip';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardList, Library, Plus, TrendingDown, TrendingUp } from 'lucide-react';
@@ -39,7 +40,10 @@ export const ContinuousImprovementPage: React.FC = () => {
     >
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <h1 className="text-xl font-bold text-gray-900">Sürekli İyileştirme ve Soru Bankası</h1>
+          <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+            Sürekli İyileştirme ve Soru Bankası
+            <HelpTip text="Analiz sonuçlarına göre kararlaştırılan iyileştirme eylemlerini kaydedin ve izleyin; iyi çalışan soruları soru bankasında saklayın." />
+          </h1>
           <p className="text-xs text-gray-500 mt-1">
             {actions ? `${actions.courseCode} — ${actions.courseName} · ${actions.termLabel}` : ''} · Kararlaştırılan
             önlemler ve sonraki dönemlerdeki etkileri (MÜDEK); tekrar kullanılan soruların geçmiş başarısı.

@@ -146,6 +146,7 @@ export const AuditLogsPage: React.FC = () => {
     >
       <SectionHeader
         title="Denetim Kayıtları"
+        help="Kapsamınızdaki işlemler değiştirilemez biçimde kaydedilir. Kullanıcı, ders, işlem ve tarih filtresi uygulayın; satırdaki “Ayrıntı” eski ve yeni değerleri gösterir. Excel ile indirebilirsiniz."
         description={
           isFacultyManagement
             ? 'Fakültedeki tüm kullanıcıların kritik işlemlerinin değiştirilemez kaydı.'

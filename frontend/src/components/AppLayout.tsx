@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ChevronRight, KeyRound, LogOut, LayoutDashboard, Landmark, Building2, ScrollText, GraduationCap, ShieldCheck, Server } from 'lucide-react';
+import { ChevronRight, KeyRound, LogOut, LayoutDashboard, Landmark, Building2, ScrollText, GraduationCap, ShieldCheck, Server, Compass } from 'lucide-react';
+import { useTour } from './OnboardingTour';
 import { SelcukLogo } from './SelcukLogo';
 import { useAuth, type ViewMode } from '../context/AuthContext';
 import { buildNavItems, type NavItem } from '../lib/access';
@@ -43,6 +44,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, breadcrumbs }) =
     useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const tour = useTour();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -217,6 +219,20 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, breadcrumbs }) =
                     <KeyRound className="w-4 h-4 text-gray-500" />
                     <span>Şifre Değiştir</span>
                   </button>
+
+                  {!user?.mustChangePassword && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        tour.start();
+                      }}
+                      className="w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2.5"
+                    >
+                      <Compass className="w-4 h-4 text-gray-500" />
+                      <span>Turu tekrar başlat</span>
+                    </button>
+                  )}
 
                   <div className="my-1 border-t border-gray-100" />
 

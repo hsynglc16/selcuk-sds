@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { HelpTip } from '../components/HelpTip';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Award, Download, FileText, History, Printer, TrendingUp, Users } from 'lucide-react';
@@ -129,7 +130,10 @@ export const TermEvaluationPage: React.FC = () => {
           <>
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h1 className="text-xl font-bold text-gray-900">Dönem Sonu Başarı ve Harf Notu Değerlendirmesi</h1>
+                <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                  Dönem Sonu Başarı ve Harf Notu Değerlendirmesi
+                  <HelpTip text="Önce Değerlendirme Planı’nda bileşenleri ve ağırlıkları (grup içi ve dönem toplamları 100) kaydedin; harf notları bu plana ve Dekanlığın not politikasına göre hesaplanır. Raporu hazırlayıp Bölüm Başkanlığına gönderebilirsiniz." />
+                </h1>
                 <p className="text-xs text-gray-500 mt-1">
                   {evalData.courseCode} — {evalData.courseName} • {evalData.academicYear} {evalData.season}
                   {responsibles ? ` • ${responsibles}` : ''} • Rapor tarihi{' '}

@@ -298,6 +298,11 @@ export const meApi = {
     const { data } = await apiClient.get<MeProfileDto>('/me/profile');
     return data;
   },
+  /** İlk giriş turu: "Bir daha gösterme" tercihini kullanıcıya kaydeder. */
+  updateOnboardingTour: async (hidden: boolean): Promise<UserInfoDto> => {
+    const { data } = await apiClient.put<UserInfoDto>('/me/onboarding-tour', { hidden });
+    return data;
+  },
 };
 
 // ==================== ORGANIZATION API ====================

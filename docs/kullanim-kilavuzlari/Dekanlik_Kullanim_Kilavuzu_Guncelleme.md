@@ -1,8 +1,25 @@
-# Dekanlık Kullanım Kılavuzu: Güncelleme (Bölüm Paneli erişimi)
+# Dekanlık Kullanım Kılavuzu: Güncelleme
 
 Bu ek, `Dekanlik_Kullanim_Kilavuzu.pdf` belgesini tamamlar. İkisi çelişirse bu ek geçerlidir.
 
-## Değişikliğin özeti
+## İlk giriş turu
+
+Şifrenizi belirleyip sisteme ilk kez girdiğinizde kısa bir tanıtım turu açılır. Tur, hesabınızın rolüne göre
+gördüğünüz panelleri sırayla tanıtır: her adımda panelin nerede olduğu, orada ne yapıldığı ve nasıl yapıldığı yazar.
+Dekanlık rolü için tur şunları kapsar: Dekanlık Paneli (dönemler, bölümler, kurumsal roller, not politikası, optik form şablonu), Kurumsal Hesaplar, Şifre Talepleri, Gönderilen Raporlar ve İşlem Kayıtları. Birden çok rolünüz varsa her rolün adımları sırayla gösterilir.
+
+**İleri** ve **Geri** düğmeleriyle adımlar arasında geçin; son adımda **Bitir** düğmesi çıkar.
+Turu kapatmak için sağ üstteki X düğmesine ya da Esc tuşuna basın. Pencerenin altındaki **Bir daha gösterme**
+kutusunu işaretleyip turu kapatırsanız tercihiniz hesabınıza kaydedilir ve tur başka bir bilgisayarda da kendiliğinden
+açılmaz. Kutuyu işaretlemeden kapatırsanız tur o tarayıcı sekmesinde bir daha açılmaz; bir sonraki girişte yeniden gösterilir.
+
+Turu istediğiniz zaman sağ üstte adınıza basıp **Turu tekrar başlat** ile yeniden açabilirsiniz. Kutu kayıtlı
+tercihinizle işaretli gelir; işareti kaldırıp kapatırsanız tur girişte yeniden açılmaya başlar.
+
+Turun dışında ekranlardaki **(?)** simgelerine basarak o bölümde ne yapılacağını okuyabilirsiniz; panellerin sekmelerinde
+içeriğin üstünde kısa bir ipucu satırı da bulunur.
+
+## Bölüm Paneli erişimi: değişikliğin özeti
 
 Dekanlık hesabı **Bölüm Paneli'ne erişemez**. Bölüm kadrosu, bölüm şifre talepleri, ders kataloğu,
 Bologna aktarımı, Bologna'dan dönem kurulumu ve ders açılışı yalnızca o bölümün **Bölüm Başkanı**'nın

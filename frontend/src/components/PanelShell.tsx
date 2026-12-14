@@ -1,16 +1,20 @@
 import React from 'react';
-import { AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Lightbulb, X } from 'lucide-react';
+import { HelpTip } from './HelpTip';
 
 export interface PanelTab<K extends string> {
   key: K;
   label: string;
   icon: React.ReactNode;
+  /** Short tip shown above the tab's content: what to do on this screen. */
+  help?: string;
 }
 
 /** Left vertical tab menu + content area (layout of the former admin page). */
 export function PanelShell<K extends string>({
   title,
   description,
+  help,
   tabs,
   activeTab,
   onTabChange,
@@ -18,15 +22,21 @@ export function PanelShell<K extends string>({
 }: {
   title: string;
   description?: string;
+  /** (?) next to the panel title: what the panel is for. */
+  help?: string;
   tabs: PanelTab<K>[];
   activeTab: K;
   onTabChange: (key: K) => void;
   children: React.ReactNode;
 }) {
+  const activeTip = tabs.find((t) => t.key === activeTab)?.help;
   return (
     <>
       <div className="mb-6">
-        <h1 className="text-xl font-bold text-gray-900">{title}</h1>
+        <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+          {title}
+          {help && <HelpTip text={help} />}
+        </h1>
         {description && <p className="text-xs text-gray-500 mt-1">{description}</p>}
       </div>
       <div className="flex flex-col lg:flex-row gap-5 items-start">
@@ -52,20 +62,33 @@ export function PanelShell<K extends string>({
             </button>
           ))}
         </aside>
-        <section className="flex-1 min-w-0 w-full">{children}</section>
+        <section className="flex-1 min-w-0 w-full">
+          {activeTip && (
+            <p className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3.5 py-2.5 text-xs text-gray-700 print:hidden">
+              <Lightbulb className="w-4 h-4 shrink-0 text-[#E0B10F]" aria-hidden="true" />
+              <span>{activeTip}</span>
+            </p>
+          )}
+          {children}
+        </section>
       </div>
     </>
   );
 }
 
-export const SectionHeader: React.FC<{ title: string; description?: string; actions?: React.ReactNode }> = ({
-  title,
-  description,
-  actions,
-}) => (
+export const SectionHeader: React.FC<{
+  title: string;
+  description?: string;
+  actions?: React.ReactNode;
+  /** (?) next to the title: what to do in this section. */
+  help?: string;
+}> = ({ title, description, actions, help }) => (
   <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
     <div>
-      <h2 className="text-lg font-bold text-gray-900">{title}</h2>
+      <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+        {title}
+        {help && <HelpTip text={help} />}
+      </h2>
       {description && <p className="text-xs text-gray-500 mt-1">{description}</p>}
     </div>
     {actions}

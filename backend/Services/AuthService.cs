@@ -142,7 +142,8 @@ public sealed class AuthService(
             u.HomeDepartment != null ? u.HomeDepartment.Name : null,
             u.MustChangePassword,
             u.RoleAssignments.Any(a => a.RevokedAt == null && a.Role == OrgRole.FacultyManagement),
-            u.IsSystemAdmin));
+            u.IsSystemAdmin,
+            u.OnboardingTourHidden));
 
     private async Task<LoginResponse> BuildLoginResponseAsync(User user, CancellationToken ct)
     {

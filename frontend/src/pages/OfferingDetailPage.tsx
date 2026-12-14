@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { HelpTip } from '../components/HelpTip';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -179,7 +180,10 @@ export const OfferingDetailPage: React.FC = () => {
     >
       {/* Ders Başlığı */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{offering.courseName}</h1>
+        <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
+          {offering.courseName}
+          <HelpTip text="Sınavlar sekmesinde Vize, Final ve Bütünleme sırayla girilir; her kartta sınav girişi, analiz ve rapor vardır. Dönem Değerlendirme ve Sürekli İyileştirme kartları dönem sonu içindir. Ders Ekibi sekmesinde sorumlu ve yardımcıları görürsünüz; sorumlu yardımcı atayabilir." />
+        </h1>
         <p className="text-sm text-gray-500 mt-1">
           {offering.courseCode} · {offering.departmentName} · {offering.academicYear}{' '}
           {TERM_SEASON_LABELS[offering.season]} ({TERM_STATUS_LABELS[offering.termStatus]})

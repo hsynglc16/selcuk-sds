@@ -26,6 +26,8 @@ export interface UserInfoDto {
   isFacultyManagement: boolean;
   /** Bilgi İşlem Yöneticisi (Sistem Admini): teknik yönetim, akademik yetki yok. */
   isSystemAdmin?: boolean;
+  /** İlk giriş turunda "Bir daha gösterme" seçildi; tur kendiliğinden açılmaz. */
+  onboardingTourHidden?: boolean;
 }
 
 export interface LoginResponse {

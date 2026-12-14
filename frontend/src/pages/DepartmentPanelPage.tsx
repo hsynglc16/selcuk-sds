@@ -65,11 +65,36 @@ import type {
 type DepartmentTab = 'users' | 'password-resets' | 'catalog' | 'offerings' | 'reports';
 
 const TABS: PanelTab<DepartmentTab>[] = [
-  { key: 'users', label: 'Kullanıcılar', icon: <Users className="w-4 h-4" /> },
-  { key: 'password-resets', label: 'Şifre Talepleri', icon: <KeyRound className="w-4 h-4" /> },
-  { key: 'catalog', label: 'Katalog Dersler', icon: <Library className="w-4 h-4" /> },
-  { key: 'offerings', label: 'Ders Açılışları', icon: <CalendarPlus className="w-4 h-4" /> },
-  { key: 'reports', label: 'Gönderilen Raporlar', icon: <FileText className="w-4 h-4" /> },
+  {
+    key: 'users',
+    label: 'Kullanıcılar',
+    icon: <Users className="w-4 h-4" />,
+    help: 'Bölümünüzdeki öğretim elemanlarına hesap açın; yeni hesaba 72 saat geçerli geçici şifre verilir. Başkan ve Dekanlık hesaplarını Dekanlık yönetir.',
+  },
+  {
+    key: 'password-resets',
+    label: 'Şifre Talepleri',
+    icon: <KeyRound className="w-4 h-4" />,
+    help: 'Bölümünüzdeki personelin “Şifremi Unuttum” taleplerini onaylayın veya reddedin; geçici şifreyi kişiye iletin.',
+  },
+  {
+    key: 'catalog',
+    label: 'Katalog Dersler',
+    icon: <Library className="w-4 h-4" />,
+    help: '“Bologna’dan güncelle” ile dersleri çekin, farkları inceleyip onaylayın. Elle ders ve öğrenme çıktısı sürümü de ekleyebilirsiniz.',
+  },
+  {
+    key: 'offerings',
+    label: 'Ders Açılışları',
+    icon: <CalendarPlus className="w-4 h-4" />,
+    help: '“Dönemi Bologna’dan Başlat” ile dönemin derslerini toplu açın ya da tek tek ders açın, sorumlu ve yardımcı atayın. Sınavı olmayan yanlış açılışı açık dönemde silebilirsiniz.',
+  },
+  {
+    key: 'reports',
+    label: 'Gönderilen Raporlar',
+    icon: <FileText className="w-4 h-4" />,
+    help: 'Öğretim elemanlarının gönderdiği raporları inceleyin; eksik varsa gerekçe yazarak revizyon isteyin.',
+  },
 ];
 
 /** Departments the caller heads. The panel is open only to department heads (never to Dekanlık). */
@@ -127,6 +152,7 @@ export const DepartmentPanelPage: React.FC = () => {
     >
       <PanelShell
         title="Bölüm Paneli"
+        help="Bölümünüzün hesapları, şifre talepleri, ders kataloğu ve ders açılışları. Birden çok bölümün başkanıysanız üstteki listeden bölüm seçin."
         description="Bölüm hesapları, şifre talepleri, ders kataloğu ve ders açılışları."
         tabs={TABS}
         activeTab={activeTab}

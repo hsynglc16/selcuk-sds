@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { HelpTip } from '../components/HelpTip';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BookletMappingPanel } from '../components/BookletMappingPanel';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -994,10 +995,11 @@ export const ExamWizardPage: React.FC = () => {
           {activeStep === 1 && (
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 space-y-6">
               <div>
-                <h2 className="text-lg font-bold text-gray-900">
+                <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                   {isOpenEnded
                     ? 'Sınıf Listesi ve Klasik Sınav Puanlarını Yükleyin'
                     : 'Dosyaları Yükleyin'}
+                  <HelpTip text="Çoktan seçmeli sınavda optik okuyucu çıktısını (.txt) ve sınıf listesini (.xlsx) yükleyin. Açık uçlu sınavda her öğrencinin soru soru puanlarını içeren Excel listesini yükleyin. Karma sınavda klasik sorular sınıf listesindeki “Soru N” sütunlarından okunur." />
                 </h2>
                 <p className="text-xs text-gray-500 mt-1">
                   {isOpenEnded
@@ -1203,7 +1205,9 @@ export const ExamWizardPage: React.FC = () => {
           {activeStep === 2 && (
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 space-y-6">
               <div>
-                <h2 className="text-lg font-bold text-gray-900">Cevap Anahtarı</h2>
+                <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">Cevap Anahtarı
+                  <HelpTip text="Anahtarı optikteki anahtar satırından, yapay zekâ ile soru kitapçığından veya elle oluşturun. Anahtarı kontrol edip onay kutusunu işaretlemeden devam edilmez; birden çok kitapçık varsa kitapçık eşleştirmesini de onaylayın." />
+                </h2>
                 <p className="text-xs text-gray-500 mt-1">
                   Maksimum puanı, kitapçık sayısını ve her sorunun doğru şıkkını belirleyin.
                 </p>
@@ -1468,7 +1472,9 @@ export const ExamWizardPage: React.FC = () => {
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-lg font-bold text-gray-900">Veri Eşleştirme</h2>
+                  <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">Veri Eşleştirme
+                    <HelpTip text="Optik formlar sınıf listesiyle öğrenci numarasına göre eşleşir. Eşleşmeyen kayıtları elle eşleştirin; sınava girmeyenleri “Girmedi” olarak işaretleyin." />
+                  </h2>
                   <p className="text-xs text-gray-500 mt-1">
                     Önce yukarıdaki eşleşmeyen optik ve sınıf listesi kayıtlarını eşleştirin; kalan öğrencileri tek tıkla "Sınava Girmedi (-1)" olarak işaretleyin.
                   </p>
@@ -1920,7 +1926,9 @@ export const ExamWizardPage: React.FC = () => {
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-lg font-bold text-gray-900">Not Düzenleme</h2>
+                  <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">Not Düzenleme
+                    <HelpTip text="Hesaplanan puanları kontrol edin. Bir puanı düzeltmek için gerekçe yazın; her değişiklik eski ve yeni değeriyle kaydedilir. Proje, quiz ve bonus puanları Değerlendirme Planı’nda girilir." />
+                  </h2>
                   <p className="text-xs text-gray-500 mt-1">
                     Öğrencilerin ham puanlarını inceleyin ve gerekirse gerekçeli manuel düzeltme yapın. Proje, ödev, kısa sınav ve bonus bu sınavın puanına eklenmez; dersin Değerlendirme Planı'nda ilgili sınav grubunun içinde grup içi ağırlıkla veya ayrı bonus olarak tanımlanır. Sınava girmeyen (-1) öğrenciler istatistiklere dahil edilmez.
                   </p>
@@ -2366,7 +2374,9 @@ export const ExamWizardPage: React.FC = () => {
               )}
 
               <div>
-                <h2 className="text-lg font-bold text-gray-900">Öğrenme Çıktıları</h2>
+                <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">Öğrenme Çıktıları
+                  <HelpTip text="Her soruyu dersin öğrenme çıktılarıyla eşleştirin (yapay zekâ önerisi alabilirsiniz), sonra “Sınavı Tamamla ve Analiz Raporuna Git” ile sınavı tamamlayın." />
+                </h2>
                 <p className="text-xs text-gray-500 mt-1">
                   Çıktılar ders açılışının bağlı olduğu sürümden gelir ve burada değiştirilemez. Her çıktıyı ölçen soruları
                   işaretleyin.

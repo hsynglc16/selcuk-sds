@@ -58,14 +58,54 @@ type FacultyTab =
   | 'reports';
 
 const TABS: PanelTab<FacultyTab>[] = [
-  { key: 'terms', label: 'Dönemler', icon: <CalendarRange className="w-4 h-4" /> },
-  { key: 'departments', label: 'Bölümler', icon: <Building2 className="w-4 h-4" /> },
-  { key: 'roles', label: 'Kurumsal Roller', icon: <ShieldCheck className="w-4 h-4" /> },
-  { key: 'accounts', label: 'Kurumsal Hesaplar', icon: <UserCog className="w-4 h-4" /> },
-  { key: 'password-resets', label: 'Şifre Talepleri', icon: <KeyRound className="w-4 h-4" /> },
-  { key: 'grading', label: 'Not Politikası', icon: <FileText className="w-4 h-4" /> },
-  { key: 'optical', label: 'Optik Form Şablonu', icon: <ScanLine className="w-4 h-4" /> },
-  { key: 'reports', label: 'Gönderilen Raporlar', icon: <FileText className="w-4 h-4" /> },
+  {
+    key: 'terms',
+    label: 'Dönemler',
+    icon: <CalendarRange className="w-4 h-4" />,
+    help: 'Yeni dönem açın ve tarihlerini girin. Dönem yalnızca ileri gider: Taslak → Aktif → Kapalı → Arşiv; kapanan dönemde veri değişmez. Fakülte raporu bu ekrandadır.',
+  },
+  {
+    key: 'departments',
+    label: 'Bölümler',
+    icon: <Building2 className="w-4 h-4" />,
+    help: 'Bölüm ekleyin veya düzenleyin. Bologna program kimliği yerine bölümün Bologna ders sayfası adresini de yapıştırabilirsiniz.',
+  },
+  {
+    key: 'roles',
+    label: 'Kurumsal Roller',
+    icon: <ShieldCheck className="w-4 h-4" />,
+    help: 'Personeli seçip Bölüm Başkanı veya Dekanlık rolünü verin. Her bölümde tek aktif başkan olur; başkanı değiştirmek için önce eskisinin rolünü kaldırın.',
+  },
+  {
+    key: 'accounts',
+    label: 'Kurumsal Hesaplar',
+    icon: <UserCog className="w-4 h-4" />,
+    help: 'Başkan adayına hesap açın; Dekanlık, başkan, aday ve kadro bölümü olmayan hesapları düzenleyin, geçici şifre verin veya pasifleştirin.',
+  },
+  {
+    key: 'password-resets',
+    label: 'Şifre Talepleri',
+    icon: <KeyRound className="w-4 h-4" />,
+    help: 'Başkanların, Dekanlık hesaplarının ve adayların şifre taleplerini onaylayın; geçici şifre bir kez gösterilir, kişiye iletin.',
+  },
+  {
+    key: 'grading',
+    label: 'Not Politikası',
+    icon: <FileText className="w-4 h-4" />,
+    help: 'Harf aralıklarını ve başarı eşiklerini düzenleyip yürürlük dönemini seçin. Kapanmış dönemlerin sonuçları değişmez.',
+  },
+  {
+    key: 'optical',
+    label: 'Optik Form Şablonu',
+    icon: <ScanLine className="w-4 h-4" />,
+    help: 'Optik okuyucu çıktısındaki alanların karakter konumlarını önizlemeye bakarak ayarlayın.',
+  },
+  {
+    key: 'reports',
+    label: 'Gönderilen Raporlar',
+    icon: <FileText className="w-4 h-4" />,
+    help: 'Bölümlerin gönderdiği raporları açıp inceleyin, gerekirse revizyon isteyin. Bölüm raporu için bölüm ve dönem seçin.',
+  },
 ];
 
 export const FacultyPanelPage: React.FC = () => {
@@ -77,6 +117,7 @@ export const FacultyPanelPage: React.FC = () => {
     >
       <PanelShell
         title="Dekanlık Paneli"
+        help="Fakülte düzeyindeki ayarlar ve yönetim: dönemler, bölümler, roller, kurumsal hesaplar, not politikası ve gönderilen raporlar. Soldaki sekmelerden birini seçin."
         description="Dönemler, bölümler, kurumsal roller ve hesaplar, fakülte ayarları."
         tabs={TABS}
         activeTab={activeTab}

@@ -1630,6 +1630,9 @@ namespace SelcukSDS.Api.Data.Migrations
                     b.Property<bool>("MustChangePassword")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("OnboardingTourHidden")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(200)

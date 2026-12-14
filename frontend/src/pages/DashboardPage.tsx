@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { HelpTip } from '../components/HelpTip';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, ChevronDown } from 'lucide-react';
@@ -67,6 +68,7 @@ export const DashboardPage: React.FC = () => {
     <AppLayout>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mb-7">
         <div className="flex items-center gap-3">
+          <HelpTip text="Seçili dönemde size atanmış dersler listelenir; kart etiketi o dersteki rolünüzü (Sorumlu / Yardımcı) gösterir. Bir derse tıklayınca sınav kartları açılır." />
           <label htmlFor="term-select" className="text-sm font-semibold text-gray-700">
             Dönem:
           </label>

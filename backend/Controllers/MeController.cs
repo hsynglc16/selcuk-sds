@@ -40,4 +40,24 @@ public sealed class MeController(AppDbContext db, IAccessScopeService access, IC
 
         return Ok(new MeProfileDto(user, profile.IsFacultyManagement, heads, offerings));
     }
+
+    /// <summary>İlk giriş turunun "Bir daha gösterme" tercihini yalnızca oturumdaki kullanıcı için kaydeder.</summary>
+    [HttpPut("onboarding-tour")]
+    public async Task<ActionResult<UserInfoDto>> UpdateOnboardingTour([FromBody] UpdateOnboardingTourRequest request, CancellationToken ct)
+    {
+        var userId = currentUser.RequireUserId();
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (user is null)
+        {
+            return Failure(ServiceErrorType.NotFound, "Kullanıcı bulunamadı.");
+        }
+
+        if (user.OnboardingTourHidden != request.Hidden)
+        {
+            user.OnboardingTourHidden = request.Hidden;
+            await db.SaveChangesAsync(ct);
+        }
+
+        return Ok(await AuthService.ProjectUserInfo(db.Users.AsNoTracking().Where(u => u.Id == userId)).FirstAsync(ct));
+    }
 }

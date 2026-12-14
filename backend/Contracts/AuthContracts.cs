@@ -42,7 +42,14 @@ public sealed record UserInfoDto(
     string? HomeDepartmentName,
     bool MustChangePassword,
     bool IsFacultyManagement,
-    bool IsSystemAdmin = false);
+    bool IsSystemAdmin = false,
+    bool OnboardingTourHidden = false);
+
+/// <summary>İlk giriş turu tercihi: true ise tur bir daha kendiliğinden açılmaz.</summary>
+public sealed class UpdateOnboardingTourRequest
+{
+    public bool Hidden { get; set; }
+}
 
 public sealed record LoginResponse(
     string Token,

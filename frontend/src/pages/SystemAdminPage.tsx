@@ -25,11 +25,36 @@ import { useAuth } from '../context/AuthContext';
 type AdminTab = 'accounts' | 'ai' | 'bologna' | 'system' | 'errors';
 
 const TABS: PanelTab<AdminTab>[] = [
-  { key: 'accounts', label: 'Yönetici Hesapları', icon: <ShieldCheck className="w-4 h-4" /> },
-  { key: 'ai', label: 'Yapay Zekâ Ayarları', icon: <Bot className="w-4 h-4" /> },
-  { key: 'bologna', label: 'Bologna Kaynağı', icon: <Globe className="w-4 h-4" /> },
-  { key: 'system', label: 'Sistem Bilgisi', icon: <Server className="w-4 h-4" /> },
-  { key: 'errors', label: 'Hata Kayıtları', icon: <TriangleAlert className="w-4 h-4" /> },
+  {
+    key: 'accounts',
+    label: 'Yönetici Hesapları',
+    icon: <ShieldCheck className="w-4 h-4" />,
+    help: 'Dekanlık veya Sistem Admini hesabı açın, Dekanlık rolünü verin/alın, yönetici şifresini sıfırlayın. Öğretim elemanı şifreleri buradan sıfırlanmaz.',
+  },
+  {
+    key: 'ai',
+    label: 'Yapay Zekâ Ayarları',
+    icon: <Bot className="w-4 h-4" />,
+    help: 'Gemini API anahtarını ve modeli kaydedip “Bağlantıyı Test Et” ile doğrulayın. Anahtar yoksa sistem manuel modda çalışır.',
+  },
+  {
+    key: 'bologna',
+    label: 'Bologna Kaynağı',
+    icon: <Globe className="w-4 h-4" />,
+    help: 'Bologna site adresi değişirse yenisini yazıp kaydedin; kayıttan önce bağlantı test edilir.',
+  },
+  {
+    key: 'system',
+    label: 'Sistem Bilgisi',
+    icon: <Server className="w-4 h-4" />,
+    help: 'Uygulama sürümünü, veritabanını ve bekleyen migration\'ları kontrol edin.',
+  },
+  {
+    key: 'errors',
+    label: 'Hata Kayıtları',
+    icon: <TriangleAlert className="w-4 h-4" />,
+    help: 'Sistemde oluşan teknik hataları inceleyin.',
+  },
 ];
 
 const fmt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('tr-TR') : '—');
@@ -44,6 +69,7 @@ export const SystemAdminPage: React.FC = () => {
     <AppLayout breadcrumbs={[{ label: 'Sınav Değerlendirme Sistemi', to: '/system-admin' }, { label: 'Sistem Yönetimi' }]}>
       <PanelShell
         title="Sistem Yönetimi"
+        help="Teknik yönetim ekranı: yönetici hesapları, yapay zekâ ve Bologna ayarları, sistem bilgisi ve hata kayıtları. Akademik verilere erişim yoktur."
         description="Bilgi İşlem Yöneticisi: yönetici hesapları, yönetici şifreleri ve teknik ayarlar. Bu rol akademik verilere erişemez."
         tabs={TABS}
         activeTab={tab}

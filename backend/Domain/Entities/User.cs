@@ -41,6 +41,9 @@ public class User
     /// </summary>
     public bool IsHeadCandidate { get; set; }
 
+    /// <summary>Kullanıcı ilk giriş tanıtım turunda "Bir daha gösterme"yi işaretledi; tur kendiliğinden açılmaz.</summary>
+    public bool OnboardingTourHidden { get; set; }
+
     /// <summary>Rol, şifre veya hesap durumu değiştiğinde yenilenir; JWT'deki "stamp" ile karşılaştırılır.</summary>
     public string SecurityStamp { get; set; } = SelcukSDS.Api.Common.SecurityStamps.New();
 
