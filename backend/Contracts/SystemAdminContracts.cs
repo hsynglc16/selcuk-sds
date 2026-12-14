@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace SelcukSDS.Api.Contracts;
 
 /// <summary>Sistem Admini ekranındaki yönetici hesabı satırı.</summary>
@@ -83,3 +85,54 @@ public sealed class TestBolognaSourceRequest
 }
 
 public sealed record BolognaSourceTestDto(bool Success, string Message, string BaseUrl, string? ProgramId, int CourseCount, long? ElapsedMs);
+
+/// <summary>Where a department-head row's prefilled details come from.</summary>
+public enum DepartmentHeadSource
+{
+    /// <summary>The department already has an active head account.</summary>
+    HasHead,
+    /// <summary>Name (and e-mail when published) read from the program's Bologna "Hakkında" page.</summary>
+    Bologna,
+    /// <summary>Bologna was read but does not publish the head: enter by hand.</summary>
+    NotOnBologna,
+    /// <summary>The department has no Bologna program id: enter by hand.</summary>
+    NoProgram,
+    /// <summary>Bologna could not be reached: enter by hand.</summary>
+    Unavailable
+}
+
+/// <summary>One active department on the System Admin "Bölüm Başkanları" list.</summary>
+public sealed record DepartmentHeadRowDto(
+    int DepartmentId,
+    string DepartmentName,
+    string? BolognaProgramId,
+    DepartmentHeadSource Source,
+    string? CurrentHeadName,
+    string? CurrentHeadEmail,
+    string? FullName,
+    string? Title,
+    string? Email);
+
+/// <summary>System Admin: opens a department head account (temporary password) and assigns it to the department.</summary>
+public sealed class CreateDepartmentHeadRequest
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir bölüm seçilmelidir.")]
+    public int DepartmentId { get; set; }
+
+    [Required(ErrorMessage = "Personel ID zorunludur.")]
+    [MaxLength(20)]
+    [RegularExpression(@"^[0-9A-Za-z]+$", ErrorMessage = "Personel ID yalnızca harf ve rakam içerebilir.")]
+    public string PersonnelId { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Ad soyad zorunludur.")]
+    [MaxLength(150)]
+    public string FullName { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string? Title { get; set; }
+
+    [Required(ErrorMessage = "E-posta zorunludur.")]
+    [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi girin.")]
+    [MaxLength(150)]
+    public string Email { get; set; } = string.Empty;
+}

@@ -58,3 +58,14 @@ adresini verir; ardından giriş adımlarını ve güvenlik uyarılarını sıra
 değiştirebilirsiniz. **Kayıtlı Anahtarı Sil** ile ekrandaki anahtarı silerseniz sistem, varsa ortam değişkenindeki anahtara
 döner; o da yoksa yapay zekâ özellikleri kapanır ve sistem manuel modda çalışır. **Anahtar kaynağı** satırı hangi anahtarın
 kullanıldığını gösterir. Yeni anahtarı kaydettikten sonra **Bağlantıyı Test Et** ile doğrulayın.
+
+## Bölüm başkanlarını Bologna'dan getirme
+
+**Yönetici Hesapları** sekmesindeki **Bologna'dan Bölüm Başkanlarını Getir** düğmesi, etkin bölümleri bölüm başkanlarıyla
+birlikte listeler. Başkanı olan bölümde başkanın adı ve e-postası görünür. Başkanı olmayan bölümde, programın Bologna
+"Hakkında" sayfasında başkan yayımlanıyorsa ad, unvan ve e-posta formda dolu gelir ("Bologna'dan alındı"). Yayımlanmıyorsa
+ya da Bologna'ya ulaşılamıyorsa bilgiler elle girilir. Bologna sitesi şu an bölüm başkanı yayımlamadığı için alanlar boş
+gelir. Personel numarasını her zaman siz girersiniz. **Hesap Aç** ile hesap geçici şifreyle açılır, kişi bölüme başkan atanır
+ve geçici şifre bir kez gösterilir. Başkanı olan bir bölüme ikinci başkan atanamaz; önce mevcut başkanın rolü Dekanlık
+Paneli'nden kaldırılmalıdır. Sistemde hiç bölüm yoksa liste boş gelir; önce Dekanlık hesabını açın, Dekanlık bölümleri
+Dekanlık Paneli → Bölümler sekmesinden ekledikten sonra bölüm başkanları burada listelenir.

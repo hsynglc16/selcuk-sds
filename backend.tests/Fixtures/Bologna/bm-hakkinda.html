@@ -1,0 +1,555 @@
+<!-- bolognayeni.selcuk.edu.tr/teknoloji_fakultesi-bilgisayar_muhendisligi/hakkinda, fetched 2026-12-14 (unchanged). The site does not publish the department head. -->
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Selçuk Üniversitesi - Bologna</title>
+            <meta name="description" content="Bologna Süreci, 2010 yılına kadar Avrupa Yükseköğretim Alanı yaratmayı hedefleyen bir reform sürecidir.">
+        <link rel="icon" type="image/jpeg" href="/assets/img/logo.jpg">
+    <!-- Google Fonts -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Roboto:wght@300;400;500&display=swap"
+        rel="stylesheet">
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+
+<body>
+
+    <!-- 1. Top Bar (Yellow Gradient) -->
+    <div class="top-bar bg-gradient-secondary text-dark">
+        <div class="container d-flex justify-content-end align-items-center">
+            <a href="http://kalite.selcuk.edu.tr/" target="_blank">Kalite</a> |
+            <a href="http://arastirma.selcuk.edu.tr/" target="_blank">Araştırma</a> |
+            <a href="https://test.selcuk.edu.tr/Detay/ickontrol" target="_blank">İç Kontrol</a> |
+            <a href="https://test.selcuk.edu.tr/Mevzuat" target="_blank">Mevzuat</a> |
+            <a href="https://sektorel.selcuk.edu.tr/sektorelWeb" target="_blank">Sektörel Hizmet</a> |
+            <a href="https://webadmin.selcuk.edu.tr/BirimDosyalar/Dosyalar/Rektorluk/KATALOG-2017-tr/index.html"
+                target="_blank">Katalog</a>
+        </div>
+    </div>
+
+    <!-- 2. Logo Area (White) -->
+    <div class="header-logo-area shadow-sm position-relative"
+        style="border-bottom: 4px solid transparent; border-image: var(--secondary-gradient) 1;">
+        <div class="container d-flex align-items-center">
+            <a href="/" class="text-decoration-none d-flex align-items-center">
+                <!-- Actual logo usage; assuming logo.jpg exists or using branding text -->
+                <img src="/assets/img/logo.jpg" alt="Selçuk Üniversitesi"
+                    class="header-logo-img me-3 rounded-circle shadow-sm" style="height: 60px;">
+                <div class="d-flex flex-column justify-content-center">
+                    <span class="fw-bold text-dark fs-3 lh-1 tracking-tight">SELÇUK</span>
+                    <span class="fs-6 text-secondary tracking-wide uppercase">ÜNİVERSİTESİ</span>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- 3. Main Navbar (Glassmorphism) -->
+    <nav class="navbar navbar-expand-lg navbar-main sticky-top shadow-md" style="top: -1px;">
+        <div class="container">
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain"
+                aria-controls="navbarMain" aria-expanded="false" aria-label="Toggle navigation">
+                <i class="fas fa-bars fa-lg text-primary"></i>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarMain">
+                <ul class="navbar-nav mx-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link "
+                            href="/">BOLOGNA</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link "
+                            href="/birimler">BİRİMLER</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link "
+                            href="/komisyon-uyeleri">KOMİSYON ÜYELERİ</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link "
+                            href="/dokumanlar">DOKÜMANLAR</a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link "
+                            href="/iletisim">İLETİŞİM</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link "
+                            href="/ogrenci-bilgisi">ÖĞRENCİ BİLGİSİ</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+    <div class="content-main">
+<!-- Add some custom styles for the new design -->
+<style>
+    .hero-section {
+        background: linear-gradient(135deg, rgba(82, 107, 249, 0.95) 0%, rgba(8, 83, 156, 0.95) 100%), url('/assets/img/campus-bg.jpg');
+        background-size: cover;
+        background-position: center;
+        color: white;
+        padding: 4rem 0;
+        position: relative;
+    }
+
+    .hero-section::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.3);
+        /* Overlay */
+        z-index: 0;
+    }
+
+    .hero-content {
+        position: relative;
+        z-index: 1;
+    }
+
+    .nav-tabs-custom {
+        border-bottom: 2px solid #e9ecef;
+    }
+
+    .nav-tabs-custom .nav-link {
+        color: #6c757d;
+        font-weight: 500;
+        border: none;
+        border-bottom: 2px solid transparent;
+        padding: 1rem 1.5rem;
+        transition: all 0.3s;
+    }
+
+    .nav-tabs-custom .nav-link:hover {
+        color: var(--primary-color);
+        background: rgba(var(--primary-rgb), 0.05);
+    }
+
+    .nav-tabs-custom .nav-link.active {
+        color: var(--primary-color);
+        border-bottom-color: var(--primary-color);
+        background: transparent;
+        font-weight: 600;
+    }
+
+    .info-card {
+        border-left: 4px solid var(--secondary-color);
+        transition: transform 0.2s;
+    }
+
+    .info-card:hover {
+        transform: translateY(-2px);
+    }
+
+    /* Course List Enhancements */
+    .course-code {
+        font-family: 'Poppins', sans-serif;
+        font-weight: 600;
+        letter-spacing: -0.5px;
+        color: #2d3748;
+    }
+
+    .badge-compulsory {
+        background-color: rgba(239, 68, 68, 0.1);
+        color: #ef4444;
+        border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+
+    .badge-elective {
+        background-color: #e0f2fe;
+        /* Ice blue background */
+        color: #034f84;
+        /* Navy/Ocean blue text */
+        border: 1px solid #bae6fd;
+    }
+
+    .donem-secimi-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.2rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        vertical-align: middle;
+        backdrop-filter: blur(10px) saturate(160%);
+        -webkit-backdrop-filter: blur(10px) saturate(160%);
+        border: 1px solid rgba(255, 255, 255, 0.45);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+    .donem-secimi-badge--guz {
+        background: linear-gradient(135deg, rgba(251, 146, 60, 0.28), rgba(234, 179, 8, 0.18));
+        color: #9a3412;
+    }
+    .donem-secimi-badge--bahar {
+        background: linear-gradient(135deg, rgba(74, 222, 128, 0.28), rgba(56, 189, 248, 0.18));
+        color: #166534;
+    }
+
+    /* TinyMCE / yönetim panelinden gelen HTML (hakkında, misyon, vizyon) */
+    .program-rich-content {
+        font-size: 1.05rem;
+    }
+    .program-rich-content p:last-child {
+        margin-bottom: 0;
+    }
+    .program-rich-content h2,
+    .program-rich-content h3,
+    .program-rich-content h4 {
+        margin-top: 1rem;
+        margin-bottom: 0.75rem;
+        font-weight: 700;
+    }
+    .program-rich-content ul,
+    .program-rich-content ol {
+        padding-left: 1.25rem;
+    }
+    .program-rich-content table {
+        width: 100%;
+        margin: 1rem 0;
+    }
+</style>
+
+<!-- Hero Section -->
+<div class="hero-section">
+    <div class="container hero-content text-center">
+        <span class="badge bg-warning text-dark mb-3 rounded-pill px-3 py-2 fw-bold text-uppercase">
+            Lisans PROGRAMI
+        </span>
+        <h1 class="display-5 fw-bold mb-3 text-white">
+            BİLGİSAYAR MÜHENDİSLİĞİ        </h1>
+        <p class="lead text-white-50 mb-0 text-uppercase fw-semibold" style="letter-spacing: 0.02em;">
+            TEKNOLOJİ FAKÜLTESİ            <span class="text-white-50 mx-1">/</span>
+            BİLGİSAYAR MÜHENDİSLİĞİ        </p>
+    </div>
+</div>
+
+<div class="container py-5" style="margin-top: -30px; position: relative; z-index: 2;">
+
+    <div class="card border-0 shadow-lg rounded-3 overflow-hidden">
+
+        <!-- Tab Navigation -->
+        <div class="card-header bg-white p-0 border-0">
+            <ul class="nav nav-tabs nav-tabs-custom nav-fill" id="programTabs">
+                <li class="nav-item">
+                    <a class="nav-link active"
+                        href="/teknoloji_fakultesi-bilgisayar_muhendisligi/hakkinda">
+                        <i class="fas fa-info-circle me-2"></i> Hakkında
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link "
+                        href="/teknoloji_fakultesi-bilgisayar_muhendisligi/program-cikti">
+                        <i class="fas fa-list-check me-2"></i> Program Çıktıları
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link "
+                        href="/teknoloji_fakultesi-bilgisayar_muhendisligi/dersler">
+                        <i class="fas fa-book-open me-2"></i> Ders Planı
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link "
+                        href="/teknoloji_fakultesi-bilgisayar_muhendisligi/tyyc-cikti-iliskisi">
+                        <i class="fas fa-project-diagram me-2"></i> TYYÇ Matrisi
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <div class="card-body p-4 p-lg-5">
+
+                            <!-- HAKKINDA TAB -->
+                <div class="row g-4 mb-4">
+                    <div class="col-md-6 col-lg-3">
+                        <div class="card h-100 bg-light border-0 info-card p-3">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="fas fa-university text-primary fa-2x me-3"></i>
+                                <h6 class="mb-0 text-muted fw-bold">Eğitim Türü</h6>
+                            </div>
+                            <p class="mb-0 fw-bold fs-5 text-dark">Lisans                            </p>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-lg-3">
+                        <div class="card h-100 bg-light border-0 info-card p-3">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="fas fa-language text-primary fa-2x me-3"></i>
+                                <h6 class="mb-0 text-muted fw-bold">Eğitim Dili</h6>
+                            </div>
+                            <p class="mb-0 fw-bold fs-5 text-dark">Türkçe</p>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-lg-3">
+                        <div class="card h-100 bg-light border-0 info-card p-3">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="fas fa-graduation-cap text-primary fa-2x me-3"></i>
+                                <h6 class="mb-0 text-muted fw-bold">Puan Türü</h6>
+                            </div>
+                            <p class="mb-0 fw-bold fs-5 text-dark">SAY</p>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-lg-3">
+                        <div class="card h-100 bg-light border-0 info-card p-3">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="fas fa-calendar-check text-primary fa-2x me-3"></i>
+                                <h6 class="mb-0 text-muted fw-bold">Kuruluş</h6>
+                            </div>
+                            <p class="mb-0 fw-bold fs-5 text-dark">2012</p>
+                        </div>
+                    </div>
+                </div>
+
+
+                <div class="mt-4">
+                    <h4 class="fw-bold text-dark border-bottom pb-2 mb-3">Program Hakkında</h4>
+                                            <div class="program-rich-content text-dark lh-lg">
+                            <p style="text-align: justify;">Bilgisayar M&uuml;hendisliği &ccedil;ok aktif ve hızla gelişen bir disiplindir. Bilgisayar ve internet, fert ve toplum hayatını b&uuml;y&uuml;k &ouml;l&ccedil;&uuml;de etkilemektedir. D&uuml;nya kısaca bilgi toplumu adı verilen yeni bir toplumsal yapıya ge&ccedil;mektedir. B&ouml;yle bir toplumda bu değişimin &ouml;nc&uuml;leri, hi&ccedil; kuşkusuz, bilgisayar m&uuml;hendisleri olacaktır. Bilgisayar M&uuml;hendisliği B&ouml;l&uuml;m&uuml;, gen&ccedil; beyinlerin, kendilerini bilgisayar yazılımı ve donanımı alanlarında geliştirmeleri i&ccedil;in essiz fırsatlar sunmaktadır. Bilgisayar M&uuml;hendisliği &ccedil;eşitli problemlere &ccedil;&ouml;z&uuml;m sağlamak amacı ile bilgisayar donanımı ve yazılımı i&ccedil;eren bilgi sistemlerinin analizi, tasarımı, ger&ccedil;ekleştirilmesi, test edilmesi ve geliştirilmesi faaliyetlerini kapsar. &Ouml;ğrenciler, veri yapıları ve algoritma analizleri, işletim sistemleri, programlama dilleri, veri tabanları, bilgisayar ağları ve internet gibi &ouml;nemli ara konuların temelini teşkil eden Fonksiyonel ve Nesneye Y&ouml;nelik Programlama ve Algoritma Tasarımı gibi giriş dersleriyle eğitime başlarlar. Ayrıca, kendilerini daha da geliştirmek ve ileride yapacakları &ccedil;alışmalara temel teşkil etme mahiyetinde Matematik, Fen Bilimleri gibi ilgili dallardan dersler alırlar. &Ouml;ğrencilerin, d&ouml;rd&uuml;nc&uuml; sınıfta b&ouml;l&uuml;m derslerinin yanı sıra, hayatta karsılaşabilecekleri t&uuml;rden kapsamlı &ccedil;alışmalar yapabilecekleri bir bitirme projesi alırlar. Y&uuml;ksek&ouml;ğretim Kurulu Başkanlığından alınan 21/12/2010 tarih ve B.30:0.E&Ouml;B.0.00.00.03-04.01-6459- 046463 sayılı karar ile Bilgisayar M&uuml;hendisliği B&ouml;l&uuml;m&uuml; a&ccedil;ılmıştır. Y&uuml;ksek&ouml;ğretim Kurulunun 19.04.2012 tarih ve 018762 sayılı yazısı ile 2012-2013 eğitim &ouml;ğretim yılında b&ouml;l&uuml;m&uuml;m&uuml;ze Normal ve ikinci &ouml;ğretime ayrı ayrı &ouml;ğrenci yapılması kararlaştırılarak &ouml;ğrenci &acirc;limi yapılmıştır.</p>                        </div>
+                    
+                                            <h5 class="fw-bold text-dark mt-4 mb-2">Misyon</h5>
+                        <div class="program-rich-content text-dark lh-lg">
+                            <p style="text-align: justify;">Sel&ccedil;uk &Uuml;niversitesi Teknoloji Fak&uuml;ltesi Bilgisayar M&uuml;hendisliği Lisans Normal &Ouml;ğretim Programı'nın misyonu, &ouml;ğrencilere bilgisayar m&uuml;hendisliği disiplininde teorik ve uygulamalı eğitim sunarak, problemlere &ccedil;&ouml;z&uuml;m sağlamayı &ouml;ğretmek ve onları topluma faydalı birer birey olarak yetiştirmektir. Program, bilgisayar ve internet teknolojilerindeki hızlı değişimlere uyum sağlamak i&ccedil;in s&uuml;rekli olarak g&uuml;ncellenmekte ve &ouml;ğrencilere &ouml;ğrenme ortamları ve fırsatları sunmaktadır.</p>                        </div>
+                    
+                                            <h5 class="fw-bold text-dark mt-4 mb-2">Vizyon</h5>
+                        <div class="program-rich-content text-dark lh-lg">
+                            <p style="text-align: justify;">Sel&ccedil;uk &Uuml;niversitesi Teknoloji Fak&uuml;ltesi Bilgisayar M&uuml;hendisliği Lisans Normal &Ouml;ğretim Programı'nın vizyonu, disiplinin hızlı gelişimini ve toplumun ihtiya&ccedil;larına uygun eğitim ve araştırma programlarıyla &ouml;nc&uuml; bir rol oynamaktır. Bu vizyon, bilgisayar m&uuml;hendisliği alanında d&uuml;nya standartlarında eğitim ve araştırma yaparak, &ouml;ğrencileri gelecekteki başarılarına hazırlamak i&ccedil;in son teknolojileri kullanarak ger&ccedil;ekleştirilmektedir. Programın vizyonu ayrıca, &ouml;ğrencilerin k&uuml;resel d&uuml;zeyde rekabet edebilmesi i&ccedil;in girişimci liderler ve yenilik&ccedil;iler yetiştirmek, teknolojik yenilikleri takip etmek ve yeni gelişmelerin &ouml;nc&uuml;l&uuml;ğ&uuml;n&uuml; yapmak şeklindedir.</p>                        </div>
+                                    </div>
+
+            
+        </div>
+    </div>
+
+    <div class="text-center mt-5">
+        <a href="/birimler" class="btn btn-outline-secondary px-4 rounded-pill">
+            <i class="fas fa-arrow-left me-2"></i> Akademik Birimlere Dön
+        </a>
+    </div>
+
+</div>
+
+
+<!-- Course Detail Modal -->
+<div class="modal fade" id="courseDetailModal" tabindex="-1" aria-labelledby="courseDetailModalLabel"
+    aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-white border-bottom py-3">
+                <h5 class="modal-title fw-bold text-dark mx-auto" id="courseDetailModalLabel">Ders Bologna İçerik</h5>
+                <button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0 pt-4" id="courseDetailBody">
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Yükleniyor...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const courseTriggers = document.querySelectorAll('.course-detail-trigger');
+        const modalBody = document.getElementById('courseDetailBody');
+        const modalEl = document.getElementById('courseDetailModal');
+        if (!modalBody || !modalEl || typeof bootstrap === 'undefined') {
+            return;
+        }
+        const courseModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+        const entegreTriggers = document.querySelectorAll('.entegre-detail-trigger');
+
+        entegreTriggers.forEach(trigger => {
+            trigger.addEventListener('click', function () {
+                const donem = this.getAttribute('data-id');
+                modalBody.innerHTML = `
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Yükleniyor...</span>
+                    </div>
+                </div>`;
+                courseModal.show();
+                fetch('/ajax/ajax_course_details.php?kurul_donem=' + donem)
+                    .then(response => response.text())
+                    .then(html => {
+                        modalBody.innerHTML = html;
+                    });
+            });
+        });
+
+        courseTriggers.forEach(trigger => {
+
+            trigger.addEventListener('click', function () {
+                const hash = this.getAttribute('data-hash');
+
+                // Clear current content and show spinner
+                modalBody.innerHTML = `
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Yükleniyor...</span>
+                    </div>
+                </div>`;
+
+                courseModal.show();
+
+                fetch('/ajax/ajax_course_details.php?hash=' + hash)
+                    .then(response => response.text())
+                    .then(html => {
+                        modalBody.innerHTML = html;
+                        // Initialize tooltips for the new content
+                        const tooltipTriggerList = [].slice.call(modalBody.querySelectorAll('[title], [data-bs-toggle="tooltip"]'));
+                        tooltipTriggerList.map(function (tooltipTriggerEl) {
+                            return new bootstrap.Tooltip(tooltipTriggerEl);
+                        });
+                    })
+                    .catch(error => {
+                        modalBody.innerHTML = '<div class="alert alert-danger m-3">İçerik yüklenirken bir hata oluştu.</div>';
+                        console.error('Error:', error);
+                    });
+            });
+        });
+    });
+</script>
+
+</div> <!-- .content-main -->
+
+<!-- Footer -->
+<footer class="text-light pt-5 pb-3 position-relative overflow-hidden"
+    style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
+
+    <!-- Decorative Shape -->
+    <div class="position-absolute top-0 start-0 w-100"
+        style="height: 4px; background: linear-gradient(90deg, #fbbf24 0%, #f59e0b 100%);"></div>
+
+    <div class="container mt-4">
+        <div class="row g-5">
+            <!-- Column 1: Brand -->
+            <div class="col-lg-4 col-md-6 mb-4">
+                <div class="d-flex align-items-center mb-4">
+                    <img src="/assets/img/logo.jpg" alt="Selçuk Üniversitesi"
+                        class="rounded-circle shadow-lg border border-2 border-warning p-1 bg-white me-3"
+                        style="width: 64px; height: 64px; object-fit: cover;">
+                    <div>
+                        <h5 class="text-white fw-bold mb-0 tracking-tight">SELÇUK</h5>
+                        <p class="text-white-50 mb-0 small uppercase tracking-wide">ÜNİVERSİTESİ</p>
+                    </div>
+                </div>
+                <p class="text-white-50 small pe-lg-4 line-clamp-3">
+                    Köklü geçmişinden aldığı güçle geleceği şekillendiren, bilimsel araştırmalar ve kaliteli eğitim
+                    anlayışıyla öncü bir dünya üniversitesi olma yolunda emin adımlarla ilerleyen bilim yuvası.
+                </p>
+                <div class="social-icons mt-4 d-flex gap-3">
+                    <a href="#"
+                        class="btn btn-sm btn-outline-light rounded-circle d-flex align-items-center justify-content-center"
+                        style="width: 36px; height: 36px;"><i class="fab fa-facebook-f"></i></a>
+                    <a href="#"
+                        class="btn btn-sm btn-outline-light rounded-circle d-flex align-items-center justify-content-center"
+                        style="width: 36px; height: 36px;"><i class="fab fa-twitter"></i></a>
+                    <a href="#"
+                        class="btn btn-sm btn-outline-light rounded-circle d-flex align-items-center justify-content-center"
+                        style="width: 36px; height: 36px;"><i class="fab fa-instagram"></i></a>
+                    <a href="#"
+                        class="btn btn-sm btn-outline-light rounded-circle d-flex align-items-center justify-content-center"
+                        style="width: 36px; height: 36px;"><i class="fab fa-linkedin-in"></i></a>
+                    <a href="#"
+                        class="btn btn-sm btn-outline-light rounded-circle d-flex align-items-center justify-content-center"
+                        style="width: 36px; height: 36px;"><i class="fab fa-youtube"></i></a>
+                </div>
+            </div>
+
+            <!-- Column 2: Quick Links -->
+            <div class="col-lg-2 col-md-6 mb-4">
+                <h6 class="text-warning fw-bold mb-4 text-uppercase tracking-wider small">Hızlı Erişim</h6>
+                <ul class="list-unstyled text-small">
+                    <li class="mb-2"><a href="/"
+                            class="text-white-50 text-decoration-none hover-text-white transition-fast d-flex align-items-center"><i
+                                class="fas fa-chevron-right me-2 text-warning small" style="font-size: 0.7em;"></i> Ana
+                            Sayfa</a></li>
+                    <li class="mb-2"><a href="/birimler"
+                            class="text-white-50 text-decoration-none hover-text-white transition-fast d-flex align-items-center"><i
+                                class="fas fa-chevron-right me-2 text-warning small" style="font-size: 0.7em;"></i>
+                            Birimler</a></li>
+                    <li class="mb-2"><a href="/dokumanlar"
+                            class="text-white-50 text-decoration-none hover-text-white transition-fast d-flex align-items-center"><i
+                                class="fas fa-chevron-right me-2 text-warning small" style="font-size: 0.7em;"></i>
+                            Dokümanlar</a></li>
+                    <li class="mb-2"><a href="/iletisim"
+                            class="text-white-50 text-decoration-none hover-text-white transition-fast d-flex align-items-center"><i
+                                class="fas fa-chevron-right me-2 text-warning small" style="font-size: 0.7em;"></i>
+                            İletişim</a></li>
+                </ul>
+            </div>
+
+            <!-- Column 3: Contact Info -->
+            <div class="col-lg-3 col-md-6 mb-4">
+                <h6 class="text-warning fw-bold mb-4 text-uppercase tracking-wider small">İletişim</h6>
+                <ul class="list-unstyled text-small text-white-50">
+                    <li class="mb-3 d-flex align-items-start">
+                        <i class="fas fa-map-marker-alt mt-1 me-3 text-warning"></i>
+                        <span>Alaeddin Keykubat Yerleşkesi, <br>E-Blok, 42075<br> Selçuklu / KONYA</span>
+                    </li>
+                    <li class="mb-3 d-flex align-items-center"><i class="fas fa-phone mt-1 me-3 text-warning"></i>
+                        <span>+90 (332) 223 80 00</span>
+                    </li>
+                    <li class="mb-3 d-flex align-items-center"><i class="fas fa-envelope mt-1 me-3 text-warning"></i>
+                        <span>bilgi@selcuk.edu.tr</span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Column 4: Map -->
+            <div class="col-lg-3 col-md-6 mb-4">
+                <h6 class="text-warning fw-bold mb-4 text-uppercase tracking-wider small">Konum</h6>
+                <div class="rounded-3 overflow-hidden shadow-lg border border-secondary"
+                    style="height: 160px; filter: grayscale(20%); transition: all 0.3s ease;"
+                    onmouseover="this.style.filter='grayscale(0%)'" onmouseout="this.style.filter='grayscale(20%)'">
+                    <iframe
+                        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3146.9934160358485!2d32.50893347648356!3d38.03058869894458!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x14d116b47c0b0abb%3A0xe5459346614457e5!2sSel%C3%A7uk%20%C3%9Cniversitesi%20Rekt%C3%B6rl%C3%BC%C4%9F%C3%BC!5e0!3m2!1str!2str!4v1707038891234!5m2!1str!2str"
+                        width="100%" height="100%" style="border:0;" allowfullscreen="" loading="lazy"></iframe>
+                </div>
+            </div>
+        </div>
+
+        <hr class="my-4 border-secondary opacity-10">
+
+        <div class="row align-items-center pb-2">
+            <div class="col-12 text-center text-md-start">
+                <p class="mb-0 text-white-50 small" style="font-size: 0.8rem;">&copy; 2026 Selçuk
+                    Üniversitesi Dijital Bilgi Teknolojileri ve Uygulama Birimi. Tüm hakları saklıdır.</p>
+            </div>
+        </div>
+    </div>
+</footer>
+
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/assets/js/modal-resilience.js"></script>
+<!-- Custom JS -->
+<script src="/assets/js/main.js"></script>
+
+<script>
+(function () {
+    var backToTop = document.querySelector('.back-to-top');
+    if (!backToTop) return;
+    backToTop.addEventListener('click', function (e) {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+})();
+</script>
+</body>
+
+</html>

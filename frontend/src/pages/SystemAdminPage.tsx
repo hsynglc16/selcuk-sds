@@ -19,7 +19,14 @@ import {
 } from '../components/PanelShell';
 import { extractErrorMessage } from '../api/client';
 import { aiApi } from '../api/ai';
-import { AI_KEY_SOURCE_LABELS, systemAdminApi, type AdminAccountDto, type CreateManagerPayload } from '../api/systemAdmin';
+import {
+  AI_KEY_SOURCE_LABELS,
+  systemAdminApi,
+  type AdminAccountDto,
+  type CreateManagerPayload,
+  type DepartmentHeadRowDto,
+  type DepartmentHeadSource,
+} from '../api/systemAdmin';
 import { useAuth } from '../context/AuthContext';
 
 type AdminTab = 'accounts' | 'ai' | 'bologna' | 'system' | 'errors';
@@ -29,7 +36,7 @@ const TABS: PanelTab<AdminTab>[] = [
     key: 'accounts',
     label: 'Yönetici Hesapları',
     icon: <ShieldCheck className="w-4 h-4" />,
-    help: 'Dekanlık veya Sistem Admini hesabı açın, Dekanlık rolünü verin/alın, yönetici şifresini sıfırlayın. Öğretim elemanı şifreleri buradan sıfırlanmaz.',
+    help: 'Dekanlık veya Sistem Admini hesabı açın, bölüm başkanlarını Bologna’dan getirin ya da elle girin, Dekanlık rolünü verin/alın, yönetici şifresini sıfırlayın. Öğretim elemanı şifreleri buradan sıfırlanmaz.',
   },
   {
     key: 'ai',
@@ -93,12 +100,126 @@ const roleText = (a: AdminAccountDto) => {
   return parts.join(' · ') || '—';
 };
 
+const HEAD_SOURCE_LABELS: Record<Exclude<DepartmentHeadSource, 'HasHead'>, string> = {
+  Bologna: 'Bologna’dan alındı',
+  NotOnBologna: 'Bologna’da bilgi yok, elle girin',
+  NoProgram: 'Bologna programı tanımlı değil, elle girin',
+  Unavailable: 'Bologna’ya ulaşılamadı, elle girin',
+};
+
+const DepartmentHeadRow: React.FC<{ row: DepartmentHeadRowDto; onCreated: (email: string, password: string) => void }> = ({
+  row,
+  onCreated,
+}) => {
+  const qc = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState({ title: row.title ?? '', fullName: row.fullName ?? '', email: row.email ?? '', personnelId: '' });
+  const create = useMutation({
+    mutationFn: () =>
+      systemAdminApi.createDepartmentHead({ departmentId: row.departmentId, ...form, title: form.title.trim() || undefined }),
+    onSuccess: (r) => {
+      setError(null);
+      onCreated(r.user.email, r.temporaryPassword);
+      qc.invalidateQueries({ queryKey: ['admin-department-heads'] });
+    },
+    onError: (e) => setError(extractErrorMessage(e)),
+  });
+
+  if (row.source === 'HasHead') {
+    return (
+      <li className="py-3 text-xs">
+        <p className="font-semibold text-gray-900">{row.departmentName}</p>
+        <p className="mt-0.5 text-gray-600">
+          Başkan: {row.currentHeadName} ({row.currentHeadEmail}) · <span className="text-emerald-700">Hesap var</span>
+        </p>
+      </li>
+    );
+  }
+
+  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value });
+  return (
+    <li className="py-3 text-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="font-semibold text-gray-900">{row.departmentName}</p>
+        <span
+          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+            row.source === 'Bologna' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'
+          }`}
+        >
+          {HEAD_SOURCE_LABELS[row.source]}
+        </span>
+      </div>
+      <form
+        className="mt-2 grid gap-2 md:grid-cols-[110px_1fr_1fr_120px_auto]"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate();
+        }}
+      >
+        <input className={inputClass} placeholder="Unvan" aria-label={`${row.departmentName} unvan`} value={form.title} onChange={set('title')} />
+        <input className={inputClass} placeholder="Ad soyad" aria-label={`${row.departmentName} ad soyad`} value={form.fullName} onChange={set('fullName')} required />
+        <input className={inputClass} type="email" placeholder="Kurumsal e-posta" aria-label={`${row.departmentName} e-posta`} value={form.email} onChange={set('email')} required />
+        <input className={inputClass} placeholder="Personel no" aria-label={`${row.departmentName} personel no`} value={form.personnelId} onChange={set('personnelId')} required />
+        <button type="submit" className={primaryButtonClass} disabled={create.isPending}>
+          {create.isPending ? 'Açılıyor…' : 'Hesap Aç'}
+        </button>
+      </form>
+      {error && (
+        <p className="mt-1 text-red-700" role="alert">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+};
+
+export const DepartmentHeadsCard: React.FC<{ onCreated: (email: string, password: string) => void; onClose: () => void }> = ({
+  onCreated,
+  onClose,
+}) => {
+  const { data = [], isLoading, isError, error } = useQuery({
+    queryKey: ['admin-department-heads'],
+    queryFn: systemAdminApi.departmentHeads,
+    staleTime: 0,
+  });
+
+  return (
+    <Card className="p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-bold text-gray-900">Bölüm Başkanları (Bologna)</h3>
+          <p className="mt-0.5 text-xs text-gray-500">
+            Başkan bilgisi Bologna’da yayımlanıyorsa form doldurulmuş gelir; yayımlanmıyorsa elle girin. Hesap geçici şifreyle açılır ve kişi bölüme başkan atanır.
+          </p>
+        </div>
+        <button type="button" className={secondaryButtonClass} onClick={onClose}>
+          Kapat
+        </button>
+      </div>
+      {isLoading && <p className="mt-3 text-xs text-gray-500">Bologna’dan okunuyor…</p>}
+      {isError && <Alert kind="error" message={extractErrorMessage(error)} />}
+      {!isLoading && !isError && data.length === 0 && (
+        <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" role="status">
+          Sistemde bölüm yok. Önce “Yeni Yönetici Hesabı” ile Dekanlık hesabı açın; Dekanlık, Dekanlık Paneli → Bölümler
+          sekmesinden bölümleri Bologna program kimlikleriyle ekledikten sonra bölüm başkanları burada listelenir.
+        </p>
+      )}
+      <ul className="mt-2 divide-y divide-gray-100">
+        {data.map((row) => (
+          <DepartmentHeadRow key={row.departmentId} row={row} onCreated={onCreated} />
+        ))}
+      </ul>
+    </Card>
+  );
+};
+
 const AccountsSection: React.FC = () => {
   const qc = useQueryClient();
   const { user } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [secret, setSecret] = useState<{ email: string; password: string } | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [showHeads, setShowHeads] = useState(false);
   const [form, setForm] = useState<CreateManagerPayload>({ fullName: '', email: '', personnelId: '', role: 'FacultyManagement' });
   const { data = [], isLoading } = useQuery({ queryKey: ['admin-accounts'], queryFn: systemAdminApi.accounts });
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin-accounts'] });
@@ -140,9 +261,14 @@ const AccountsSection: React.FC = () => {
         title="Yönetici Hesapları"
         description="Dekanlık (müdürlük), Bölüm Başkanı ve Sistem Admini hesapları. Yeni hesaplar geçici şifreyle açılır ve ilk girişte şifre değiştirilmek zorundadır."
         actions={
-          <button type="button" className={primaryButtonClass} onClick={() => setShowCreate(true)}>
-            <Plus className="w-4 h-4" aria-hidden="true" /> Yeni Yönetici Hesabı
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={secondaryButtonClass} onClick={() => setShowHeads(true)}>
+              <Globe className="w-4 h-4" aria-hidden="true" /> Bologna’dan Bölüm Başkanlarını Getir
+            </button>
+            <button type="button" className={primaryButtonClass} onClick={() => setShowCreate(true)}>
+              <Plus className="w-4 h-4" aria-hidden="true" /> Yeni Yönetici Hesabı
+            </button>
+          </div>
         }
       />
       <Alert kind="error" message={error} onClose={() => setError(null)} />
@@ -157,6 +283,16 @@ const AccountsSection: React.FC = () => {
             Tamam
           </button>
         </div>
+      )}
+      {showHeads && (
+        <DepartmentHeadsCard
+          onCreated={(email, password) => {
+            setSecret({ email, password });
+            setError(null);
+            refresh();
+          }}
+          onClose={() => setShowHeads(false)}
+        />
       )}
       <Card className="overflow-x-auto">
         <table className="min-w-full">

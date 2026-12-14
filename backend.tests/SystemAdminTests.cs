@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -66,6 +67,8 @@ public class SystemAdminTests : IDisposable
     }
 
     private static T OkValue<T>(ActionResult<T> result) => Assert.IsType<T>(Assert.IsType<OkObjectResult>(result.Result).Value);
+    private static IReadOnlyList<T> OkList<T>(ActionResult<IReadOnlyList<T>> result) =>
+        Assert.IsAssignableFrom<IReadOnlyList<T>>(Assert.IsType<OkObjectResult>(result.Result).Value);
 
     [Fact]
     public async Task Bologna_address_defaults_to_the_new_site_and_can_be_changed_without_code()
@@ -273,6 +276,87 @@ public class SystemAdminTests : IDisposable
         await c.UpdateAiSettings(new UpdateAiSettingsRequest { ClearKey = true }, default);
         Assert.Equal(AiKeySource.Environment, ai.KeySource);
         Assert.Equal("env-key-value-1234567890", ai.ApiKey);
+    }
+
+    private async Task<(Department fromBologna, Department noProgram, Department down)> AddHeadlessDepartmentsAsync()
+    {
+        var facultyId = await _db.Faculties.Select(f => f.Id).FirstAsync();
+        var fromBologna = new Department { FacultyId = facultyId, Code = "YZM", Name = "Yazılım Mühendisliği", BolognaProgramId = "p-yzm" };
+        var noProgram = new Department { FacultyId = facultyId, Code = "ZZZ", Name = "Zeta Bölümü" };
+        var down = new Department { FacultyId = facultyId, Code = "ABC", Name = "Alfa Bölümü", BolognaProgramId = "p-down" };
+        _db.Departments.AddRange(fromBologna, noProgram, down);
+        await _db.SaveChangesAsync();
+        return (fromBologna, noProgram, down);
+    }
+
+    [Fact]
+    public async Task Department_heads_list_prefills_from_Bologna_when_published_otherwise_manual()
+    {
+        var (admin, _, _) = await SeedAsync();
+        var (fromBologna, noProgram, down) = await AddHeadlessDepartmentsAsync();
+        var client = new FakeBolognaClient();
+        client.About["p-yzm"] = "<p>Bölüm Başkanı: Prof. Dr. Ayşe ÇELİK</p><p>ayse.celik@selcuk.edu.tr</p>";
+        client.FailingAbout.Add("p-down");
+        var (controller, _) = BolognaController(admin.Id, client);
+
+        var rows = OkList(await controller.DepartmentHeads(default));
+
+        var bologna = rows.Single(r => r.DepartmentId == fromBologna.Id);
+        Assert.Equal((DepartmentHeadSource.Bologna, "Ayşe ÇELİK", "Prof. Dr.", "ayse.celik@selcuk.edu.tr"),
+            (bologna.Source, bologna.FullName, bologna.Title, bologna.Email));
+        Assert.Equal(DepartmentHeadSource.NoProgram, rows.Single(r => r.DepartmentId == noProgram.Id).Source);
+        Assert.Equal(DepartmentHeadSource.Unavailable, rows.Single(r => r.DepartmentId == down.Id).Source);
+
+        // Seeded departments with a head show it instead of a form.
+        var bm = rows.Single(r => r.DepartmentName == "Bilgisayar Mühendisliği");
+        Assert.Equal(DepartmentHeadSource.HasHead, bm.Source);
+        Assert.False(string.IsNullOrEmpty(bm.CurrentHeadEmail));
+        Assert.Null(bm.FullName);
+    }
+
+    [Fact]
+    public async Task Department_head_without_Bologna_info_is_marked_for_manual_entry()
+    {
+        var (admin, _, _) = await SeedAsync();
+        var (fromBologna, _, _) = await AddHeadlessDepartmentsAsync();
+        var (controller, _) = BolognaController(admin.Id, new FakeBolognaClient()); // empty "Hakkında" page
+
+        var row = OkList(await controller.DepartmentHeads(default)).Single(r => r.DepartmentId == fromBologna.Id);
+
+        Assert.Equal((DepartmentHeadSource.NotOnBologna, (string?)null), (row.Source, row.FullName));
+    }
+
+    [Fact]
+    public async Task Creating_a_department_head_opens_the_account_and_assigns_the_department()
+    {
+        var (admin, _, _) = await SeedAsync();
+        var (dept, _, _) = await AddHeadlessDepartmentsAsync();
+        var (controller, _) = BolognaController(admin.Id, new FakeBolognaClient());
+        var request = new CreateDepartmentHeadRequest
+        {
+            DepartmentId = dept.Id, FullName = " Ayşe Çelik ", Title = "Prof. Dr.", Email = "Ayse.Celik@selcuk.edu.tr", PersonnelId = "40001"
+        };
+
+        var created = OkValue(await controller.CreateDepartmentHead(request, default));
+
+        Assert.Equal(("ayse.celik@selcuk.edu.tr", "Ayşe Çelik", dept.Id), (created.User.Email, created.User.FullName, created.User.HomeDepartmentId));
+        Assert.Equal([dept.Id], created.User.HeadOfDepartmentIds);
+        Assert.False(string.IsNullOrEmpty(created.TemporaryPassword));
+        var user = await _db.Users.SingleAsync(u => u.Id == created.User.Id);
+        Assert.True(user.MustChangePassword);
+        Assert.True(await _db.AuditLogs.AnyAsync(a => a.Action == AuditActions.OrgRoleAssigned));
+
+        var account = OkList(await controller.Accounts(default)).Single(a => a.Id == user.Id);
+        Assert.Equal(["Yazılım Mühendisliği"], account.HeadOfDepartments);
+        Assert.Equal(DepartmentHeadSource.HasHead,
+            OkList(await controller.DepartmentHeads(default)).Single(r => r.DepartmentId == dept.Id).Source);
+
+        // A second head for the same department is refused.
+        request.Email = "baska@selcuk.edu.tr";
+        request.PersonnelId = "40002";
+        var second = await controller.CreateDepartmentHead(request, default);
+        Assert.Equal(StatusCodes.Status409Conflict, Assert.IsAssignableFrom<ObjectResult>(second.Result).StatusCode);
+        Assert.False(await _db.Users.AnyAsync(u => u.Email == "baska@selcuk.edu.tr"));
     }
 
     [Fact]

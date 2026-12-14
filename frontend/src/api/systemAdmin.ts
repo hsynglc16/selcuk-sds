@@ -65,6 +65,29 @@ export interface CreateManagerPayload {
   role: 'FacultyManagement' | 'SystemAdmin';
 }
 
+/** HasHead: bölümün başkanı var; Bologna: bilgi Bologna'dan geldi; diğerleri: elle girilir. */
+export type DepartmentHeadSource = 'HasHead' | 'Bologna' | 'NotOnBologna' | 'NoProgram' | 'Unavailable';
+
+export interface DepartmentHeadRowDto {
+  departmentId: number;
+  departmentName: string;
+  bolognaProgramId?: string | null;
+  source: DepartmentHeadSource;
+  currentHeadName?: string | null;
+  currentHeadEmail?: string | null;
+  fullName?: string | null;
+  title?: string | null;
+  email?: string | null;
+}
+
+export interface CreateDepartmentHeadPayload {
+  departmentId: number;
+  fullName: string;
+  title?: string;
+  email: string;
+  personnelId: string;
+}
+
 export interface BolognaSourceDto {
   baseUrl: string;
   defaultBaseUrl: string;
@@ -94,6 +117,9 @@ export const systemAdminApi = {
     (await apiClient.post<AdminAccountDto>(`${base}/accounts/${id}/active`, null, { params: { value } })).data,
   resetPassword: async (id: number) =>
     (await apiClient.post<TemporaryPasswordResponse>(`${base}/accounts/${id}/reset-password`)).data,
+  departmentHeads: async () => (await apiClient.get<DepartmentHeadRowDto[]>(`${base}/department-heads`)).data,
+  createDepartmentHead: async (payload: CreateDepartmentHeadPayload) =>
+    (await apiClient.post<CreateUserResponse>(`${base}/department-heads`, payload)).data,
   aiSettings: async () => (await apiClient.get<AiSettingsDto>(`${base}/ai-settings`)).data,
   updateAiSettings: async (payload: { apiKey?: string; clearKey?: boolean; model?: string }) =>
     (await apiClient.put<AiSettingsDto>(`${base}/ai-settings`, payload)).data,

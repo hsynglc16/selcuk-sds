@@ -75,45 +75,8 @@ public sealed class FacultyAccountsController(
             }
         }
 
-        var actorId = currentUser.RequireUserId();
-        var now = DateTime.UtcNow;
-        var user = new User
-        {
-            PersonnelId = request.PersonnelId.Trim(),
-            FullName = request.FullName.Trim(),
-            Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(),
-            Email = EmailNormalizer.Normalize(request.Email),
-            HomeDepartmentId = request.HomeDepartmentId,
-            IsHeadCandidate = true,
-            CreatedAt = now
-        };
-        var temporaryPassword = temporaryPasswords.IssueTo(user, now);
-
-        await using var tx = await db.BeginTransactionIfRelationalAsync(ct);
-        db.Users.Add(user);
-        await db.SaveChangesAsync(ct);
-        audit.Record(AuditActions.UserCreated, nameof(User), user.Id,
-            newValues: new { user.Email, user.PersonnelId, user.FullName, user.HomeDepartmentId, HeadCandidate = true },
-            departmentId: user.HomeDepartmentId);
-
-        if (request.HeadOfDepartmentId is int departmentId)
-        {
-            var assignment = new UserRoleAssignment
-            {
-                UserId = user.Id,
-                Role = OrgRole.DepartmentHead,
-                DepartmentId = departmentId,
-                AssignedById = actorId,
-                AssignedAt = now
-            };
-            db.UserRoleAssignments.Add(assignment);
-            await db.SaveChangesAsync(ct);
-            audit.Record(AuditActions.OrgRoleAssigned, nameof(UserRoleAssignment), assignment.Id,
-                newValues: new { assignment.UserId, assignment.Role, assignment.DepartmentId }, departmentId: departmentId);
-        }
-
-        await db.SaveChangesAsync(ct);
-        if (tx is not null) await tx.CommitAsync(ct);
+        var (user, temporaryPassword) = await UserAccounts.CreateHeadAccountAsync(
+            db, temporaryPasswords, audit, currentUser.RequireUserId(), request, request.HeadOfDepartmentId, ct);
 
         var dto = await UserAccounts.Project(db.Users.AsNoTracking().Where(u => u.Id == user.Id)).FirstAsync(ct);
         return Ok(new CreateUserResponse(dto, temporaryPassword, user.TempPasswordExpiresAt!.Value));

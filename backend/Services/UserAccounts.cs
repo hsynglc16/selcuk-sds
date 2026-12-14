@@ -5,6 +5,7 @@ using SelcukSDS.Api.Contracts;
 using SelcukSDS.Api.Data;
 using SelcukSDS.Api.Domain;
 using SelcukSDS.Api.Domain.Entities;
+using SelcukSDS.Api.Services.Audit;
 
 namespace SelcukSDS.Api.Services;
 
@@ -62,6 +63,55 @@ public static class UserAccounts
     public static readonly Expression<Func<User, bool>> ManagedByFaculty =
         u => !u.IsSystemAdmin &&
              (u.HomeDepartmentId == null || u.IsHeadCandidate || u.RoleAssignments.Any(a => a.RevokedAt == null));
+
+    /// <summary>
+    /// Opens a head-candidate account with a temporary password and, when <paramref name="headOfDepartmentId"/> is given,
+    /// assigns it as that department's head in the same transaction. The caller validates the request and the department.
+    /// </summary>
+    public static async Task<(User User, string TemporaryPassword)> CreateHeadAccountAsync(
+        AppDbContext db, ITemporaryPasswordService temporaryPasswords, IAuditLogger audit, int actorId,
+        SaveUserRequest request, int? headOfDepartmentId, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var user = new User
+        {
+            PersonnelId = request.PersonnelId.Trim(),
+            FullName = request.FullName.Trim(),
+            Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(),
+            Email = EmailNormalizer.Normalize(request.Email),
+            HomeDepartmentId = request.HomeDepartmentId,
+            IsHeadCandidate = true,
+            CreatedAt = now
+        };
+        var temporaryPassword = temporaryPasswords.IssueTo(user, now);
+
+        await using var tx = await db.BeginTransactionIfRelationalAsync(ct);
+        db.Users.Add(user);
+        await db.SaveChangesAsync(ct);
+        audit.Record(AuditActions.UserCreated, nameof(User), user.Id,
+            newValues: new { user.Email, user.PersonnelId, user.FullName, user.HomeDepartmentId, HeadCandidate = true },
+            departmentId: user.HomeDepartmentId);
+
+        if (headOfDepartmentId is int departmentId)
+        {
+            var assignment = new UserRoleAssignment
+            {
+                UserId = user.Id,
+                Role = OrgRole.DepartmentHead,
+                DepartmentId = departmentId,
+                AssignedById = actorId,
+                AssignedAt = now
+            };
+            db.UserRoleAssignments.Add(assignment);
+            await db.SaveChangesAsync(ct);
+            audit.Record(AuditActions.OrgRoleAssigned, nameof(UserRoleAssignment), assignment.Id,
+                newValues: new { assignment.UserId, assignment.Role, assignment.DepartmentId }, departmentId: departmentId);
+        }
+
+        await db.SaveChangesAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        return (user, temporaryPassword);
+    }
 
     public static IQueryable<UserDto> Project(IQueryable<User> query) =>
         query.Select(u => new UserDto(

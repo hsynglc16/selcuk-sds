@@ -196,6 +196,85 @@ public sealed class SystemAdminController(
         return await AccountAsync(id, ct);
     }
 
+    // ---------- Bölüm başkanları ----------
+
+    /// <summary>
+    /// Etkin bölümler ve başkanları. Başkanı olmayan bölümde başkan bilgisi programın Bologna "Hakkında" sayfasından
+    /// okunur; Bologna yayımlamıyorsa ya da ulaşılamıyorsa satır elle doldurulur.
+    /// </summary>
+    [HttpGet("department-heads")]
+    public async Task<ActionResult<IReadOnlyList<DepartmentHeadRowDto>>> DepartmentHeads(CancellationToken ct)
+    {
+        var departments = await db.Departments.AsNoTracking().Where(d => d.IsActive).OrderBy(d => d.Name)
+            .Select(d => new
+            {
+                d.Id, d.Name, d.BolognaProgramId,
+                Head = db.UserRoleAssignments
+                    .Where(a => a.DepartmentId == d.Id && a.Role == OrgRole.DepartmentHead && a.RevokedAt == null)
+                    .Select(a => new { a.User.FullName, a.User.Email })
+                    .FirstOrDefault()
+            })
+            .ToListAsync(ct);
+
+        var lookups = departments
+            .Where(d => d.Head is null && !string.IsNullOrWhiteSpace(d.BolognaProgramId))
+            .ToDictionary(d => d.Id, d => LookUpHeadAsync(d.BolognaProgramId!, ct));
+        await Task.WhenAll(lookups.Values);
+
+        return Ok(departments.Select(d =>
+        {
+            if (d.Head is not null)
+                return new DepartmentHeadRowDto(d.Id, d.Name, d.BolognaProgramId, DepartmentHeadSource.HasHead,
+                    d.Head.FullName, d.Head.Email, null, null, null);
+            var (source, found) = lookups.TryGetValue(d.Id, out var lookup) ? lookup.Result : (DepartmentHeadSource.NoProgram, null);
+            return new DepartmentHeadRowDto(d.Id, d.Name, d.BolognaProgramId, source, null, null,
+                found?.FullName, found?.Title, found?.Email);
+        }).ToList());
+    }
+
+    /// <summary>Bölüm başkanı hesabı açar (geçici şifre, ilk girişte değiştirme zorunlu) ve bölüme başkan atar.</summary>
+    [HttpPost("department-heads")]
+    public async Task<ActionResult<CreateUserResponse>> CreateDepartmentHead([FromBody] CreateDepartmentHeadRequest request, CancellationToken ct)
+    {
+        if (!await db.Departments.AnyAsync(d => d.Id == request.DepartmentId && d.IsActive, ct))
+            return Failure(ServiceErrorType.Validation, "Bölüm bulunamadı veya pasif.");
+        if (await db.UserRoleAssignments.AnyAsync(
+                a => a.DepartmentId == request.DepartmentId && a.Role == OrgRole.DepartmentHead && a.RevokedAt == null, ct))
+            return Failure(ServiceErrorType.Conflict, "Bu bölümün zaten aktif bir başkanı var.");
+
+        var fields = new SaveUserRequest
+        {
+            PersonnelId = request.PersonnelId,
+            FullName = request.FullName,
+            Title = request.Title,
+            Email = request.Email,
+            HomeDepartmentId = request.DepartmentId
+        };
+        if (await UserAccounts.ValidateAsync(db, fields, existingUserId: null, ct) is { } invalid)
+            return Failure(invalid.Type, invalid.Message);
+
+        var (user, temporaryPassword) = await UserAccounts.CreateHeadAccountAsync(
+            db, temporaryPasswords, audit, currentUser.RequireUserId(), fields, request.DepartmentId, ct);
+        return Ok(new CreateUserResponse(await UsersProjection(user.Id, ct), temporaryPassword, user.TempPasswordExpiresAt!.Value));
+    }
+
+    private async Task<(DepartmentHeadSource Source, BolognaDepartmentHead? Head)> LookUpHeadAsync(string programId, CancellationToken ct)
+    {
+        try
+        {
+            var head = BolognaDepartmentHeadParser.Parse(await bologna.GetProgramAboutHtmlAsync(programId, ct));
+            return head is null ? (DepartmentHeadSource.NotOnBologna, null) : (DepartmentHeadSource.Bologna, head);
+        }
+        catch (BolognaUnavailableException)
+        {
+            return (DepartmentHeadSource.Unavailable, null);
+        }
+        catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
+        {
+            return (DepartmentHeadSource.NotOnBologna, null);
+        }
+    }
+
     // ---------- Yapay zekâ ayarları ----------
 
     [HttpGet("ai-settings")]
